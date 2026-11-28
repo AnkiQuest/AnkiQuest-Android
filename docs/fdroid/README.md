@@ -25,7 +25,7 @@ The recipe declares the anti-features upstream AnkiDroid's `metadata/com.ichi2.a
 
 - `NonFreeNet`: the AnkiQuest server is free software (AnkiQuest-Server, AGPL-3.0-or-later).
 - `TetheredNet`: the server address is chosen at sign-in (default `https://ankiquest.org`), and AnkiQuest is optional; the app works without an account.
-- `Tracking`: nothing is sent without an account. Profiles are private unless the player makes them public, asked at sign-up with "public" off (AnkiQuest-Server and the sign-up PR in this repository). Crash reports ask first, as upstream's do.
+- `Tracking`: AnkiQuest uploads reviews after the player connects it to a server. The Sharing settings control profile visibility. Crash reports ask first, as upstream's do.
 - `NonFreeAssets`: companion poses are under AnkiQuest-Art's licence, Anki-tan's under CC BY-SA 4.0.
 - `NonFreeDep`, `NonFreeAdd`: no Google Play Services, Firebase or proprietary libraries in the `full` flavour.
 
@@ -33,7 +33,7 @@ Revisit this list when a feature sends data to a new service or makes something 
 
 ## Companion art
 
-The app commits no companion pictures. Every build takes them from the AnkiQuest-Art release `ankiquest-art.json` pins: `BundleAnkiquestPacks` (buildSrc) bundles that release's `pack-*.zip` with `packs.json` as assets and unpacks the launcher icons' pictures from its `android-drawables.zip` as resources. It reads each file from its cache, named by SHA-256, and downloads only what is missing there.
+The Android build takes companion pictures from the AnkiQuest-Art release in `ankiquest-art.json`. `AnkiquestArtTask` unpacks `android-drawables.zip` into generated resources and verifies its SHA-256. The recipe also prefetches the companion packs and their index for #493.
 
 F-Droid builds the F-Droid APK like the GitHub full APK, with the art bundled. Its prebuild:
 
@@ -71,7 +71,7 @@ Signature copying itself works on our APKs: copying quest-23's signature onto th
 - The upstream commit in the debug info needs a fetch of AnkiDroid's `main` during prebuild.
 - The universal APK is the output; F-Droid removes our `signingConfig` before building.
 - The recipe's Gradle inputs and the "F-Droid APK" step must stay the same; `.github/tests/fdroid.test.cjs` compares them, and the `Binaries` file name with the uploaded one.
-- The art prefetch must list every asset the build reads; `fdroid.test.cjs` runs its listing on `ankiquest-art.json` and compares it with the pin. `-PankiquestArtCache` needs #493.
+- `fdroid.test.cjs` checks that the art prefetch reads the required assets and checksums from `ankiquest-art.json`. Recheck the recipe's inputs when #493 starts using the companion packs.
 
 ## Submitting
 
