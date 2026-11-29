@@ -17,9 +17,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -134,8 +136,9 @@ internal object AnkiquestRwkv {
         prefs.edit { putStringSet(PREF_OVERRIDES, ids) }
     }
 
+    /** A new process sees the saved loading marker without the watcher that owned it. */
     private fun launch(prefs: SharedPreferences): RwkvLaunch =
-        if (prefs.getBoolean(PREF_LOADING, false)) RwkvLaunch.INTERRUPTED else RwkvLaunch.CLEAN
+        if (prefs.getBoolean(PREF_LOADING, false) && watcher?.isActive != true) RwkvLaunch.INTERRUPTED else RwkvLaunch.CLEAN
 
     fun switch(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()): RwkvSwitch =
         if (prefs.getBoolean(PREF_ENABLED, false)) RwkvSwitch.ON else RwkvSwitch.OFF
@@ -294,6 +297,8 @@ internal object AnkiquestRwkv {
                 withContext(ioDispatcher) {
                     val checks = checks(context, ram, prefs)
                     val target = next(checks)
+                    // Settings can reopen during replay. Finish its watcher before marking the next load.
+                    stopWatching()
                     val risky = target == RwkvState.Ready && checks.fit() is RwkvFit.TooBigOverridden
                     prefs.edit(commit = true) { putBoolean(PREF_LOADING, risky) }
                     target.start(store(context), engine)
@@ -311,15 +316,29 @@ internal object AnkiquestRwkv {
             watch(prefs)
             return state
         }
+        stopWatching()
         prefs.edit { putBoolean(PREF_LOADING, false) }
-        watcher?.cancel()
         engine.unload()
         return state
     }
 
+    private suspend fun stopWatching() {
+        watcher?.cancelAndJoin()
+        watcher = null
+    }
+
     /** The engine failed after it started: RWKV turns itself off and the settings say why. */
-    private suspend fun failed(prefs: SharedPreferences) {
-        val state = transitions.withLock { settle(prefs, RwkvState.Ready.fail()) }
+    private suspend fun failed(
+        prefs: SharedPreferences,
+        observed: Job,
+    ) {
+        val state =
+            transitions.withLock {
+                if (watcher !== observed) {
+                    return
+                }
+                settle(prefs, RwkvState.Ready.fail())
+            }
         refusedFlow.tryEmit(state)
     }
 
@@ -344,7 +363,6 @@ internal object AnkiquestRwkv {
      * so this polls, as kuma3 does.
      */
     private fun watch(prefs: SharedPreferences) {
-        watcher?.cancel()
         watcher =
             scope.launch {
                 when (awaitRunning()) {
@@ -356,7 +374,8 @@ internal object AnkiquestRwkv {
                     RwkvWatch.FAILED -> {
                         // Its own coroutine: turning RWKV off cancels this watcher.
                         Timber.w("RWKV: the engine stopped without a model state; turning RWKV off")
-                        scope.launch { failed(prefs) }
+                        val observed = coroutineContext.job
+                        scope.launch { failed(prefs, observed) }
                     }
                     RwkvWatch.TIMED_OUT -> {
                         // Still replaying, not dead: the next start may try again.
