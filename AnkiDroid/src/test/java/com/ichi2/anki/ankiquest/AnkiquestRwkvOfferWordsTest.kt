@@ -9,6 +9,11 @@ import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.RobolectricTest
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
@@ -96,6 +101,32 @@ class AnkiquestRwkvOfferWordsTest : RobolectricTest() {
         AnkiquestRwkv.override(big, RwkvOverride.NOT_ALLOWED, prefs)
         assertEquals(setOf(small.id), AnkiquestRwkv.overrides(prefs))
     }
+
+    @Test
+    fun `opening settings while an overridden model replays keeps the scheduler on`() =
+        runTest {
+            val prefs = AnkiDroidApp.sharedPrefs()
+            val ram = RwkvRam { 1L }
+            val models = RwkvModels(RwkvModelFile(big, targetContext.filesDir.resolve("model")), null)
+            val store = mockk<RwkvModelStore>()
+            every { store.models(any()) } returns models
+            mockkObject(AnkiquestRwkv, BackendRwkvEngine)
+            try {
+                every { AnkiquestRwkv.store(any()) } returns store
+                coEvery { BackendRwkvEngine.prepare(any()) } returns 1L
+                coEvery { BackendRwkvEngine.progress() } returns RwkvProgress.Replaying(0, 1)
+                coEvery { BackendRwkvEngine.unload() } returns Unit
+                AnkiquestRwkv.override(big, RwkvOverride.ALLOWED, prefs)
+                assertEquals(RwkvState.Ready, AnkiquestRwkv.enable(targetContext, ram, prefs))
+
+                // Opening Settings calls restore while this process still owns the replay.
+                assertEquals(RwkvState.Ready, AnkiquestRwkv.restore(targetContext, ram, prefs))
+                assertEquals(RwkvSwitch.ON, AnkiquestRwkv.switch(prefs))
+            } finally {
+                AnkiquestRwkv.disable(targetContext, prefs)
+                unmockkObject(AnkiquestRwkv, BackendRwkvEngine)
+            }
+        }
 
     @Test
     fun `a start that died loading an overridden model turns RWKV off with the usual message`() =
