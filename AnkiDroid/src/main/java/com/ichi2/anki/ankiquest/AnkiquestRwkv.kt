@@ -182,11 +182,10 @@ internal object AnkiquestRwkv {
     suspend fun import(
         context: Context,
         inputs: List<() -> InputStream>,
-    ): List<RwkvImport> {
-        val store = store(context)
-        val results =
-            transitions.withLock {
-                // The caller runs this on the IO dispatcher: each file is copied and hashed.
+    ): List<RwkvImport> =
+        transitions.withLock {
+            withContext(ioDispatcher) {
+                val store = store(context)
                 inputs.map { open ->
                     try {
                         open().use { store.import(it) }
@@ -197,8 +196,7 @@ internal object AnkiquestRwkv {
                     }
                 }
             }
-        return results
-    }
+        }
 
     /**
      * Downloads [entry] from the official release, after its size's two-head model if that is not
