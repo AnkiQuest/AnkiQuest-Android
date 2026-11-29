@@ -67,7 +67,7 @@ internal class ProviderDiscoveryTest {
         assertEquals(listOf(STOCK_PACKAGE, FORK_PACKAGE, LATER_FORK_PACKAGE), providers.map { it.packageName })
     }
 
-    /** AnkiQuest up to quest-23 installs as com.ichi2.anki.quest, without the intent filter */
+    /** AnkiQuest up to quest-24 installs as com.ichi2.anki.quest, without the intent filter */
     @Test
     fun findsReleasedQuest() {
         AnkiDroidPackages.install(

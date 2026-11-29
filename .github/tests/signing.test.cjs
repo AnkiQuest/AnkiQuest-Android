@@ -17,7 +17,7 @@ function step(name) {
 
 test("every APK uses the release key alone on every supported Android version", () => {
     const signing = step("Sign with the AnkiQuest release key");
-    assert.match(signing, /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk; do/);
+    assert.match(signing, /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do\n\s*\[ -f "\$apk" \] \|\| continue\n/);
     assert.match(signing, /--ks-key-alias ankiquest/);
     assert.doesNotMatch(signing, /fallback-release-keystore\.jks|--next-signer|--lineage/);
     assert.match(signing, /verify --min-sdk-version 24 "\$apk"/);
@@ -32,7 +32,7 @@ test("only org.ankiquest.ankidroid APKs reach the single-key signing", () => {
     assert.ok(check >= 0 && check < signing, "the package check must run before signing");
     const body = step("Package");
     assert.match(body, /PACKAGE: org\.ankiquest\.ankidroid\n/);
-    assert.match(body, /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk; do/);
+    assert.match(body, /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do\n\s*\[ -f "\$apk" \] \|\| continue\n/);
     assert.match(body, /if \[ "\$package" != "\$PACKAGE" \]; then[\s\S]*?exit 1/);
 });
 

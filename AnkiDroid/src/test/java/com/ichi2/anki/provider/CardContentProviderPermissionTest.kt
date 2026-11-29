@@ -12,6 +12,7 @@ import com.ichi2.anki.compat.PackageInfoFlagsCompat
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertContains
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 
 @RunWith(AndroidJUnit4::class)
@@ -22,11 +23,12 @@ class CardContentProviderPermissionTest : RobolectricTest() {
      * whatever its application id.
      */
     @Test
-    fun `the app requests its own provider permission`() {
+    fun `the app requests its own provider permission without requesting the stock permission`() {
         val flags = PackageInfoFlagsCompat.of(GET_PERMISSIONS_L)
         val info = assertNotNull(targetContext.getPackageInfoCompat(BuildConfig.APPLICATION_ID, flags))
         val requested = info.requestedPermissions.orEmpty().toList()
 
         assertContains(requested, FlashCardsContract.getPermission(BuildConfig.APPLICATION_ID))
+        assertFalse(FlashCardsContract.getPermission("com.ichi2.anki") in requested)
     }
 }

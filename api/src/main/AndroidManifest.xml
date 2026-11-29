@@ -9,7 +9,7 @@
     <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE"/>
     <!-- AnkiQuest -->
     <uses-permission android:name="org.ankiquest.ankidroid.permission.READ_WRITE_DATABASE"/>
-    <!-- AnkiQuest up to quest-23 -->
+    <!-- AnkiQuest up to quest-24 -->
     <uses-permission android:name="com.ichi2.anki.quest.permission.READ_WRITE_DATABASE"/>
 
     <queries>
@@ -19,7 +19,7 @@
         <!-- AnkiQuest -->
         <package android:name="org.ankiquest.ankidroid" />
         <provider android:authorities="org.ankiquest.ankidroid.flashcards" />
-        <!-- AnkiQuest up to quest-23 -->
+        <!-- AnkiQuest up to quest-24 -->
         <package android:name="com.ichi2.anki.quest" />
         <provider android:authorities="com.ichi2.anki.quest.flashcards" />
         <!-- Lets AddContentApi.getProviders see AnkiDroid builds and forks on Android 11+ -->

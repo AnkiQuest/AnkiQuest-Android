@@ -8,7 +8,7 @@ AnkiDroid with [AnkiQuest](https://github.com/AnkiQuest/AnkiQuest-Desktop): stud
 
 **F-Droid.** Each release also builds the APK F-Droid's recipe reproduces, signed with the same key, so F-Droid and GitHub installs update each other. AnkiQuest is not in F-Droid yet.
 
-This release includes the latest AnkiDroid changes. Companion pictures come from AnkiQuest-Art art-11.
+This release includes the latest AnkiDroid changes. Companion pictures come from [AnkiQuest-Art](https://github.com/AnkiQuest/AnkiQuest-Art).
 
 Installs next to the official AnkiDroid as "AnkiQuest". Log in to AnkiWeb and sync to get your cards, then open Settings → AnkiQuest → Account → Sign in or create account. Later releases are offered inside the app.
 

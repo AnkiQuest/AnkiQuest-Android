@@ -48,8 +48,9 @@
                 android:protectionLevel="dangerous"
                 />
     <!-- The app requests its own provider permission, including in debug builds.
-         The API library also declares the legacy package's permission for external clients. -->
+         External clients use the AnkiDroid and legacy AnkiQuest permissions from the API library. -->
     <uses-permission android:name="${applicationId}.permission.READ_WRITE_DATABASE" />
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" tools:node="remove" />
     <uses-permission android:name="com.ichi2.anki.quest.permission.READ_WRITE_DATABASE" tools:node="remove" />
 
     <supports-screens

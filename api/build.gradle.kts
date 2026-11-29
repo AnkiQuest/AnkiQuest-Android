@@ -58,12 +58,12 @@ mavenPublishing {
         name = "AnkiQuest API"
         description =
             "AnkiDroid's API library for AnkiDroid, AnkiQuest and any app offering AnkiDroid's flashcards provider"
-        url = "https://github.com/AnkiQuest/AnkiQuest-Android/tree/main/api"
+        url = "https://github.com/AnkiQuest/AnkiQuest-Android/tree/master/api"
         inceptionYear = "2015"
         licenses {
             license {
                 name = "GNU LESSER GENERAL PUBLIC LICENSE, v3"
-                url = "https://github.com/AnkiQuest/AnkiQuest-Android/blob/main/api/COPYING.LESSER"
+                url = "https://github.com/AnkiQuest/AnkiQuest-Android/blob/master/api/COPYING.LESSER"
                 distribution = "repo"
             }
         }

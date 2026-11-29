@@ -44,11 +44,25 @@ test("the launcher icon test selects the AnkiQuest build", () => {
     assert.match(workflow, /:AnkiDroid:connectedPlayDebugAndroidTest -Pankiquest [^\n]*AnkiquestIconAliasTest\b/);
 });
 
+test("Windows unit tests give Robolectric a short temporary directory", () => {
+    const workflow = read(".github/workflows/tests_unit.yml");
+    const step = workflow.match(/- name: Use short Robolectric paths on Windows\n((?: {8,}.*\n)+)/)?.[1];
+    assert.ok(step, "the Windows test run needs a short temp directory for SQLite");
+    assert.match(step, /runner\.os == 'Windows'/);
+    assert.match(step, /\$testTemp = Join-Path \$env:RUNNER_TEMP 'aq'/);
+    assert.match(step, /"ANKIQUEST_ROBOLECTRIC_TMPDIR=\$testTemp"/);
+    assert.ok(workflow.indexOf(step) < workflow.indexOf("- name: Run Unit Tests"));
+
+    const rootGradle = read("build.gradle.kts");
+    assert.match(rootGradle, /providers\.environmentVariable\("ANKIQUEST_ROBOLECTRIC_TMPDIR"\)/);
+    assert.match(rootGradle, /it\.systemProperty\("java\.io\.tmpdir", testTemp\)/);
+});
+
 test("the APK workflow fails unless every built APK has the AnkiQuest package", () => {
     const workflow = read(".github/workflows/ankiquest_apk.yml");
     const step = workflow.slice(workflow.indexOf("- name: Package\n"));
     assert.match(step, new RegExp(`PACKAGE: ${PACKAGE.replaceAll(".", "\\.")}\n`));
-    assert.match(step, /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk; do/);
+    assert.match(step, /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do\n\s*\[ -f "\$apk" \] \|\| continue\n/);
     assert.match(step, /aapt2" dump badging "\$apk" \| sed -n "s\/\^package: name=/);
     assert.match(step, /if \[ "\$package" != "\$PACKAGE" \]; then[\s\S]*?exit 1/);
 });

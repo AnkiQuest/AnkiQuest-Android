@@ -26,7 +26,7 @@ internal object KnownProviders {
     val ANKIQUEST = ankiQuest("org.ankiquest.ankidroid")
 
     /**
-     * AnkiQuest up to quest-23, installed as com.ichi2.anki.quest. Its provider predates the
+     * AnkiQuest up to quest-24, installed as com.ichi2.anki.quest. Its provider predates the
      * discovery intent filter, so it is found only by its authority. Listed until its users have
      * moved to [ANKIQUEST].
      */
