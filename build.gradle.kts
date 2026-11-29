@@ -136,6 +136,10 @@ subprojects {
                 it.minHeapSize = "1g"
                 it.configureRobolectricJvm()
 
+                providers.environmentVariable("ANKIQUEST_ROBOLECTRIC_TMPDIR").orNull?.let { testTemp ->
+                    it.systemProperty("java.io.tmpdir", testTemp)
+                }
+
                 // A fork's Robolectric sandboxes each hold a copy of the Rust backend; the default 6 copies
                 // ran out on macOS, failing CardBrowserColumnTest setup. Copies are made only when needed.
                 it.systemProperty("net.ankiweb.rsdroid.testing.maxCopies", RUST_BACKEND_MAX_COPIES)

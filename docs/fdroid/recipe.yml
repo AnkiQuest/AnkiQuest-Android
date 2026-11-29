@@ -62,7 +62,7 @@ Builds:
       - ankiquest-art
     output: build/outputs/apk/full/release/*universal*.apk
     gradleprops:
-      - customSuffix=quest
+      - ankiquest=true
       - customName=AnkiQuest
       - ankiquestUpdates=none
       - ankiquestArtCache=ankiquest-art

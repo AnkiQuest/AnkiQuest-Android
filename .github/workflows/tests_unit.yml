@@ -184,6 +184,16 @@ jobs:
           maximum-size: 12GB
           disk-root: "C:"
 
+      # Robolectric appends the test name and package to each temp path. Keep SQLite's
+      # collection, media database and journal paths below the Windows limit.
+      - name: Use short Robolectric paths on Windows
+        if: needs.changes.outputs.code != 'false' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $testTemp = Join-Path $env:RUNNER_TEMP 'aq'
+          New-Item -ItemType Directory -Path $testTemp -Force | Out-Null
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "ANKIQUEST_ROBOLECTRIC_TMPDIR=$testTemp"
+
       - name: Configure Linux Swap
         if: needs.changes.outputs.code != 'false' && runner.os == 'Linux'
         run: |
