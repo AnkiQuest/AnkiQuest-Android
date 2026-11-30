@@ -180,7 +180,11 @@ android {
     }
 
     defaultConfig {
+<<<<<<< HEAD
         applicationId = "org.ankiquest.ankidroid"
+=======
+        applicationId = "com.ichi2.anki"
+>>>>>>> 9819f760afca3e46a61e50658ce41845153b3349
         buildConfigField("String", "ACRA_URL", "\"https://ankidroid.org/acra/report\"")
         buildConfigField("String", "BACKEND_VERSION", "\"${libs.versions.ankiBackend.get()}\"")
         buildConfigField("Boolean", "ENABLE_LEAK_CANARY", "false")
