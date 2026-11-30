@@ -110,14 +110,11 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
 
     companion object {
         /**
-         * Largest companion bitmap edge, the size the streak poses are exported at (float3/ankiquest#253).
+         * Largest companion bitmap edge, the size the streak poses are exported at (AnkiQuest/AnkiQuest-Desktop#253).
          * One such ARGB bitmap is 4 MiB, under the RemoteViews bitmap limit (screen width x height x 4 x 1.5)
          * of a 720 x 1280 screen.
          */
         private const val COMPANION_MAX_PX = 1024
-
-        /** The small layouts' companion edge (`widget_ankiquest_streak_small.xml`). */
-        private const val SMALL_COMPANION_DP = 20
 
         /**
          * The flame beside the number grows and deepens in colour with the streak. Before today counts
@@ -197,7 +194,7 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
 
         /**
          * The last own profile when it is for the study day of [entry], for what the leaderboard row
-         * does not say: the goal and the frozen days before today.
+         * does not say: the goal, streak history and available freezes.
          */
         private fun sameDay(
             entry: JSONObject?,
@@ -210,8 +207,12 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
         }
 
         /** What the streak widget shows of [profile]; when it changes, the widget is drawn again. */
-        internal fun streakShown(profile: JSONObject): List<Any> {
+        internal fun streakShown(
+            profile: JSONObject,
+            now: Long,
+        ): List<Any> {
             val row = AnkiquestWidget.ownRow(profile, null)
+            val history = AnkiquestMood.history(profile, now)
             return listOf(
                 row.optLong("streak"),
                 AnkiquestWidget.streakState(row),
@@ -219,6 +220,9 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
                 row.optLong("streak_minutes"),
                 row.optLong("day_ends_at"),
                 profile.optJSONObject("goal")?.toString().orEmpty(),
+                history.frozenDays,
+                history.daysAway,
+                AnkiquestDebug.current().rules.freezePending(history),
             )
         }
 
@@ -299,14 +303,13 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
             val number = streak?.let { numbers.format(it) } ?: "–"
 
             // Today's mood, from the same day the status describes: it sets the companion and the flame.
-            val profile = sameDay(me, now)
+            val profile = if (own) sameDay(me, now) else null
             val goalState = if (profile?.optBoolean("goal_reached") == true) AnkiquestMood.Goal.REACHED else AnkiquestMood.Goal.OPEN
-            val frozen = profile?.optInt("frozen_days") ?: 0
             // Until the server answers for a new day, a counted day carries into it: the streak waits.
             val today = day ?: carriedDay(own, row, now)
             // The debug menu's overrides change only the player's own widget.
             val debug = if (own) AnkiquestDebug.current() else AnkiquestDebug.Overrides.NONE
-            val mood = AnkiquestMood.today(today, frozen, goalState, debug)
+            val mood = AnkiquestMood.today(today, AnkiquestMood.history(profile, now), goalState, debug)
 
             // Aki shows the mood when chosen; otherwise only the flame does.
             val companionVisible = AnkiquestCompanion.visible()
@@ -400,10 +403,7 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
             @DrawableRes aki: Int,
             pixels: Int?,
         ) {
-            // The cow's colours are drawn into a bitmap, so the small layouts need one too.
-            val cow = AnkiquestCompanion.choice() == AnkiquestCompanion.Choice.COW
-            val edge = pixels ?: (SMALL_COMPANION_DP * context.resources.displayMetrics.density).roundToInt().takeIf { cow }
-            val bitmap = edge?.let { AnkiquestCompanion.bitmap(context, aki, it) }
+            val bitmap = pixels?.let { AnkiquestCompanion.bitmap(context, aki, it) }
             if (bitmap == null) {
                 views.setImageViewResource(R.id.ankiquest_streak_companion, AnkiquestCompanion.resource(aki))
                 return
