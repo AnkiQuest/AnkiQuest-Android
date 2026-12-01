@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 name: ankiquest art check
 
-# The app draws its companions from the AnkiQuest-Art release ankiquest-art.json pins: packs as
-# assets, launcher icons from android-drawables.zip, both fetched by the build (BundleAnkiquestPacks).
-# This checks that no companion picture is committed and that every pinned asset the build fetches
-# downloads with the pinned SHA-256.
+# No companion picture is committed: the build unpacks them from the android-drawables.zip of the
+# AnkiQuest-Art release ankiquest-art.json pins. This checks that zip's SHA-256 and entries, that no
+# companion picture is committed under AnkiDroid/src or docs, and that every companion drawable
+# the app names is in the release.
 on:
   pull_request:
-  # The merge queue waits for it on its merge commit.
+  # The merge queue runs it on its merge commit too.
   merge_group:
     types: [checks_requested]
   push:
@@ -32,19 +32,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # Companion pictures are exported copies; AnkiQuest-Art releases are their only source.
-      - name: No companion picture is committed
+      - name: Check the app's companion art against the pinned release
         shell: bash
-        run: |
-          found=$(git ls-files 'AnkiDroid/src/*' | grep -E '/(aki|ankilope|anki_tan|bluma|cow|duo)_[a-z0-9_]*\.(webp|png)$' || true)
-          if [ -n "$found" ]; then echo "Committed companion pictures:"; echo "$found"; exit 1; fi
-
-      - name: The pinned assets match their SHA-256
-        shell: bash
-        run: |
-          tag=$(jq -r .tag ankiquest-art.json)
-          jq -r '.assets | to_entries[] | select(.key | test("^(packs\\.json|pack-[a-z0-9_]+\\.zip|android-drawables\\.zip)$")) | "\(.value)  \(.key)"' ankiquest-art.json > art.sha256
-          while read -r _ name; do
-            curl -fsSL --retry 3 -o "$name" "https://github.com/AnkiQuest/AnkiQuest-Art/releases/download/$tag/$name"
-          done < art.sha256
-          sha256sum -c art.sha256
+        run: node .github/ankiquest_art_check.cjs check

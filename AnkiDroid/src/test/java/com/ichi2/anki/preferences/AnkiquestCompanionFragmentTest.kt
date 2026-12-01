@@ -2,6 +2,10 @@
 
 package com.ichi2.anki.preferences
 
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
 import android.os.Looper
 import android.view.View
 import android.widget.LinearLayout
@@ -21,10 +25,11 @@ import com.ichi2.anki.ankiquest.AnkiquestCapabilities
 import com.ichi2.anki.ankiquest.AnkiquestChibi
 import com.ichi2.anki.ankiquest.AnkiquestCompanion
 import com.ichi2.anki.ankiquest.AnkiquestCompanion.Choice
+import com.ichi2.anki.ankiquest.AnkiquestDebug
 import com.ichi2.anki.ankiquest.AnkiquestHomeData
+import com.ichi2.anki.ankiquest.AnkiquestMood.Mood
 import com.ichi2.anki.ankiquest.AnkiquestPacks
 import com.ichi2.anki.ankiquest.AnkiquestTestPacks
-import com.ichi2.anki.ankiquest.AnkiquestUnlocks
 import com.ichi2.anki.ankiquest.AnkiquestWidget
 import com.ichi2.anki.ankiquest.COW
 import com.ichi2.anki.ankiquest.HomeAccountChanged
@@ -50,10 +55,14 @@ import org.robolectric.shadows.ShadowToast
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The companion screen with the server's unlocks example: Bluma unlocked, Ankilope locked at a level. */
+/**
+ * The companion screen with the server's unlocks example: Bluma unlocked, Ankilope locked at a level
+ * and Anki-tan at a streak.
+ */
 @RunWith(AndroidJUnit4::class)
 class AnkiquestCompanionFragmentTest : RobolectricTest() {
     /** `GET /api/unlocks/{user}` as recorded from the pinned server: `unlocks.json`. */
@@ -83,6 +92,18 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
     /** The locked Ankilope card's description: its name and both lines. */
     private val lockedAnkilope get() = lockedLines.joinToString(", ")
 
+    /** The locked Anki-tan card's description: her name, her streak goal and the example's streak. */
+    private val lockedAnkiTan: String
+        get() {
+            val progress = JSONObject(unlocksExample).getJSONObject("progress").getJSONObject(Choice.ANKI_TAN.id)
+            val goal = progress.getInt("goal")
+            return listOf(
+                "Anki-tan",
+                targetContext.getString(R.string.ankiquest_companion_streak_goal, goal),
+                targetContext.getString(R.string.ankiquest_companion_streak_progress, progress.getInt("value"), goal),
+            ).joinToString(", ")
+        }
+
     private lateinit var controller: ActivityController<PreferencesActivity>
 
     @get:Rule
@@ -98,7 +119,7 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
         }
         mockkObject(AnkiquestHomeData, AnkiquestWidget, AnkiquestCapabilities)
         every { AnkiquestWidget.requestUpdate(any()) } just runs
-        coEvery { AnkiquestCapabilities.current(any()) } returns setOf(AnkiquestUnlocks.FEATURE, "companion_milestones")
+        coEvery { AnkiquestCapabilities.current(any()) } returns setOf("companion_unlocks", "companion_milestones")
         coEvery { AnkiquestHomeData.unlocks(any()) } answers { JSONObject(unlocksExample) }
         coEvery { AnkiquestHomeData.companion(any()) } returns "aki"
         coEvery { AnkiquestHomeData.saveCompanion(any(), any()) } answers { secondArg() }
@@ -113,7 +134,10 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
     @Test
     fun `each companion is a card and the chosen one is checked`() {
         val fragment = open()
-        assertEquals(listOf("Aki", lockedAnkilope, "Bluma", "No companion"), fragment.cards().map { it.contentDescription })
+        assertEquals(
+            listOf("Aki", lockedAnkilope, "Bluma", lockedAnkiTan, "No companion"),
+            fragment.cards().map { it.contentDescription },
+        )
         assertEquals("Aki", fragment.chosen())
 
         fragment.card("Bluma").performClick()
@@ -149,7 +173,7 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
     fun `Ankilope chosen before milestones stays a choice`() {
         coEvery { AnkiquestHomeData.companion(any()) } returns "ankilope"
         val fragment = open()
-        assertEquals(listOf("Aki", "Ankilope", "Bluma", "No companion"), fragment.cards().map { it.contentDescription })
+        assertEquals(listOf("Aki", "Ankilope", "Bluma", lockedAnkiTan, "No companion"), fragment.cards().map { it.contentDescription })
         assertEquals("Ankilope", fragment.chosen())
     }
 
@@ -196,6 +220,40 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
 
         assertFalse(fragment.status().isVisible)
         coVerify { AnkiquestHomeData.companion(match { it.user == "another-member" }) }
+    }
+
+    @Test
+    fun `the companion explains freeze protection after loading`() {
+        AnkiquestDebug.save(AnkiquestDebug.Overrides.NONE.forceMood(Mood.FREEZE))
+        val fragment = open()
+        assertEquals("A freeze is protecting your streak.", fragment.status().summary)
+        assertTrue(fragment.status().isVisible)
+
+        fragment.card("No companion").performClick()
+        idle()
+        assertFalse(fragment.status().isVisible)
+    }
+
+    @Test
+    fun `an imported companion is picked from its card`() {
+        // Regression: import counted the pack but offered no way to choose it.
+        val fragment = open()
+        val entry = fragment.requirePreference<Preference>(R.string.ankiquest_packs_import_key)
+        assertNotNull(entry.onPreferenceClickListener).onPreferenceClick(entry)
+        val request = assertNotNull(shadowOf(controller.get()).nextStartedActivityForResult)
+        val uri = Uri.parse("content://packs/mine.zip")
+        val pack = AnkiquestTestPacks.pack("mine", AnkiquestTestPacks.colours(Color.GREEN), name = "Mine")
+        shadowOf(targetContext.contentResolver).registerInputStream(uri, pack.inputStream())
+        shadowOf(controller.get()).receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(uri))
+        advanceRobolectricLooperUntil { AnkiquestPacks.library(targetContext).companion("mine") != null }
+        advanceRobolectricLooperUntil { fragment.cards().any { it.contentDescription == "Mine" } }
+
+        fragment.card("Mine").performClick()
+        idle()
+
+        assertEquals(Choice("mine"), AnkiquestCompanion.choice())
+        assertEquals("Mine", fragment.chosen())
+        coVerify(exactly = 0) { AnkiquestHomeData.saveCompanion(any(), "mine") }
     }
 
     private fun signIn(user: String) =

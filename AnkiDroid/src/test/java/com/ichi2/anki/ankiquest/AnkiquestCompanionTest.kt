@@ -178,11 +178,11 @@ class AnkiquestCompanionTest : RobolectricTest() {
 
     @Test
     fun `previews show face, fire and sad without repeating a picture`() {
-        val all = listOf(AnkiquestPose.FACE, AnkiquestPose.STREAK, AnkiquestPose.AT_RISK)
+        val all = listOf(AnkiquestPose.FACE, AnkiquestPose.STREAK, AnkiquestPose.SAD)
         assertEquals(all, AnkiquestCompanion.preview(targetContext, Choice.AKI))
 
         // Bluma's fire is her face picture, so it shows once.
-        assertEquals(listOf(AnkiquestPose.FACE, AnkiquestPose.AT_RISK), AnkiquestCompanion.preview(targetContext, Choice.COW))
+        assertEquals(listOf(AnkiquestPose.FACE, AnkiquestPose.SAD), AnkiquestCompanion.preview(targetContext, Choice.COW))
         assertEquals(emptyList(), AnkiquestCompanion.preview(targetContext, Choice("unicorn")))
     }
 

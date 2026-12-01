@@ -7,13 +7,14 @@ import org.junit.Test
 import kotlin.test.assertEquals
 
 /**
- * Checks [AnkiquestPose] against `tests/fixtures/companion_poses.json` from AnkiQuest-Server, which
- * the desktop add-on also uses.
+ * Checks [AnkiquestPose] against the pinned AnkiQuest-Art release's `poses.json`, which the
+ * server-data fetch copies into the test resources and the desktop add-on also reads from its
+ * pinned release.
  */
 class AnkiquestPoseTest {
     private val fixture =
         JSONObject(
-            checkNotNull(javaClass.classLoader?.getResource("ankiquest/companion_poses.json")) { "missing companion poses" }.readText(),
+            checkNotNull(javaClass.classLoader?.getResource("ankiquest-art/poses.json")) { "missing Art poses" }.readText(),
         )
 
     @Test
@@ -25,10 +26,13 @@ class AnkiquestPoseTest {
 
         // Each extension falls back to the fixture's pose.
         val extensions = fixture.getJSONObject("extensions")
-        val expected = extensions.keys().asSequence().associateWith { extensions.getString(it) }
+        val pictures = fixture.getJSONObject("pictures")
+        val expected =
+            extensions.keys().asSequence().associateWith { extensions.getString(it) } +
+                pictures.keys().asSequence().associateWith { pictures.getString(it) }
         val actual =
             AnkiquestPose.entries
-                .filter { it.group == AnkiquestPose.Group.EXTENSION }
+                .filter { it.group == AnkiquestPose.Group.EXTENSION || it.group == AnkiquestPose.Group.PICTURE }
                 .mapNotNull { pose ->
                     pose
                         .chain()
@@ -66,5 +70,12 @@ class AnkiquestPoseTest {
         for (pose in AnkiquestPose.entries) {
             assertEquals(pose.chain().map { it.id }.toList(), names.chain(pose.id), pose.id)
         }
+    }
+
+    @Test
+    fun `thawing and almost show the frozen and hopeful poses`() {
+        // They are moods, not poses (AnkiQuest-Server#45).
+        assertEquals(AnkiquestPose.FROZEN, AnkiquestMood.pose(AnkiquestMood.Mood.THAWING, 0))
+        assertEquals(AnkiquestPose.HOPEFUL, AnkiquestMood.pose(AnkiquestMood.Mood.ALMOST, 0))
     }
 }

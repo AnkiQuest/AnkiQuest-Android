@@ -110,14 +110,11 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
 
     companion object {
         /**
-         * Largest companion bitmap edge, the size the streak poses are exported at (float3/ankiquest#253).
+         * Largest companion bitmap edge, the size the streak poses are exported at (AnkiQuest/AnkiQuest-Desktop#253).
          * One such ARGB bitmap is 4 MiB, under the RemoteViews bitmap limit (screen width x height x 4 x 1.5)
          * of a 720 x 1280 screen.
          */
         private const val COMPANION_MAX_PX = 1024
-
-        /** The small layouts' companion edge (`widget_ankiquest_streak_small.xml`). */
-        private const val SMALL_COMPANION_DP = 20
 
         /**
          * The flame beside the number grows and deepens in colour with the streak. Before today counts
@@ -197,7 +194,7 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
 
         /**
          * The last own profile when it is for the study day of [entry], for what the leaderboard row
-         * does not say: the goal and the frozen days before today.
+         * does not say: the goal, streak history and available freezes.
          */
         private fun sameDay(
             entry: JSONObject?,
@@ -210,8 +207,12 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
         }
 
         /** What the streak widget shows of [profile]; when it changes, the widget is drawn again. */
-        internal fun streakShown(profile: JSONObject): List<Any> {
+        internal fun streakShown(
+            profile: JSONObject,
+            now: Long,
+        ): List<Any> {
             val row = AnkiquestWidget.ownRow(profile, null)
+            val history = AnkiquestMood.history(profile, now)
             return listOf(
                 row.optLong("streak"),
                 AnkiquestWidget.streakState(row),
@@ -219,6 +220,9 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
                 row.optLong("streak_minutes"),
                 row.optLong("day_ends_at"),
                 profile.optJSONObject("goal")?.toString().orEmpty(),
+                history.frozenDays,
+                history.daysAway,
+                AnkiquestDebug.current().rules.freezePending(history),
             )
         }
 
@@ -299,14 +303,13 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
             val number = streak?.let { numbers.format(it) } ?: "–"
 
             // Today's mood, from the same day the status describes: it sets the companion and the flame.
-            val profile = sameDay(me, now)
+            val profile = if (own) sameDay(me, now) else null
             val goalState = if (profile?.optBoolean("goal_reached") == true) AnkiquestMood.Goal.REACHED else AnkiquestMood.Goal.OPEN
-            val frozen = profile?.optInt("frozen_days") ?: 0
             // Until the server answers for a new day, a counted day carries into it: the streak waits.
             val today = day ?: carriedDay(own, row, now)
             // The debug menu's overrides change only the player's own widget.
             val debug = if (own) AnkiquestDebug.current() else AnkiquestDebug.Overrides.NONE
-            val mood = AnkiquestMood.today(today, frozen, goalState, debug)
+            val mood = AnkiquestMood.today(today, AnkiquestMood.history(profile, now), goalState, debug)
 
             // The companion shows the mood when chosen and drawn; otherwise only the flame does.
             val days = (if (day != null) streak else today?.streak) ?: 0
@@ -333,6 +336,8 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
             val status = listOfNotNull(AnkiquestDebug.marker(language, debug), verdict).joinToString(" · ")
             views.setTextViewText(R.id.ankiquest_streak_status, status)
             fitLegacyStatus(views, language, size, status)
+            // The flame and the milestone line come from today, so the status follows it too.
+            setBigStatus(views, language, size, today)
             val progress = setMinimumProgress(views, language, day, status, size)
             val goal = setGoalProgress(views, language, day, me.takeIf { player == Ankiquest.player() }, now)
             if (style == Style.TRANSPARENT && progress != null) {
@@ -456,6 +461,8 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
         ): String? {
             val current = streak?.takeIf { it > 0 }
             val tier = current?.let { days -> StreakTier.entries.lastOrNull { it.days <= days } }
+
+            // One flame per layout, beside the number on every size, coloured by the day's state.
             val drawable = tier?.drawable(flame)
             views.setTextViewCompoundDrawablesRelative(R.id.ankiquest_streak_number, 0, 0, drawable ?: 0, 0)
             fitLegacyNumber(views, context, size, number, drawable, style)
@@ -463,11 +470,32 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
                 return null
             }
 
-            // The milestone's flame shows only once today counts; until then the line asks for study.
+            // The line under the number: the next milestone once today counts, until then a nudge.
             val label = current?.let { AnkiquestMood.line(context, flame, it) }
             views.setTextViewText(R.id.ankiquest_streak_milestone, label.orEmpty())
             views.setViewVisibility(R.id.ankiquest_streak_milestone, if (label == null) View.GONE else View.VISIBLE)
             return label
+        }
+
+        /**
+         * The big layouts' status line. Their lit flame already says that today counts, so a counted
+         * day keeps only what the flame cannot say: that the server does not have it yet. [day] is
+         * the one the flame shows, carried from yesterday until the server answers.
+         */
+        private fun setBigStatus(
+            views: RemoteViews,
+            context: Context,
+            size: Size,
+            day: AnkiquestDay.Verdict?,
+        ) {
+            if (size != Size.LARGE && size != Size.HUGE) {
+                return
+            }
+            val id = R.id.ankiquest_streak_status
+            if (day?.awaitingUpload == true) {
+                views.setTextViewText(id, context.getString(R.string.ankiquest_streak_unsent))
+            }
+            views.setViewVisibility(id, if (day?.met == true && !day.awaitingUpload) View.GONE else View.VISIBLE)
         }
 
         /** Android 7 lacks native autosizing; fit the guaranteed minimum widget width there. */
@@ -543,7 +571,7 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
             val container = R.id.ankiquest_streak_meter
             val tone =
                 when {
-                    day?.label == State.STUDIED -> Tone.WARM
+                    day?.label == State.STUDIED || day?.label == State.UNVERIFIED -> Tone.WARM
                     day?.label == State.PROTECTED -> Tone.BLUE
                     (day?.streak ?: 0) > 0 -> Tone.AMBER
                     else -> Tone.GRAY

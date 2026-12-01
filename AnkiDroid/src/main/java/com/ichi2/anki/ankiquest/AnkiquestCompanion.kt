@@ -61,7 +61,7 @@ internal object AnkiquestCompanion {
     private fun official(library: AnkiquestPackLibrary) = library.companions().filter { it.origin != PackOrigin.IMPORTED }
 
     /** The poses a preview card shows: face, fire and sad. */
-    private val previewPoses = listOf(AnkiquestPose.FACE, AnkiquestPose.STREAK, AnkiquestPose.AT_RISK)
+    private val previewPoses = listOf(AnkiquestPose.FACE, AnkiquestPose.STREAK, AnkiquestPose.SAD)
 
     /** [choice]'s preview poses, without two its pack shows with the same picture. */
     fun preview(
@@ -280,6 +280,7 @@ internal object AnkiquestCompanion {
             view.setImageDrawable(null)
             return
         }
+        view.colorFilter = null
         view.setImageBitmap(bitmap)
     }
 }

@@ -4,8 +4,8 @@ package com.ichi2.anki.ankiquest
 
 /**
  * A picture a companion pack can have, by its AnkiQuest-Art name (`poses.json`): every picture of a
- * companion is a pose. [CORE] and [EXTENSION] poses are those of `tests/fixtures/companion_poses.json`
- * from AnkiQuest-Server; [PICTURE] and [ICON] are the moment pictures and launcher icon moods. Core
+ * companion is a pose. [Group.CORE] and [Group.EXTENSION] poses are those of the pinned
+ * AnkiQuest-Art release's `poses.json`; [Group.PICTURE] and [Group.ICON] are the moment pictures and launcher icon moods. Core
  * poses have no [fallback]: every pack has them. Any other a pack has no picture for shows its
  * [fallback], which leads to a core pose. A pack's index can name more; the newest index installed
  * decides ([PoseNames]).

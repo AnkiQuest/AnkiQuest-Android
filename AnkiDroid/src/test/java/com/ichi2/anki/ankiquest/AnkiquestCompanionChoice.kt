@@ -17,14 +17,11 @@ internal fun chooseCompanion(choice: Choice) {
     assertTrue(AnkiquestCompanion.remember(requireNotNull(AnkiquestHomeData.account()), choice.id))
 }
 
-/**
- * The Art name of a pose `streak_moods.json` names. The pinned fixture still names Aki's drawables
- * (`aki_sleeping`); newer ones use Art names, which pass unchanged.
- */
-internal fun fixturePose(name: String): String = if (name == "aki_sleeping") "asleep" else name.removePrefix("aki_")
-
 /** Ankilope, earned at a level; a pack of the pinned Art release. */
 internal val Choice.Companion.ANKILOPE get() = Choice("ankilope")
 
 /** Bluma, earned by hours of study; a pack of the pinned Art release. */
 internal val Choice.Companion.COW get() = Choice("cow")
+
+/** Anki-tan, earned by a streak; a pack of the pinned Art release. */
+internal val Choice.Companion.ANKI_TAN get() = Choice("anki_tan")

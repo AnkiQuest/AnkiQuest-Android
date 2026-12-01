@@ -73,8 +73,7 @@ internal object AnkiquestTestPacks {
     ): Map<String, Int> = core.associateWith { colour } + extra
 
     /**
-     * Makes Aki, Ankilope and Bluma (`cow`) the app's companions, as they were before Anki-tan went
-     * live; undo with `AnkiquestPacks.use(null)`.
+     * Makes Aki, Ankilope, Bluma (`cow`) and Anki-tan the app's companions; undo with `AnkiquestPacks.use(null)`.
      */
     fun useOfficial(root: File) {
         AnkiquestPacks.use(
@@ -83,6 +82,7 @@ internal object AnkiquestTestPacks {
                 pack("aki", colours(AKI)),
                 pack("ankilope", colours(ANKILOPE)),
                 pack("cow", colours(COW), name = "Bluma"),
+                pack("anki_tan", colours(ANKI_TAN), name = "Anki-tan"),
             ),
         )
     }
@@ -90,6 +90,7 @@ internal object AnkiquestTestPacks {
     private const val AKI = 0xFFFF8000.toInt()
     private const val ANKILOPE = 0xFFA0522D.toInt()
     private const val COW = 0xFF8000FF.toInt()
+    private const val ANKI_TAN = 0xFF0080FF.toInt()
 
     /** A library in [root] with [bundled] packs installed as the app's bundled ones. */
     fun library(
