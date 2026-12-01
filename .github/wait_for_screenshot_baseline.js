@@ -78,9 +78,7 @@ module.exports = async function waitForScreenshotBaseline({
                 run_id: run.id,
                 per_page: 100,
             });
-            if (
-                artifacts.some(artifact => artifact.name === "screenshot" && !artifact.expired)
-            ) {
+            if (artifacts.some(artifact => artifact.name === "screenshot" && !artifact.expired)) {
                 core.info(`Using screenshot baseline from ${base.sha}: run ${run.id}`);
                 return run.id;
             }
