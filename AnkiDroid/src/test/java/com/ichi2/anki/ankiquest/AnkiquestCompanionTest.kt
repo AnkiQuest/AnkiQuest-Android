@@ -178,8 +178,16 @@ class AnkiquestCompanionTest : RobolectricTest() {
 
         // Removed and imported again, the pack is a new copy too.
         library.removeImported("mine")
+        assertNull(AnkiquestCompanion.bitmap(targetContext, AnkiquestPose.FACE, SIZE, Choice("mine")))
+        assertNull(AnkiquestCompanion.silhouette(targetContext, AnkiquestPose.FACE, SIZE, Choice("mine")))
         install(MINE_COLOUR)
         assertEquals(MINE_COLOUR, colour(AnkiquestPose.FACE, Choice("mine")))
+        assertEquals(opaque, shadow(), "the silhouette is the new copy's")
+
+        library.removeImported("mine")
+        install(translucent)
+        assertEquals(0x40, Color.alpha(colour(AnkiquestPose.FACE, Choice("mine"))))
+        assertTrue(shadow() < opaque)
     }
 
     @Test
@@ -222,6 +230,23 @@ class AnkiquestCompanionTest : RobolectricTest() {
 
         // A companion newer than this app is kept; its pack may come with the next download.
         assertEquals("unicorn", AnkiquestCompanion.normalize("unicorn"))
+    }
+
+    @Test
+    fun `the compiled Anki-tan icons are credited before any pack is installed`() {
+        // Regression: the slim APK's About screen had no credit until the first download.
+        val credit = "Shigeyuki</a>"
+        AnkiquestPacks.use(AnkiquestTestPacks.library(folder.newFolder()))
+        assertEquals(1, AnkiquestPackCredits.html(targetContext).split(credit).size - 1)
+
+        // Her installed pack adds its notice, not a second credit.
+        val pack =
+            AnkiquestTestPacks.pack("anki_tan", AnkiquestTestPacks.colours(COW_COLOUR), name = "Anki-tan", notice = "Her notice")
+        AnkiquestPacks.use(AnkiquestTestPacks.library(folder.newFolder(), pack))
+        val html = AnkiquestPackCredits.html(targetContext)
+        assertEquals(1, html.split(credit).size - 1)
+        assertFalse("Companion art: Anki-tan" in html)
+        assertTrue("Her notice" in html)
     }
 
     @Test

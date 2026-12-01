@@ -2,6 +2,7 @@
 
 package com.ichi2.anki.ankiquest
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -76,6 +77,7 @@ internal object AnkiquestTestPacks {
      * Makes Aki, Ankilope, Bluma (`cow`) and Anki-tan the app's companions; undo with `AnkiquestPacks.use(null)`.
      */
     fun useOfficial(root: File) {
+        FilePackFolder(File(root, "bundled")).writeIndex(index("aki", "ankilope", "cow", "anki_tan"))
         AnkiquestPacks.use(
             library(
                 root,
@@ -85,6 +87,30 @@ internal object AnkiquestTestPacks {
                 pack("anki_tan", colours(ANKI_TAN), name = "Anki-tan"),
             ),
         )
+    }
+
+    /** A release index that lists the companions [ids] in their order, with the app's own pose names. */
+    private fun index(vararg ids: String): ByteArray {
+        val (roots, others) = AnkiquestPose.entries.partition { it.chain().count() == 1 }
+        val companions =
+            ids.map { id ->
+                JSONObject()
+                    .put("id", id)
+                    .put("name", id)
+                    .put("version", 1)
+                    .put("file", "pack-$id.zip")
+                    .put("size", 1)
+                    .put("sha256", "0".repeat(64))
+            }
+        return JSONObject()
+            .put("format", PackFormat.VERSION)
+            .put("tag", "art-1")
+            .put("version", 1)
+            .put("core", JSONArray(roots.map { it.id }))
+            .put("fallbacks", JSONObject(others.associate { pose -> pose.id to pose.chain().elementAt(1).id }))
+            .put("companions", JSONArray(companions))
+            .toString()
+            .toByteArray()
     }
 
     private const val AKI = 0xFFFF8000.toInt()

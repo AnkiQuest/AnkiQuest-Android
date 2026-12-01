@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -363,8 +364,12 @@ class AnkiquestUnlocksTest : RobolectricTest() {
             AnkiquestUnlocks.sync(account)
 
             val found = assertNotNull(AnkiquestUnlocks.found(account))
-            assertEquals(setOf(Choice.COW, Choice.ANKI_TAN), found.unlocks)
+            assertEquals(setOf(Choice.COW, Choice.ANKI_TAN, Choice(ANKI_TAN_CHIBI)), found.unlocks)
             assertEquals(setOf(Choice.COW.id, ANKI_TAN, ANKI_TAN_CHIBI), found.ids)
+
+            // The chibi is data: without an installed pack it is neither offered nor drawn, so not announced.
+            assertFalse(Choice(ANKI_TAN_CHIBI) in AnkiquestCompanion.offers(targetContext, account, Choice.AKI))
+            assertFalse(ANKI_TAN_CHIBI in AnkiquestCompanion.drawn)
         }
 
     @Test
