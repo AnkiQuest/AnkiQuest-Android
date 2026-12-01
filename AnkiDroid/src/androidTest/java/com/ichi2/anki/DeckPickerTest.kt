@@ -16,6 +16,7 @@ import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.tests.InstrumentedTest
 import com.ichi2.anki.testutil.GrantStoragePermission.storagePermission
+import com.ichi2.anki.testutil.SeenGreetingRule
 import com.ichi2.anki.testutil.disableIntroductionSlide
 import com.ichi2.anki.testutil.discardPreliminaryViews
 import com.ichi2.anki.testutil.grantPermissions
@@ -26,10 +27,14 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import kotlin.test.assertEquals
 
 class DeckPickerTest : InstrumentedTest() {
-    @get:Rule
+    @get:Rule(order = 0)
+    val seenGreeting: TestRule = SeenGreetingRule()
+
+    @get:Rule(order = 1)
     val activityRule = ActivityScenarioRule(DeckPicker::class.java)
 
     @get:Rule
