@@ -15,9 +15,6 @@ on:
       - ".github/ankiquest_api_released.sh"
       - "AnkiDroid/src/test/resources/ankiquest-api/names.json"
       - "AnkiDroid/src/quest/AndroidManifest.xml"
-      - ".github/labeler.yml"
-      - ".github/dependabot.yml"
-      - "docs/graphics/banner.toml"
       - "docs/fdroid/*.yml"
       # upstream-backend.test.cjs: files that could name a backend artifact
       - "gradle/**"
@@ -38,9 +35,6 @@ on:
       - ".github/ankiquest_api_released.sh"
       - "AnkiDroid/src/test/resources/ankiquest-api/names.json"
       - "AnkiDroid/src/quest/AndroidManifest.xml"
-      - ".github/labeler.yml"
-      - ".github/dependabot.yml"
-      - "docs/graphics/banner.toml"
       - "docs/fdroid/*.yml"
       # upstream-backend.test.cjs: files that could name a backend artifact
       - "gradle/**"
