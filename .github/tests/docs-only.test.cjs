@@ -68,6 +68,18 @@ test("the required unit test job skips steps, never itself", () => {
     assert.match(job, /- name: Run Unit Tests\n {8}if: needs\.changes\.outputs\.code != 'false'\n/);
 });
 
+test("the unit workflow selects suites only after checkout and prepares the updater smoke test", () => {
+    const unit = files.find(file => file.name === "tests_unit.yml").text;
+    const step = name => unit.split(`      - name: ${name}\n`)[1].split("\n      - ")[0];
+    assert.match(step("Select affected modules"), /^ {8}if: needs\.changes\.outputs\.code != 'false'$/m);
+    assert.match(step("Run Unit Tests"), /ORG_GRADLE_PROJECT_ciTestModules: \$\{\{ steps\.affected_modules\.outputs\.modules \}\}/);
+    const updater = step("Test the self-updating build").match(/^ {8}if: (.+)$/m)[1];
+    const firstUbuntu = "matrix.iteration == 1 && matrix.os == 'ubuntu-latest'";
+    assert.ok(updater.includes(firstUbuntu));
+    const download = step("Gradle Dependency Download").match(/^ {8}if: (.+)$/m)[1];
+    assert.ok(download.includes(`steps.affected_modules.outputs.modules != '' || (${firstUbuntu})`));
+});
+
 test("every workflow that skips documentation is covered", () => {
     const skipping = files.filter(({ text }) => lists(text).length > 0).map(({ name }) => name);
     assert.deepEqual(skipping.sort(), [

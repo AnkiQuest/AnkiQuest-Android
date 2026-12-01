@@ -172,3 +172,6 @@ jobs:
 
       - name: Format Localization
         run: cd tools/localization && yarn checkformat
+
+      - name: Test Localization
+        run: cd tools/localization && yarn test
