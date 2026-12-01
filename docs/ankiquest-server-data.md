@@ -56,4 +56,4 @@ then. The screenshot tests and the README banner draw screens from the
 examples: a server change to those values changes the pictures, and the
 screenshot baseline is stored again.
 
-Check the release files and scripts with `nix run github:AnkiQuest/AnkiQuest-Dev#ci -- checks`.
+Run the workflow helper tests with `node --experimental-strip-types --test .github/tests/*.test.ts`.

@@ -11,7 +11,7 @@ private const val UPSTREAM_BACKEND_GROUP = "io.github.david-allison"
 
 /**
  * Fails dependency resolution in every configuration of this project when an upstream backend
- * artifact is requested, directly or transitively. `.github/ankiquest-ci.yml`
+ * artifact is requested, directly or transitively. `.github/tests/upstream-backend.test.ts`
  * checks the committed files.
  */
 fun Project.rejectUpstreamBackend() {

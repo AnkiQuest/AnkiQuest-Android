@@ -35,7 +35,7 @@ env:
 jobs:
   # 'false' when every changed file is documentation. The globs leave out the app's assets:
   # AnkiDroid/src/main/assets/ankiquest/release-notes.md ships in the APK and a unit test reads it.
-  # The same list is in every ankiquest_*.yml that skips documentation (.github/ankiquest-ci.yml).
+  # The same list is in every ankiquest_*.yml that skips documentation (.github/tests/docs-only.test.ts).
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5

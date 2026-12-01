@@ -4,7 +4,7 @@ name: ankiquest APK
 # A documentation-only push to master builds no nightly, with paths-ignore: this is not a required
 # check and does not run in the merge queue. GitHub does not apply path filters to tag pushes, so
 # every quest-* tag still builds. The globs are the documentation list of lint.yml's
-# changes job (.github/ankiquest-ci.yml); they leave out the release notes in the app's
+# changes job (.github/tests/docs-only.test.ts); they leave out the release notes in the app's
 # assets, which ship in the APK.
 on:
   push:
@@ -117,7 +117,7 @@ jobs:
 
       # F-Droid rebuilds each release from docs/fdroid/recipe.yml and publishes our APK when its
       # rebuild matches it apart from the signature (Binaries in the recipe). The Gradle inputs
-      # are the recipe's (.github/ankiquest-ci.yml): no self-updater, universal APK. Package and Sign
+      # are the recipe's (fdroid.test.ts): no self-updater, universal APK. Package and Sign
       # below check and sign it like the GitHub APKs: the AnkiQuest key alone.
       - name: F-Droid APK
         if: startsWith(github.ref, 'refs/tags/quest-')
