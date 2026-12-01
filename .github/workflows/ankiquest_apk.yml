@@ -272,7 +272,7 @@ jobs:
           # Pull requests squash-merge, so check the tag's files, not its ancestry. Only the final
           # old-package source has all three: the export provider, the updater's move notice and
           # the current-signer check.
-          bridge=refs/tags/quest-24:AnkiDroid/src/main/java/org/ankiquest
+          bridge=refs/tags/quest-24:AnkiDroid/src/main/java/com/ichi2/anki/ankiquest # ankiquest-packages: keep
           signer=b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d
           if ! git cat-file -e "$bridge/AnkiquestMoveProvider.kt" \
             || ! git grep -q -F 'Download.MOVED' "$bridge/AnkiquestUpdater.kt" \

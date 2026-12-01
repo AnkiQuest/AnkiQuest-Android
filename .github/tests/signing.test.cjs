@@ -50,7 +50,7 @@ test("publishing the new package waits for the final legacy APK release", () => 
 
 // Source files of a quest-24 tag, as the guard sees them. Only the final old-package release has
 // the updater's move notice and the current-signer check; the earlier source has only the provider.
-const BRIDGE = "AnkiDroid/src/main/java/org/ankiquest";
+const BRIDGE = "AnkiDroid/src/main/java/com/ichi2/anki/ankiquest"; // ankiquest-packages: keep
 const SIGNER = "b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d";
 const FINAL_SOURCE = {
     "AnkiDroid/build.gradle.kts": 'applicationId = "com.ichi2.anki"\n',
@@ -83,6 +83,12 @@ function tagRepository(t, files) {
     git("tag", "quest-24");
     return directory;
 }
+
+// quest-24 was tagged before the package move, so its files stay at the old path.
+test("the publication guard reads quest-24 at the path it was tagged with", () => {
+    const path = ["com", "ichi2", "anki", "ankiquest"].join("/");
+    assert.ok(step("Check the migration release").includes(`quest-24:AnkiDroid/src/main/java/${path}`));
+});
 
 test("the publication guard accepts only the complete stable bridge", (t) => {
     const guard = step("Check the migration release").split("        run: |\n")[1]?.replace(/^          /gm, "");
