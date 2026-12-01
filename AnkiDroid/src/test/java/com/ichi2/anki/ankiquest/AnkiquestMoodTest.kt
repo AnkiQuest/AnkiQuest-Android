@@ -4,6 +4,7 @@ package com.ichi2.anki.ankiquest
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.drawable.BitmapDrawable
 import android.view.ContextThemeWrapper
 import android.widget.ImageView
 import androidx.core.content.edit

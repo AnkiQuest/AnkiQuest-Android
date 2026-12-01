@@ -221,13 +221,13 @@ class AnkiquestUnlocksTest : RobolectricTest() {
         val days = progress(Choice.ANKI_TAN, 12)
         assertEquals(Progress(Milestone.STREAK, 12, 66), days)
         val locked = Found(emptySet(), mapOf(Choice.ANKI_TAN to days))
-        assertEquals(Offer.Locked(days), AnkiquestUnlocks.offer(Choice.ANKI_TAN, locked, Choice.AKI))
+        assertEquals(Offer.Locked(days), AnkiquestUnlocks.offer(Choice.ANKI_TAN, origin(Choice.ANKI_TAN), locked, Choice.AKI))
         val unlocked = Found(setOf(ANKI_TAN), emptyMap())
-        assertEquals(Offer.Unlocked, AnkiquestUnlocks.offer(Choice.ANKI_TAN, unlocked, Choice.AKI))
+        assertEquals(Offer.Unlocked, AnkiquestUnlocks.offer(Choice.ANKI_TAN, origin(Choice.ANKI_TAN), unlocked, Choice.AKI))
 
         // Like the cow, released servers never offered her.
-        assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.ANKI_TAN, Found.NONE, Choice.AKI))
-        assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.ANKI_TAN, null, Choice.AKI))
+        assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.ANKI_TAN, origin(Choice.ANKI_TAN), Found.NONE, Choice.AKI))
+        assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.ANKI_TAN, origin(Choice.ANKI_TAN), null, Choice.AKI))
     }
 
     @Test

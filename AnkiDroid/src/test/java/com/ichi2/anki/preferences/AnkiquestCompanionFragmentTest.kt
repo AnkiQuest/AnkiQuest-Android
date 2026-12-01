@@ -5,12 +5,12 @@ package com.ichi2.anki.preferences
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
-import android.net.Uri
 import android.os.Looper
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE
 import androidx.core.view.children
@@ -20,6 +20,7 @@ import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.ANKILOPE
+import com.ichi2.anki.ankiquest.ANKI_TAN
 import com.ichi2.anki.ankiquest.Ankiquest
 import com.ichi2.anki.ankiquest.AnkiquestCapabilities
 import com.ichi2.anki.ankiquest.AnkiquestChibi
@@ -241,7 +242,7 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
         val entry = fragment.requirePreference<Preference>(R.string.ankiquest_packs_import_key)
         assertNotNull(entry.onPreferenceClickListener).onPreferenceClick(entry)
         val request = assertNotNull(shadowOf(controller.get()).nextStartedActivityForResult)
-        val uri = Uri.parse("content://packs/mine.zip")
+        val uri = "content://packs/mine.zip".toUri()
         val pack = AnkiquestTestPacks.pack("mine", AnkiquestTestPacks.colours(Color.GREEN), name = "Mine")
         shadowOf(targetContext.contentResolver).registerInputStream(uri, pack.inputStream())
         shadowOf(controller.get()).receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(uri))
