@@ -2,6 +2,8 @@
 
 package org.ankiquest
 
+import android.content.Context
+import android.content.res.Configuration
 import android.view.ContextThemeWrapper
 import android.widget.ImageView
 import androidx.core.content.edit
@@ -12,16 +14,21 @@ import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.time.TimeManager
+import io.mockk.mockkObject
+import io.mockk.verify
 import org.ankiquest.AnkiquestDay.State
 import org.ankiquest.AnkiquestMood.Goal
 import org.ankiquest.AnkiquestMood.Heat
+import org.ankiquest.AnkiquestMood.History
 import org.ankiquest.AnkiquestMood.Mood
+import org.ankiquest.AnkiquestMood.Stage
 import org.ankiquest.heatmap.ReviewHeatmapView
 import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -29,7 +36,7 @@ import com.ichi2.anki.common.android.R as CommonR
 
 /**
  * Checks [AnkiquestMood] against `tests/fixtures/streak_moods.json` from the ankiquest server, which
- * the desktop add-on also tests against. The ankiquest_fixtures workflow keeps this copy identical.
+ * the desktop add-on also tests against. CI copies it from server master before the tests.
  */
 @RunWith(AndroidJUnit4::class)
 class AnkiquestMoodTest : RobolectricTest() {
@@ -45,6 +52,60 @@ class AnkiquestMoodTest : RobolectricTest() {
     private inline fun <reified T : Enum<T>> named(name: String): T = enumValueOf(name.uppercase())
 
     @Test
+    fun `the streak share pictures follow the shared style and cases`() {
+        // The streak share picture (AnkiquestPicture): its ink, its number's gold, its hero size and
+        // every streak's heat, pose, next milestone and the words under the number, as
+        // streak_moods.json pins them.
+        val style = fixtures.getJSONObject("picture_style")
+
+        fun hex(color: Int) = "#%06X".format(0xFFFFFF and color)
+        assertEquals(style.getString("ink"), hex(targetContext.getColor(R.color.aq_heat_ink)))
+        assertEquals(style.getString("number"), hex(targetContext.getColor(R.color.aq_heat_number)))
+        val card = AnkiquestShare.Card(title = "My streak", body = "", streak = 1, companion = AnkiquestCompanion.Choice.AKI)
+        val heroSize = style.getInt("hero")
+        mockkObject(AnkiquestCompanion) {
+            AnkiquestPicture.render(targetContext, card).recycle()
+            verify(exactly = 1) { AnkiquestCompanion.bitmap(targetContext, card.art, heroSize, AnkiquestCompanion.Choice.AKI) }
+        }
+        for (case in cases("pictures")) {
+            val streak = case.getInt("streak")
+            val heat = Heat.of(streak)
+            assertEquals(case.getString("top"), hex(targetContext.getColor(heat.top)), "streak $streak")
+            assertEquals(case.getString("bottom"), hex(targetContext.getColor(heat.bottom)), "streak $streak")
+            assertEquals(
+                case.getString("pose"),
+                targetContext.resources.getResourceEntryName(AnkiquestCompanion.art(heat.pose, AnkiquestCompanion.Choice.AKI)),
+                "streak $streak",
+            )
+            if (case.isNull("next")) {
+                assertNull(AnkiquestMood.next(streak), "streak $streak")
+            } else {
+                assertEquals(case.getInt("next"), AnkiquestMood.next(streak), "streak $streak")
+            }
+
+            // The unit and the milestone line in every language the clients ship, as the cases word them.
+            val units = case.getJSONObject("unit")
+            val milestones = case.optJSONObject("milestone")
+            for (language in units.keys()) {
+                val context = localized(language)
+                assertEquals(
+                    units.getString(language),
+                    context.resources.getQuantityString(R.plurals.ankiquest_streak_widget_days, streak),
+                    "streak $streak $language",
+                )
+                assertEquals(milestones?.getString(language), AnkiquestMood.milestone(context, streak), "streak $streak $language")
+            }
+        }
+    }
+
+    /** [targetContext] in [language], as a player with that system language sees it. */
+    private fun localized(language: String): Context {
+        val configuration = Configuration(targetContext.resources.configuration)
+        configuration.setLocale(Locale.forLanguageTag(language))
+        return targetContext.createConfigurationContext(configuration)
+    }
+
+    @Test
     fun `every shared mood and pose matches`() {
         for (case in cases("moods")) {
             val name = case.getString("name")
@@ -55,10 +116,38 @@ class AnkiquestMoodTest : RobolectricTest() {
 
             // The mood from today's verdict, then the pose for that mood by drawable name.
             val state = named<State>(today.getString("state"))
-            val mood = AnkiquestMood.of(state, today.getInt("reviews"), streak, today.getInt("frozen_days"), goal)
+            val stage = Stage.of(today.getLong("time_ms"), today.getInt("streak_minutes"))
+            val history =
+                History(
+                    frozenDays = today.getInt("frozen_days"),
+                    daysAway = today.getInt("days_away"),
+                    freezes = today.getInt("freezes"),
+                    dayLeftMs = if (today.isNull("day_left_ms")) null else today.getLong("day_left_ms"),
+                )
+            val mood = AnkiquestMood.of(state, today.getInt("reviews"), stage, streak, history, goal)
             assertEquals(named<Mood>(expected.getString("mood")), mood, name)
-            assertEquals(expected.getString("pose"), targetContext.resources.getResourceEntryName(AnkiquestMood.pose(mood, streak)), name)
+            val shown = targetContext.resources.getResourceEntryName(AnkiquestMood.pose(mood, streak))
+            assertEquals(akiMoodArt(expected), shown, name)
         }
+    }
+
+    @Test
+    fun `every shared stage matches`() {
+        // The stage starts are the shared ones, in order, and each boundary case lands in its stage.
+        val stages = fixtures.getJSONObject("stages")
+        val starts = stages.getJSONArray("starts").objects().map { named<Stage>(it.getString("stage")) to it.getInt("from_percent") }
+        assertEquals(Stage.entries.map { it to it.percent }, starts)
+        for (case in stages.getJSONArray("cases").objects()) {
+            val stage = Stage.of(case.getLong("time_ms"), case.getInt("streak_minutes"))
+            assertEquals(named<Stage>(case.getString("expected")), stage, case.toString())
+        }
+    }
+
+    @Test
+    fun `a review after a freeze keeps Aki frozen`() {
+        // hill's report: one review after a freeze made Aki hopeful at once.
+        val day = Stage.of(30_000, 20)
+        assertEquals(Mood.FROZEN_1, AnkiquestMood.of(State.PROTECTED, 1, day, 10, History(frozenDays = 1), Goal.OPEN))
     }
 
     @Test
@@ -71,6 +160,13 @@ class AnkiquestMoodTest : RobolectricTest() {
     fun `every shared frozen run matches`() {
         for (case in cases("frozen_run")) {
             assertEquals(case.getInt("expected"), AnkiquestMood.frozenRun(case.optJSONArray("heatmap")), case.getString("name"))
+        }
+    }
+
+    @Test
+    fun `every shared days-away run matches`() {
+        for (case in cases("away_run")) {
+            assertEquals(case.getInt("expected"), AnkiquestMood.awayRun(case.optJSONArray("heatmap")), case.getString("name"))
         }
     }
 
@@ -102,20 +198,13 @@ class AnkiquestMoodTest : RobolectricTest() {
 
     @Test
     fun `the flame is lit only once today counts`() {
-        val flames = Mood.entries.associateWith(AnkiquestMood::flame)
-        assertEquals(AnkiquestMood.Flame.LIT, flames[Mood.FIRE])
-        assertEquals(AnkiquestMood.Flame.UNLIT, flames[Mood.SAD])
-        assertEquals(AnkiquestMood.Flame.UNLIT, flames[Mood.HOPEFUL])
-        for (frozen in listOf(Mood.FROZEN_1, Mood.FROZEN_2, Mood.FROZEN_3)) {
-            assertEquals(AnkiquestMood.Flame.ICY, flames[frozen], frozen.name)
-        }
-        assertEquals(AnkiquestMood.Flame.NONE, flames[Mood.ASLEEP])
-        assertEquals(AnkiquestMood.Flame.NONE, flames[Mood.UNKNOWN])
+        val expected = cases("flames").associate { named<Mood>(it.getString("mood")) to named<AnkiquestMood.Flame>(it.getString("flame")) }
+        assertEquals(expected, Mood.entries.associateWith(AnkiquestMood::flame))
     }
 
     @Test
     fun `the line under the number nudges until today counts`() {
-        assertEquals("36 days to 100 🔥", AnkiquestMood.line(targetContext, AnkiquestMood.Flame.LIT, 64))
+        assertEquals("36 days to 100", AnkiquestMood.line(targetContext, AnkiquestMood.Flame.LIT, 64))
         val nudge = "Study today to keep it"
         assertEquals(nudge, AnkiquestMood.line(targetContext, AnkiquestMood.Flame.UNLIT, 64))
         assertEquals(nudge, AnkiquestMood.line(targetContext, AnkiquestMood.Flame.ICY, 64))
@@ -126,10 +215,8 @@ class AnkiquestMoodTest : RobolectricTest() {
 
     @Test
     fun `the next milestone counts down`() {
-        assertEquals("36 days to 100 🔥", AnkiquestMood.nextLine(targetContext, 64))
-        assertEquals("1 day to 7 🔥", AnkiquestMood.nextLine(targetContext, 6))
-        assertNull(AnkiquestMood.nextLine(targetContext, 0))
-        assertNull(AnkiquestMood.nextLine(targetContext, 365))
+        assertEquals("36 days to 100", AnkiquestMood.milestone(targetContext, 64))
+        assertNull(AnkiquestMood.milestone(targetContext, 0))
     }
 
     @Test

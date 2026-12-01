@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.text.format.DateFormat
 import android.view.View
@@ -36,16 +37,20 @@ import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CommonString
 import com.ichi2.anki.R
 import com.ichi2.anki.common.time.TimeManager
+import com.ichi2.anki.ioDispatcher
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.servicelayer.DebugInfoService
 import com.ichi2.anki.snackbar.showSnackbar
+import com.ichi2.anki.withProgressDialog
 import com.ichi2.utils.Permissions.openAppSettingsScreen
+import com.ichi2.utils.openInputStreamSafe
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.ankiquest.AndroidRwkvRam
 import org.ankiquest.Ankiquest
 import org.ankiquest.AnkiquestAccount
@@ -56,6 +61,7 @@ import org.ankiquest.AnkiquestBoards
 import org.ankiquest.AnkiquestCommunity
 import org.ankiquest.AnkiquestCommunity.Reminders
 import org.ankiquest.AnkiquestCompanion
+import org.ankiquest.AnkiquestCountdownsActivity
 import org.ankiquest.AnkiquestDeckAdapter
 import org.ankiquest.AnkiquestDeckSharing
 import org.ankiquest.AnkiquestDeckTree
@@ -73,10 +79,19 @@ import org.ankiquest.AnkiquestUndo
 import org.ankiquest.AnkiquestUpdater
 import org.ankiquest.HomeAccount
 import org.ankiquest.HomeAccountChanged
+import org.ankiquest.RwkvImport
+import org.ankiquest.RwkvImportError
+import org.ankiquest.RwkvLock
+import org.ankiquest.RwkvLockEntry
+import org.ankiquest.RwkvOfferAdapter
+import org.ankiquest.RwkvOfferWords
+import org.ankiquest.RwkvOffers
+import org.ankiquest.RwkvPhase
 import org.ankiquest.RwkvRam
 import org.ankiquest.RwkvState
 import org.ankiquest.RwkvSwitch
 import org.json.JSONObject
+import java.io.IOException
 import java.util.Date
 import java.util.TimeZone
 
@@ -104,6 +119,9 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             if (granted) AnkiquestPoll.refreshNow(requireContext())
             if (isAdded) showHealth()
         }
+
+    private val rwkvModelPicker =
+        registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> importRwkv(uris) }
 
     // Deliberately memory-only: a restored picker result is discarded after process recreation.
     private var pictureAccount: AnkiquestAvatars.Account? = null
@@ -259,8 +277,20 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         user.setText(AnkiquestAccountSettings.signInUsername(server.text.toString()))
         var usernameEdited = false
         var updatingSuggestion = false
-        user.doAfterTextChanged { if (!updatingSuggestion) usernameEdited = true }
+
+        // A second-factor code belongs to the account the server asked about; any change drops it.
+        val dropCode = {
+            code.visibility = View.GONE
+            code.text.clear()
+        }
+        user.doAfterTextChanged {
+            dropCode()
+            if (!updatingSuggestion) {
+                usernameEdited = true
+            }
+        }
         server.doAfterTextChanged {
+            dropCode()
             if (!usernameEdited) {
                 updatingSuggestion = true
                 user.setText(AnkiquestAccountSettings.signInUsername(it.toString()))
@@ -277,6 +307,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 .show()
         val submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         create.setOnCheckedChangeListener { _, creating ->
+            dropCode()
             val shown = if (creating) View.VISIBLE else View.GONE
             listOf(display, public, publicHint, hint).forEach { it.visibility = shown }
             submit.setText(if (creating) R.string.ankiquest_sign_in_submit_create else R.string.ankiquest_sign_in_submit)
@@ -564,12 +595,20 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             }
             true
         }
+        // Builds without a self-updater hide its settings; their store updates them.
+        val updates = AnkiquestUpdater.source() == AnkiquestUpdater.Source.GITHUB
+        requirePreference<Preference>(R.string.ankiquest_update_channel_key).isVisible = updates
+        requirePreference<Preference>(R.string.ankiquest_check_updates_key).isVisible = updates
         requirePreference<Preference>(R.string.ankiquest_check_updates_key).summary =
             getString(
                 R.string.ankiquest_check_updates_summary,
                 AnkiquestUpdater.installed() ?: getString(R.string.ankiquest_local_build),
             )
         bindAction(R.string.ankiquest_check_updates_key) { AnkiquestUpdater.checkNow(requireActivity()) }
+        requirePreference<Preference>(R.string.ankiquest_countdowns_key).setOnPreferenceClickListener {
+            startActivity(AnkiquestCountdownsActivity.intent(requireContext()))
+            true
+        }
         requirePreference<Preference>(R.string.ankiquest_debug_info_key).setOnPreferenceClickListener {
             launchCatchingTask { DebugInfoService.copyReport(requireContext()) }
             true
@@ -586,34 +625,50 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     }
 
     /**
-     * Turning the RWKV switch on runs the checks first: it stays on only if they pass, otherwise
-     * it stays off and says why (#433; hill's decision in #442). [AnkiquestRwkv] saves the switch,
-     * so the listener never lets the preference change itself.
+     * Turning the RWKV switch on runs the checks first: it stays on only if they pass and the
+     * backend takes the models, otherwise it stays off and says why (#433, #442). [AnkiquestRwkv]
+     * saves the switch, so the listener never lets the preference change itself.
      */
     private fun bindRwkv() {
         requirePreference<SwitchPreferenceCompat>(R.string.ankiquest_rwkv_key).setOnPreferenceChangeListener { _, enabled ->
             if (enabled == true) {
-                runRwkv({ AnkiquestRwkv.enable(it) }) { state ->
+                runRwkv({ context, ram -> AnkiquestRwkv.enable(context, ram) }) { state ->
                     if (state is RwkvState.Refused) {
                         showSnackbar(AnkiquestRwkv.summary(state))
                     }
                 }
             } else {
-                showRwkv(AnkiquestRwkv.disable())
+                runRwkv({ context, _ -> AnkiquestRwkv.disable(context) }) { }
             }
             false
         }
-        runRwkv({ AnkiquestRwkv.restore(it) }) { }
+        requirePreference<Preference>(R.string.ankiquest_rwkv_models_key).setOnPreferenceClickListener {
+            showRwkvImport()
+            true
+        }
+        runRwkv({ context, ram -> AnkiquestRwkv.restore(context, ram) }) { }
+
+        // A model allowed past the memory limit may fail after it started: show why RWKV turned off.
+        lifecycleScope.launch {
+            AnkiquestRwkv.refused.collect { state ->
+                if (!isAdded) {
+                    return@collect
+                }
+                showRwkv(state)
+                showSnackbar(AnkiquestRwkv.summary(state))
+            }
+        }
     }
 
     /** Runs a transition that reads the phone and collection, then shows its state. */
     private fun runRwkv(
-        transition: suspend (RwkvRam) -> RwkvState,
+        transition: suspend (Context, RwkvRam) -> RwkvState,
         after: (RwkvState) -> Unit,
     ) {
-        val ram = AndroidRwkvRam(requireContext().applicationContext)
+        val context = requireContext().applicationContext
+        val ram = AndroidRwkvRam(context)
         launchCatchingTask {
-            val state = transition(ram)
+            val state = transition(context, ram)
             if (!isAdded) {
                 return@launchCatchingTask
             }
@@ -626,6 +681,111 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         val rwkv = findPreference<SwitchPreferenceCompat>(getString(R.string.ankiquest_rwkv_key)) ?: return
         rwkv.isChecked = state.switch == RwkvSwitch.ON
         rwkv.setSummary(AnkiquestRwkv.summary(state))
+        showRwkvModels()
+    }
+
+    /** The imported models, as the lock file names them. */
+    private fun showRwkvModels() {
+        val models = findPreference<Preference>(getString(R.string.ankiquest_rwkv_models_key)) ?: return
+        val stored = AnkiquestRwkv.store(requireContext()).stored()
+        models.summary =
+            if (stored.isEmpty()) {
+                getString(R.string.ankiquest_rwkv_models_none)
+            } else {
+                val words = RwkvOfferWords(requireContext())
+                stored.joinToString { words.name(it) }
+            }
+    }
+
+    /** The weights are not ours to ship: the player downloads them and picks the files. */
+    private fun showRwkvImport() {
+        AlertDialog
+            .Builder(requireContext())
+            .setTitle(R.string.ankiquest_rwkv_models_title)
+            .setMessage(getString(R.string.ankiquest_rwkv_import_message, RwkvLock.RELEASE))
+            .setPositiveButton(R.string.ankiquest_rwkv_import_download) { _, _ -> showRwkvDownload() }
+            .setNeutralButton(R.string.ankiquest_rwkv_import_choose) { _, _ -> rwkvModelPicker.launch(arrayOf(ANY_FILE)) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /**
+     * Every model of the release, with its download size and the memory it needs for this
+     * collection. A model that does not fit is greyed out with the reason; picking one downloads it.
+     */
+    private fun showRwkvDownload() {
+        val context = requireContext().applicationContext
+        launchCatchingTask {
+            val list = AnkiquestRwkv.offers(context, AndroidRwkvRam(context))
+            if (!isAdded) {
+                return@launchCatchingTask
+            }
+            val adapter = RwkvOfferAdapter(requireContext(), list) { entry, override -> AnkiquestRwkv.override(entry, override) }
+            AlertDialog
+                .Builder(requireContext())
+                .setTitle(R.string.ankiquest_rwkv_import_download)
+                .setAdapter(adapter) { _, which -> downloadRwkv(adapter.list.offers[which].entry) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    /** Downloads [entry], and its two-head model if it needs one, saying which file is fetched or checked. */
+    @Suppress("Deprecation") // ProgressDialog, as withProgressDialog shows it
+    private fun downloadRwkv(entry: RwkvLockEntry) {
+        val activity = requireActivity()
+        val context = activity.applicationContext
+        // Named here, on the main thread: the progress is reported from the download's thread.
+        val words = RwkvOfferWords(activity)
+        val names = RwkvOffers.runsWith(entry).associateWith { words.name(it) }
+        launchCatchingTask {
+            val results =
+                withProgressDialog(activity, onCancel = null) { dialog ->
+                    AnkiquestRwkv.download(context, entry) { file, phase ->
+                        val text =
+                            when (phase) {
+                                RwkvPhase.DOWNLOADING -> context.getString(R.string.ankiquest_rwkv_downloading, names.getValue(file))
+                                RwkvPhase.VERIFYING -> context.getString(R.string.ankiquest_rwkv_verifying)
+                            }
+                        activity.runOnUiThread { dialog.setMessage(text) }
+                    }
+                }
+            if (!isAdded) {
+                return@launchCatchingTask
+            }
+            showSnackbar(rwkvImportText(results))
+            runRwkv({ appContext, ram -> AnkiquestRwkv.restore(appContext, ram) }) { }
+        }
+    }
+
+    private fun importRwkv(uris: List<Uri>) {
+        if (uris.isEmpty()) {
+            return
+        }
+        val context = requireContext().applicationContext
+        launchCatchingTask {
+            val results =
+                withContext(ioDispatcher) {
+                    val inputs = uris.map { uri -> { context.contentResolver.openInputStreamSafe(uri) ?: throw IOException(NO_STREAM) } }
+                    AnkiquestRwkv.import(context, inputs)
+                }
+            if (!isAdded) {
+                return@launchCatchingTask
+            }
+            showSnackbar(rwkvImportText(results))
+            runRwkv({ appContext, ram -> AnkiquestRwkv.restore(appContext, ram) }) { }
+        }
+    }
+
+    private fun rwkvImportText(results: List<RwkvImport>): String {
+        val imported = results.filterIsInstance<RwkvImport.Imported>().flatMap { it.entries }
+        if (imported.isNotEmpty()) {
+            return getString(R.string.ankiquest_rwkv_imported, imported.joinToString { it.id.uppercase() })
+        }
+        val errors = results.filterIsInstance<RwkvImport.Rejected>().map { it.error }.toSet()
+        // The most specific reason: an unknown file only when nothing else went wrong.
+        val error = errors.firstOrNull { it != RwkvImportError.UNKNOWN_FILE } ?: RwkvImportError.UNKNOWN_FILE
+        return getString(AnkiquestRwkv.importError(error))
     }
 
     /**
@@ -1093,6 +1253,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
 
     companion object {
         private const val EXTRA_SIGN_IN = "ankiquest.sign_in"
+
+        /** Any file: a release zip or a `.bin`; the lock file decides what is kept. */
+        private const val ANY_FILE = "*/*"
+        private const val NO_STREAM = "the provider returned no stream"
 
         /** This screen with the sign-in dialog open. */
         fun signInIntent(context: Context): Intent =

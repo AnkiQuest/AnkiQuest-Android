@@ -26,6 +26,8 @@ jobs:
         working-directory: tools/ankiquest-packages
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The runner image ships rustup; install a minimal stable toolchain explicitly.
       - name: Set up Rust

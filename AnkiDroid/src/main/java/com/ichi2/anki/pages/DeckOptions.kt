@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.ankiquest.AnkiquestRwkv
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -479,6 +480,8 @@ suspend fun FragmentActivity.updateDeckConfigsRaw(input: ByteArray): ByteArray {
             }
         }
     undoableOp { OpChanges.parseFrom(output) }
+    // AnkiQuest: which RWKV models run depends on the presets' schedulers.
+    AnkiquestRwkv.presetsChanged(applicationContext)
     withContext(Dispatchers.Main) {
         if (UpdateDeckConfigsRequest.parseFrom(input).mode == UpdateDeckConfigsMode.UPDATE_DECK_CONFIGS_MODE_COMPUTE_ALL_PARAMS) {
             // Anki 26.05 relies on us to request a reload; 26.09 also requests one from JavaScript.

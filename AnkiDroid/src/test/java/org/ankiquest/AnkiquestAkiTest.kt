@@ -4,6 +4,7 @@ package org.ankiquest
 
 import android.widget.ImageView
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.RobolectricTest
 import org.ankiquest.AnkiquestAki.Message
 import org.json.JSONArray
@@ -106,6 +107,17 @@ class AnkiquestAkiTest : RobolectricTest() {
     }
 
     @Test
+    fun `a little study keeps Aki sad but drops the waiting words`() {
+        // Sad lasts until half the minimum; the words stop saying no study happened.
+        val started = profile("pending", 1).put("streak", 12)
+        started.getJSONObject("today").put("time_ms", 30_000)
+        val due = HomeLocal(listOf(HomeDeck(1, "Spanish", 0, 0, 4)), 1)
+        val card = AnkiquestAki.mood(due, started)
+        assertEquals(AnkiquestMood.Mood.SAD, card.mood)
+        assertEquals(Message.REVIEW, card.message)
+    }
+
+    @Test
     fun `the waiting line reads as on the desktop add-on`() {
         // Wording and plural forms from the add-on's language.py (#356).
         val expected =
@@ -177,15 +189,16 @@ class AnkiquestAkiTest : RobolectricTest() {
                 checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")) { "missing streak moods" }.readText(),
             )
         val cases = fixtures.getJSONArray("moods").objects()
+        val now = 0L
         var checked = 0
         for (case in cases) {
             val name = case.getString("name")
             val today = case.getJSONObject("today")
             val expected = case.getJSONObject("expected")
-            val profile = homeProfile(today) ?: continue
-            val card = AnkiquestAki.mood(null, profile)
+            val profile = homeProfile(today, now) ?: continue
+            val card = AnkiquestAki.mood(null, profile, now)
             assertEquals(enumValueOf<AnkiquestMood.Mood>(expected.getString("mood").uppercase()), card.mood, name)
-            assertEquals(expected.getString("pose"), targetContext.resources.getResourceEntryName(card.image), name)
+            assertEquals(akiMoodArt(expected), targetContext.resources.getResourceEntryName(card.image), name)
             checked++
         }
         assertTrue(checked > 0)
@@ -199,10 +212,11 @@ class AnkiquestAkiTest : RobolectricTest() {
             JSONObject(
                 checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")) { "missing streak moods" }.readText(),
             )
+        val now = 0L
         var checked = 0
         for (case in fixtures.getJSONArray("moods").objects()) {
-            val profile = homeProfile(case.getJSONObject("today")) ?: continue
-            val card = AnkiquestAki.mood(null, profile)
+            val profile = homeProfile(case.getJSONObject("today"), now) ?: continue
+            val card = AnkiquestAki.mood(null, profile, now)
             val expected = ankilopeMoodPoses.getValue(card.mood)
             assertEquals(expected, AnkiquestCompanion.resource(card.image), case.getString("name"))
             checked++
@@ -214,7 +228,10 @@ class AnkiquestAkiTest : RobolectricTest() {
      * A server profile that the Home card judges as the fixture's [today], or null for an unknown
      * day: Home learns the goal and frozen days from the same profile, so it has neither then.
      */
-    private fun homeProfile(today: JSONObject): JSONObject? {
+    private fun homeProfile(
+        today: JSONObject,
+        now: Long,
+    ): JSONObject? {
         val state = today.getString("state")
         if (state == "unknown") {
             return null
@@ -224,14 +241,24 @@ class AnkiquestAkiTest : RobolectricTest() {
         val serverState = if (state == "short") "pending" else state
         val frozen = today.getInt("frozen_days")
         val heatmap = JSONArray()
+        heatmap.put(JSONObject().put("state", "met"))
         repeat(frozen) { heatmap.put(JSONObject().put("frozen", true)) }
+        repeat(today.getInt("days_away")) { heatmap.put(JSONObject().put("state", "none")) }
         heatmap.put(JSONObject())
+        val end = if (today.isNull("day_left_ms")) Long.MAX_VALUE else now + today.getLong("day_left_ms")
         return JSONObject()
             .put("streak_state", serverState)
             .put("streak", today.getInt("streak"))
-            .put("day_ends_at", Long.MAX_VALUE)
-            .put("today", JSONObject().put("reviews", today.getInt("reviews")).put("streak_minutes", 10))
-            .put("heatmap", heatmap)
+            .put("day_ends_at", end)
+            .put("freezes_enabled", true)
+            .put("stored_freezes", today.getInt("freezes"))
+            .put(
+                "today",
+                JSONObject()
+                    .put("reviews", today.getInt("reviews"))
+                    .put("time_ms", today.getLong("time_ms"))
+                    .put("streak_minutes", today.getInt("streak_minutes")),
+            ).put("heatmap", heatmap)
             .put("goal", JSONObject().put("reached", today.getBoolean("goal_reached")))
     }
 
@@ -243,5 +270,51 @@ class AnkiquestAkiTest : RobolectricTest() {
             android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO,
             AnkiquestAki.image(targetContext, com.ichi2.anki.R.drawable.aki_review).importantForAccessibility,
         )
+    }
+
+    @Test
+    fun `the first freeze picture is scoped to the account and day`() {
+        chooseCompanion(AnkiquestCompanion.Choice.AKI)
+        val prefs = AnkiDroidApp.sharedPrefs()
+        val account = assertNotNull(AnkiquestHomeData.account(prefs))
+        val fixture =
+            JSONObject(
+                checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")).readText(),
+            )
+        val cases = fixture.getJSONObject("freeze_used").getJSONArray("cases").objects()
+        for ((index, case) in cases.withIndex()) {
+            val end = (index + 1L) * DAY_MS
+            val now = end - 1
+            val heatmap = JSONArray()
+            repeat(case.getInt("frozen_days")) { heatmap.put(JSONObject().put("frozen", true)) }
+            heatmap.put(JSONObject())
+            val profile =
+                JSONObject()
+                    .put("day_ends_at", end)
+                    .put("heatmap", heatmap)
+
+            fun visit(
+                player: HomeAccount,
+                time: Long,
+            ): AnkiquestFreezeVisit {
+                val day = AnkiquestFreezeVisit.Day(player.scope, end).takeIf { end > time }
+                return AnkiquestFreezeVisit.Open.prepare(day, AnkiquestMood.history(profile, time)) {
+                    AnkiquestHomeData.freezePictureSeen(player, it.endsAt, prefs)
+                }
+            }
+            if (case.getBoolean("opened_today")) {
+                assertEquals(AnkiquestPose.FREEZE_USED, visit(account, now).picture)
+                AnkiquestHomeData.markFreezePicture(account, end, prefs)
+            }
+            val expected = AnkiquestPose.FREEZE_USED.takeIf { case.getBoolean("expected") }
+            assertEquals(expected, visit(account, now).picture, case.getString("name"))
+            if (expected != null) {
+                AnkiquestHomeData.markFreezePicture(account, end, prefs)
+                assertEquals(expected, visit(account.copy(user = "bob"), now).picture)
+            }
+            assertNull(visit(account, now).picture)
+            assertNull(visit(account.copy(token = "renewed"), now).picture)
+            assertNull(visit(account, end).picture)
+        }
     }
 }

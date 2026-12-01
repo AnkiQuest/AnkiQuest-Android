@@ -24,6 +24,7 @@ import com.ichi2.anki.introduction.SetupCollectionFragment.Companion.REQUEST_COL
 import com.ichi2.anki.introduction.SetupCollectionFragment.Companion.RESULT_KEY
 import com.ichi2.anki.introduction.hasCollectionStoragePermissions
 import com.ichi2.anki.utils.ext.setFragmentResultListener
+import org.ankiquest.AnkiquestMoveImport
 import timber.log.Timber
 
 /**
@@ -70,6 +71,11 @@ class IntroductionActivity :
                 CollectionSetupOption.DeckPickerWithNewCollection -> startDeckPicker()
                 CollectionSetupOption.SyncFromExistingAccount -> openLoginDialog()
             }
+        }
+
+        // AnkiQuest: the new package offers to take the old one's settings and logins first.
+        AnkiquestMoveImport.offer(this) { next ->
+            startDeckPicker(if (next == AnkiquestMoveImport.Next.SYNC) RESULT_SYNC_PROFILE else RESULT_START_NEW)
         }
     }
 

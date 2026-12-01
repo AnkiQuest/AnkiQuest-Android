@@ -9,13 +9,14 @@ import org.junit.Test
 import kotlin.test.assertEquals
 
 /**
- * Checks [AnkiquestPose] against `tests/fixtures/companion_poses.json` from AnkiQuest-Server, which
- * the desktop add-on also uses.
+ * Checks [AnkiquestPose] against the pinned AnkiQuest-Art release's `poses.json`, which the
+ * server-data fetch copies into the test resources and the desktop add-on also reads from its
+ * pinned release.
  */
 class AnkiquestPoseTest {
     private val fixture =
         JSONObject(
-            checkNotNull(javaClass.classLoader?.getResource("ankiquest/companion_poses.json")) { "missing companion poses" }.readText(),
+            checkNotNull(javaClass.classLoader?.getResource("ankiquest-art/poses.json")) { "missing Art poses" }.readText(),
         )
 
     @Test
@@ -26,7 +27,10 @@ class AnkiquestPoseTest {
 
         // Each extension falls back to the fixture's pose.
         val extensions = fixture.getJSONObject("extensions")
-        val expected = extensions.keys().asSequence().associateWith { extensions.getString(it) }
+        val pictures = fixture.getJSONObject("pictures")
+        val expected =
+            extensions.keys().asSequence().associateWith { extensions.getString(it) } +
+                listOf("freeze", "freeze_used").associateWith { pictures.getString(it) }
         val actual =
             AnkiquestPose.entries
                 .mapNotNull { pose ->
@@ -47,14 +51,27 @@ class AnkiquestPoseTest {
                 AnkiquestCompanion.art(pose, choice)
             }
         }
+        val aki = core.map { AnkiquestCompanion.art(it, Choice.AKI) }
+        assertEquals(
+            listOf(
+                R.drawable.aki_face,
+                R.drawable.aki_asleep,
+                R.drawable.aki_celebrate,
+                R.drawable.aki_streak,
+                R.drawable.aki_sad,
+                R.drawable.aki_hopeful,
+                R.drawable.aki_frozen,
+                R.drawable.aki_neglected,
+            ),
+            aki,
+        )
         val ankilope = core.map { AnkiquestCompanion.art(it, Choice.ANKILOPE) }
         assertEquals(
             listOf(
                 R.drawable.ankilope_face,
-                R.drawable.ankilope_sleeping,
+                R.drawable.ankilope_asleep,
                 R.drawable.ankilope_celebrate,
-                // Interim until her on-fire art exists.
-                R.drawable.ankilope_study,
+                R.drawable.ankilope_streak,
                 R.drawable.ankilope_sad,
                 R.drawable.ankilope_hopeful,
                 R.drawable.ankilope_frozen,
@@ -68,7 +85,33 @@ class AnkiquestPoseTest {
     fun `an extension without art shows its fallback`() {
         assertEquals(R.drawable.ankilope_frozen, AnkiquestCompanion.art(AnkiquestPose.FROZEN_3, Choice.ANKILOPE))
         assertEquals(R.drawable.ankilope_celebrate, AnkiquestCompanion.art(AnkiquestPose.LEECH_DEFEATED, Choice.ANKILOPE))
-        assertEquals(R.drawable.ankilope_study, AnkiquestCompanion.art(AnkiquestPose.STREAK_MILESTONE, Choice.ANKILOPE))
-        assertEquals(R.drawable.aki_freeze, AnkiquestCompanion.art(AnkiquestPose.FROZEN_2, Choice.AKI))
+        assertEquals(R.drawable.ankilope_streak, AnkiquestCompanion.art(AnkiquestPose.STREAK_MILESTONE, Choice.ANKILOPE))
+        // Aki has no art for the frozen levels: all three show her frozen pose.
+        assertEquals(R.drawable.aki_frozen, AnkiquestCompanion.art(AnkiquestPose.FROZEN_2, Choice.AKI))
+        assertEquals(R.drawable.aki_frozen, AnkiquestCompanion.art(AnkiquestPose.FROZEN_3, Choice.AKI))
+
+        // Anki-tan's seven extensions still to draw (AnkiQuest-Server#57), until then their fallbacks.
+        val ankiTan =
+            mapOf(
+                AnkiquestPose.STREAK_HOT to R.drawable.anki_tan_streak,
+                AnkiquestPose.STREAK_BLAZING to R.drawable.anki_tan_streak,
+                AnkiquestPose.FROZEN_2 to R.drawable.anki_tan_frozen,
+                AnkiquestPose.FROZEN_3 to R.drawable.anki_tan_frozen,
+                AnkiquestPose.ABANDONED to R.drawable.anki_tan_neglected,
+                AnkiquestPose.LEECH_DEFEATED to R.drawable.anki_tan_happy,
+                AnkiquestPose.WINNER to R.drawable.anki_tan_happy,
+            )
+        for ((pose, expected) in ankiTan) {
+            assertEquals(expected, AnkiquestCompanion.art(pose, Choice.ANKI_TAN), "$pose")
+        }
+    }
+
+    @Test
+    fun `thawing and almost show the frozen and hopeful poses`() {
+        // They are moods, not poses (AnkiQuest-Server#45): each companion shows its own frozen and hopeful art.
+        for (choice in Choice.entries) {
+            assertEquals(AnkiquestCompanion.art(AnkiquestPose.FROZEN, choice), AnkiquestMood.pose(AnkiquestMood.Mood.THAWING, 0, choice))
+            assertEquals(AnkiquestCompanion.art(AnkiquestPose.HOPEFUL, choice), AnkiquestMood.pose(AnkiquestMood.Mood.ALMOST, 0, choice))
+        }
     }
 }

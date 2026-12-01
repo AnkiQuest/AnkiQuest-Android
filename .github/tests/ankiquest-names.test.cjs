@@ -66,7 +66,7 @@ test("no provider authority or declared permission starts with com.ichi2.anki", 
     }
 });
 
-// hill: "I think upstream doesn't want us to use their API contracts" (#461).
+// They are AnkiDroid's API contracts (#461).
 test("the app declares none of AnkiDroid's intent actions or meta-data", () => {
     for (const file of manifests) {
         const text = read(file).replace(/<queries>[\s\S]*?<\/queries>/g, "");
