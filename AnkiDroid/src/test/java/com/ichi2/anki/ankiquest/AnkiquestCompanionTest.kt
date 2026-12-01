@@ -156,6 +156,34 @@ class AnkiquestCompanionTest : RobolectricTest() {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a reimported pack of the same id and version replaces its decoded pictures`() {
+        // Regression: pictures were cached by id and version, so the replaced pack's stayed.
+        val library = AnkiquestPacks.library(targetContext)
+
+        fun install(colour: Int) = library.import(AnkiquestTestPacks.pack("mine", AnkiquestTestPacks.colours(colour)).inputStream())
+
+        fun shadow() =
+            requireNotNull(AnkiquestCompanion.silhouette(targetContext, AnkiquestPose.FACE, SIZE, Choice("mine")))
+                .let { Color.alpha(it[it.width / 2, it.height / 2]) }
+
+        install(MINE_COLOUR)
+        assertEquals(MINE_COLOUR, colour(AnkiquestPose.FACE, Choice("mine")))
+        val opaque = shadow()
+
+        val translucent = (MINE_COLOUR and 0xFFFFFF) or (0x40 shl 24)
+        install(translucent)
+        val replaced = Color.alpha(colour(AnkiquestPose.FACE, Choice("mine")))
+        assertEquals(0x40, replaced, "the picture is the reimported pack's")
+        assertTrue(shadow() < opaque, "the silhouette is the reimported pack's")
+
+        // Removed and imported again, the pack is a new copy too.
+        library.removeImported("mine")
+        install(MINE_COLOUR)
+        assertEquals(MINE_COLOUR, colour(AnkiquestPose.FACE, Choice("mine")))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a locked companion is drawn as a grey silhouette of its art`() {
         val art = requireNotNull(AnkiquestCompanion.bitmap(targetContext, AnkiquestPose.FACE, SIZE, Choice.ANKILOPE))
         val shadow = requireNotNull(AnkiquestCompanion.silhouette(targetContext, AnkiquestPose.FACE, SIZE, Choice.ANKILOPE))
