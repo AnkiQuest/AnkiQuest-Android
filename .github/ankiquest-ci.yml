@@ -1,0 +1,309 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# What AnkiQuest-Dev's ankiquest-ci (tools/ci) needs to know about this repository.
+
+server_data:
+  - {from: docs/api/examples, to: AnkiDroid/src/test/resources/ankiquest-api, keep: [names.json]}
+  - {from: tests/fixtures, to: AnkiDroid/src/test/resources/ankiquest}
+
+test_art: {to: AnkiDroid/src/test/resources/ankiquest-art, assets: [poses.json]}
+
+# The labels caller has no pull request runs of its own; the others are upstream's.
+other_concurrency: [ankiquest_labels.yml, compare_apk_size.yml, sync_translations.yml]
+
+checks:
+  - name: every build installs as org.ankiquest.ankidroid
+    files: [AnkiDroid/build.gradle.kts]
+    contains:
+      - "-PcustomSuffix=quest is no longer the AnkiQuest build"
+      - "namespace = \"com.ichi2.anki\"\n"
+    matches: ['defaultConfig \{\n\s*applicationId = "org\.ankiquest\.ankidroid"\n']
+    absent: ['applicationId = "(?:[^o]|org\.[^a])', ankiquestApplicationId, '(?s)\bapplicationId = ".*\bapplicationId = "']
+
+  - name: the sync action is AnkiQuest's
+    files: [AnkiDroid/src/main/AndroidManifest.xml]
+    contains: ['<action android:name="org.ankiquest.ankidroid.DO_SYNC" />']
+    absent: ['com\.ichi2\.anki\.DO_SYNC']
+  - name: the sync action is AnkiQuest's
+    files: [AnkiDroid/src/main/java/com/ichi2/anki/IntentHandler.kt]
+    contains: ['ACTION_DO_SYNC = "org.ankiquest.ankidroid.DO_SYNC"']
+
+  - name: releases and their rebuild are the AnkiQuest build
+    files: [.github/workflows/ankiquest_apk.yml, .github/workflows/ankiquest_reproducible.yml]
+    matches:
+      - 'quest=\((?:--no-build-cache )?-Pankiquest -PcustomName="AnkiQuest"'
+      - ':AnkiDroid:assembleFullRelease [^\n]*"\$\{quest\[@\]\}"'
+      - ':AnkiDroid:bundlePlayRelease [^\n]*"\$\{quest\[@\]\}"'
+    absent: [customSuffix=quest]
+  - name: the launcher icon test runs on the AnkiQuest build
+    files: [.github/workflows/tests_emulator.yml]
+    matches: [':AnkiDroid:connectedPlayDebugAndroidTest -Pankiquest [^\n]*AnkiquestIconAliasTest\b']
+    absent: [-PcustomSuffix=quest]
+
+  - name: nothing targets the old package
+    files:
+      - .github/workflows/ankiquest_apk.yml
+      - .github/workflows/ankiquest_reproducible.yml
+      - AnkiDroid/build.gradle.kts
+      - AnkiDroid/src/test/java/com/ichi2/anki/ankiquest/AnkiquestLinksTest.kt
+    absent: ['com\.ichi2\.anki\.quest\b']
+  - name: the manifest names the old package only for the one-time import
+    files: [AnkiDroid/src/quest/AndroidManifest.xml]
+    contains:
+      - '<uses-permission android:name="com.ichi2.anki.quest.permission.ANKIQUEST_MOVE" />'
+      - '<package android:name="com.ichi2.anki.quest" />'
+    absent: ['(?s)(?:com\.ichi2\.anki\.quest\b.*){3}', AnkiquestMoveProvider]
+
+  - name: only org.ankiquest.ankidroid APKs reach the signing
+    files: [.github/workflows/ankiquest_apk.yml]
+    step: Package
+    contains: ["PACKAGE: org.ankiquest.ankidroid\n"]
+    matches:
+      - 'for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do\n\s*\[ -f "\$apk" \] \|\| continue\n'
+      - 'aapt2" dump badging "\$apk" \| sed -n "s/\^package: name='
+      - '(?s)if \[ "\$package" != "\$PACKAGE" \]; then.*?exit 1'
+  - name: every APK has the release key alone on every supported Android version
+    files: [.github/workflows/ankiquest_apk.yml]
+    step: Sign with the AnkiQuest release key
+    contains:
+      - --ks-key-alias ankiquest
+      - verify --min-sdk-version 24 "$apk"
+      - for api in 24 28 33
+      - verify --min-sdk-version "$api" --max-sdk-version "$api" --print-certs "$apk"
+      - b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d
+    matches: ['for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do\n\s*\[ -f "\$apk" \] \|\| continue\n']
+    absent: ['fallback-release-keystore|--next-signer|--lineage']
+  - name: APKs are built, checked, signed and published in this order
+    files: [.github/workflows/ankiquest_apk.yml]
+    order:
+      - "- name: F-Droid APK\n"
+      - "- name: Package\n"
+      - "- name: Sign with the AnkiQuest release key\n"
+      - "- name: Check the migration release\n"
+      - "- name: Publish release\n"
+    # Pull requests squash-merge, so the migration check reads the tag's tree, never its ancestry.
+    absent: ['(?s)- name: Check the migration release.*merge-base.*- name: Publish release', '(?s)- name: Publish release.*AnkiDroid-Quest\.apk']
+  - name: the nightly publishes the asset list and nightly.json
+    files: [.github/workflows/ankiquest_apk.yml]
+    step: Publish nightly
+    contains:
+      - "uses: AnkiQuest/AnkiQuest-Dev/.github/actions/nightly-release@master"
+      - "notes-file: notes.md"
+      - "files: |\n            ${{ steps.assets.outputs.files }}\n            nightly.json\n"
+
+  # F-Droid publishes our APK only if its own build from the recipe matches it.
+  - name: the F-Droid APK has the recipe's gradle properties
+    files: [.github/workflows/ankiquest_apk.yml]
+    step: F-Droid APK
+    each:
+      files: [docs/fdroid/recipe.yml]
+      section: '(?s).*\n    gradleprops:\n((?-s:      .*\n)+)'
+      pattern: '(?m)^ +- (.*)$'
+      text: '-P{}'
+    contains: [-Duniversal-apk=true, -PankiquestRelease=, -PupstreamCommit=, SOURCE_DATE_EPOCH, "startsWith(github.ref, 'refs/tags/quest-')"]
+    absent: [apksigner]
+  - name: the recipe has the release's inputs, key and file
+    files: [docs/fdroid/recipe.yml]
+    contains:
+      - echo "systemProp.universal-apk=true"
+      - echo "ankiquestRelease=
+      - echo "upstreamCommit=
+      - "    scanignore:\n      - ankiquest-art\n    output:"
+      - "      - ankiquestArtCache=ankiquest-art\n"
+      - "\nAllowedAPKSigningKeys: b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d\n"
+      - "\nBinaries: https://github.com/AnkiQuest/AnkiQuest-Android/releases/download/fdroid/AnkiQuest-%c.apk\n"
+  - name: the fdroid release gets releases only and never becomes the latest
+    files: [.github/workflows/ankiquest_apk.yml]
+    step: Publish F-Droid APK
+    contains: ['gh release upload fdroid "AnkiQuest-$code.apk"', --latest=false, "startsWith(github.ref, 'refs/tags/quest-')"]
+  - name: the build reads the art F-Droid prefetched
+    files: [AnkiDroid/build.gradle.kts]
+    contains: ['gradleProperty("ankiquestArtCache")']
+
+  - name: merging to master releases the API
+    files: [.github/workflows/ankiquest_api_publish.yml]
+    matches: ['(?m)^  push:\n    branches: \[master\]$']
+  - name: API publish runs of one version wait, then ask again
+    files: [.github/workflows/ankiquest_api_publish.yml]
+    section: '(?s)\n  publish:\n(.*)'
+    matches: ['(?m)^    concurrency:\n      group: .*needs\.version\.outputs\.version.*\n      cancel-in-progress: false$']
+    order: ["id: released", "name: Publish to Maven Central\n        if: steps.released.outputs.publish == 'true'\n", "name: Tag the release\n        if: steps.released.outputs.publish == 'true'\n"]
+
+  - name: only master pushes save the Gradle cache
+    files: [.github/actions/gradle-cache/action.yml]
+    section: '(?s)- name: Save the Gradle cache\n(.*)'
+    contains: ["github.event_name == 'push' && github.ref == 'refs/heads/master'", "uses: actions/cache/save@"]
+  - name: only master pushes save the art cache
+    files: [.github/actions/ankiquest-art-cache/action.yml]
+    section: '(?s)- name: Save the art cache\n(.*)'
+    contains: ["github.event_name == 'push' && github.ref == 'refs/heads/master'", "uses: actions/cache/save@"]
+  - name: caches are never saved by an action that can't tell
+    files: [.github/actions/gradle-cache/action.yml, .github/actions/ankiquest-art-cache/action.yml]
+    absent: ['uses: actions/cache@']
+  - name: the art is checked before it is cached
+    files: [.github/actions/ankiquest-art-cache/action.yml]
+    order: [does not have the pinned SHA-256, 'mv .ankiquest-art-cache/download ".ankiquest-art-cache/$SHA"', actions/cache/save]
+
+  - name: failed, empty or pull request recordings never become a baseline
+    files: [.github/workflows/screenshot_store.yml]
+    step: Upload screenshot baseline
+    contains: ["github.event_name != 'pull_request'", "if-no-files-found: error"]
+    absent: ['always\(\)']
+  - name: only the run that was found is compared with
+    files: [.github/workflows/screenshot_compare.yml]
+    step: Download base branch screenshots
+    contains: ["if_no_artifact_found: fail", "allow_forks: false", "run_id: ${{ steps.source.outputs.run-id }}"]
+    absent: ['continue-on-error', '(?:branch|workflow|search_artifacts):']
+
+  # A glob only some workflow counts as documentation would skip its checks, or a release.
+  - name: no workflow skips more than lint.yml
+    files: [.github/workflows/lint.yml]
+    section: 'docs: \|\n((?: {12}.*\n)+)'
+    each:
+      files: [.github/workflows/tests_unit.yml, .github/workflows/tests_emulator.yml]
+      section: 'docs: \|\n((?: {12}.*\n)+)'
+      pattern: '(?m)^ +(.*)$'
+      text: "            {}\n"
+  - name: no workflow skips more than lint.yml
+    files: [.github/workflows/lint.yml]
+    section: 'docs: \|\n((?: {12}.*\n)+)'
+    each:
+      files: [.github/workflows/ankiquest_apk.yml, .github/workflows/ankiquest_reproducible.yml]
+      section: 'paths-ignore:\n((?: {6}- .*\n)+)'
+      pattern: "(?m)^ +- '(.*)'$"
+      text: "            {}\n"
+  - name: the release notes are no documentation
+    files: [.github/workflows/lint.yml]
+    section: 'docs: \|\n((?: {12}.*\n)+)'
+    absent: ['\*\*/\*\.md\n *\S*AnkiDroid', '(?m)^ +\*\*/', 'AnkiDroid/']
+  # A skipped matrix job reports under another name, which leaves the required check pending.
+  - name: the required unit test job skips steps, never itself
+    files: [.github/workflows/tests_unit.yml]
+    section: '(?s)\n  unit:\n(.*?)\n    runs-on:'
+    absent: ['(?m)^    if: .*changes']
+
+  - name: only org.ankiquest backend artifacts are used
+    files: [.github/ankiquest-ci.yml, buildSrc/src/main/kotlin/com/ichi2/anki/gradle/UpstreamBackendGuard.kt]
+    nowhere_else: io.github.david-allison
+
+  - name: server data is not committed; Android's catalog is
+    files: [AnkiDroid/src/test/resources/.gitignore]
+    matches: ['(?m)^/ankiquest/$', '(?m)^/ankiquest-api/\*\.json$', '(?m)^!/ankiquest-api/names\.json$']
+
+scripts:
+  - name: an API version is new only without a tag and a POM
+    run:
+      - {text: set -- 1.0.0-ankiquest.1}
+      - {file: .github/ankiquest_api_released.sh}
+    commands:
+      git: exit "$TAG"
+      curl: '[ "$CURL" = 0 ] || exit "$CURL"; printf "$HTTP"'
+    cases:
+      - {name: new, env: {TAG: '2', CURL: '0', HTTP: '404'}, result: succeeds, checks: [{name: output, files: [github-output], matches: ['^publish=true\n$']}]}
+      - {name: tagged, env: {TAG: '0', CURL: '0', HTTP: '404'}, result: succeeds, checks: [{name: output, files: [github-output], matches: ['^publish=false\n$']}]}
+      - {name: on Maven Central, env: {TAG: '2', CURL: '0', HTTP: '200'}, result: succeeds, checks: [{name: output, files: [github-output], matches: ['^publish=false\n$']}]}
+      # A failed lookup doesn't prove that a version is absent.
+      - {name: GitHub lookup failure, env: {TAG: '128', CURL: '0', HTTP: '404'}, result: fails, checks: &unpublished [{name: output, files: [github-output], absent: [publish=true]}]}
+      - {name: Maven connection failure, env: {TAG: '2', CURL: '6', HTTP: '404'}, result: fails, checks: *unpublished}
+      - {name: Maven timeout, env: {TAG: '2', CURL: '28', HTTP: '404'}, result: fails, checks: *unpublished}
+      - {name: Maven server error, env: {TAG: '2', CURL: '0', HTTP: '500'}, result: fails, checks: *unpublished}
+      - {name: Maven access refusal, env: {TAG: '2', CURL: '0', HTTP: '403'}, result: fails, checks: *unpublished}
+      - {name: Maven redirect, env: {TAG: '2', CURL: '0', HTTP: '301'}, result: fails, checks: *unpublished}
+
+  - name: publishing waits for the final release of the old package
+    run:
+      - {text: export GITHUB_REPOSITORY=AnkiQuest/AnkiQuest-Android}
+      - {file: .github/workflows/ankiquest_apk.yml, step: Check the migration release}
+    commands:
+      gh: cat release.json
+    # A quest-24 tag that is a root commit: no history to inherit from.
+    setup: |
+      source=AnkiDroid/src/main/java/com/ichi2/anki/ankiquest
+      signer=b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d
+      mkdir -p "$source"
+      echo "applicationId = \"${APP_ID:-com.ichi2.anki}\"" > AnkiDroid/build.gradle.kts
+      echo "class AnkiquestMoveProvider" > "$source/${PROVIDER:-AnkiquestMoveProvider}.kt"
+      echo "${NOTICE:-else -> Download.MOVED}" > "$source/AnkiquestUpdater.kt"
+      echo "private const val ${CHECK:-RELEASE_SHA256 = \"$signer\"}" > "$source/AnkiquestMove.kt"
+      echo "{\"isDraft\": ${DRAFT:-false}, \"isPrerelease\": ${PRE:-false}, \"assets\":
+        [{\"name\": \"AnkiQuest.apk\"}, {\"name\": \"${LEGACY:-AnkiDroid-Quest.apk}\"}]}" > release.json
+      git init -q
+      git add AnkiDroid
+      git -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q -m source
+      git -c tag.gpgsign=false tag quest-24
+    cases:
+      - {name: complete, result: succeeds}
+      - {name: no export provider, env: {PROVIDER: Other}, result: fails}
+      - {name: no updater notice, env: {NOTICE: installed = true}, result: fails}
+      - {name: no signer check, env: {CHECK: 'checkSignatures(it)'}, result: fails}
+      - {name: the new package, env: {APP_ID: org.ankiquest.ankidroid}, result: fails}
+      - {name: no legacy name, env: {LEGACY: other.apk}, result: fails}
+      - {name: draft, env: {DRAFT: 'true'}, result: fails}
+      - {name: prerelease, env: {PRE: 'true'}, result: fails}
+
+  # AnkiDroid-Quest.apk stays with the old package's final release, quest-24.
+  - name: a release has the new download names
+    run: &assets
+      - {text: 'export GITHUB_REF_NAME=quest-25 GITHUB_SHA=commit RELEASE=25 NIGHTLY=3 VERSION_CODE=50025003'}
+      - {file: .github/workflows/ankiquest_apk.yml, step: Assets}
+      - {file: .github/workflows/ankiquest_apk.yml, step: Publish release}
+    commands: &recorder
+      gh: printf "%s\n" "$@" >> published
+    setup: &build |
+      for apk in AnkiQuest.apk AnkiQuest-{arm64-v8a,armeabi-v7a,x86_64,x86}.apk AnkiQuest.aab; do echo apk > "$apk"; done
+      mkdir -p AnkiDroid/src/main/assets/ankiquest
+      echo notes > AnkiDroid/src/main/assets/ankiquest/release-notes.md
+    cases:
+      - name: release
+        result: succeeds
+        checks:
+          - name: published
+            files: [published]
+            order: &names [AnkiQuest-arm64-v8a.apk, AnkiQuest.apk, AnkiQuest-armeabi-v7a.apk, AnkiQuest-x86_64.apk, AnkiQuest-x86.apk, AnkiQuest.aab]
+            absent: [AnkiDroid-Quest, '\.(?:apk|aab)(?s:.*\.(?:apk|aab)){6}']
+          - name: the nightly's list
+            files: [github-output]
+            matches: ['^files<<EOF\nAnkiQuest-arm64-v8a\.apk\nAnkiQuest\.apk\nAnkiQuest-armeabi-v7a\.apk\nAnkiQuest-x86_64\.apk\nAnkiQuest-x86\.apk\nAnkiQuest\.aab\nEOF\n$']
+  - name: a nightly has the new download names
+    run:
+      - {text: 'export GITHUB_REF_NAME=quest-25 GITHUB_SHA=commit RELEASE=25 NIGHTLY=3 VERSION_CODE=50025003'}
+      - {file: .github/workflows/ankiquest_apk.yml, step: Assets}
+      - {file: .github/workflows/ankiquest_apk.yml, step: Nightly manifest}
+    commands: *recorder
+    setup: *build
+    cases:
+      - name: nightly
+        result: succeeds
+        checks:
+          - {name: manifest, files: [nightly.json], order: *names, absent: [AnkiDroid-Quest]}
+          - {name: notes, files: [notes.md], contains: ['## Downloads']}
+
+  - name: the F-Droid recipe prefetches the pinned art and checks it
+    run:
+      - {text: mkdir AnkiDroid && cd AnkiDroid}
+      - {file: docs/fdroid/recipe.yml, section: '      - (mkdir -p \.\./ankiquest-art)\n'}
+      - {file: docs/fdroid/recipe.yml, section: '      - (sed -n .* > \.\./ankiquest-art/SHA256SUMS)\n'}
+      - {file: docs/fdroid/recipe.yml, section: '      - (cd \.\./ankiquest-art && tag=.*)\n'}
+      - {file: docs/fdroid/recipe.yml, section: '      - (cd \.\./ankiquest-art && sha256sum .*)\n'}
+      - {text: 'ls -1 | sort > ../stored && mv ../urls ../downloaded'}
+    commands:
+      # Each asset's bytes are its name.
+      curl: |
+        for url; do :; done
+        while [ "$1" != -o ]; do shift; done
+        echo "$url" >> ../urls
+        printf "%s" "${BYTES:-${url##*/}}" > "$2"
+    setup: |
+      printf '{\n  "tag": "art-11",\n' > ankiquest-art.json
+      for name in masters.zip android-drawables.zip packs.json pack-anki_tan.zip; do
+        echo "  \"$name\": \"$(printf %s "$name" | sha256sum | cut -c1-64)\"," >> ankiquest-art.json
+      done
+    cases:
+      - name: the pinned bytes
+        result: succeeds
+        checks:
+          - name: downloads
+            files: [downloaded]
+            matches: ['^(?:https://github\.com/AnkiQuest/AnkiQuest-Art/releases/download/art-11/(?:android-drawables\.zip|packs\.json|pack-anki_tan\.zip)\n){3}$']
+          # The build's cache names each file by its SHA-256.
+          - {name: stored, files: [stored], matches: ['^(?:[0-9a-f]{64}\n){3}SHA256SUMS\n$']}
+      - {name: other bytes, env: {BYTES: other}, result: fails}

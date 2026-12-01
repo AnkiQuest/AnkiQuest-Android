@@ -42,9 +42,9 @@ jobs:
 
       # The examples come from server master, or the manually requested ref (docs/ankiquest-server-data.md).
       - name: Fetch the server's API examples and shared fixtures
-        env:
-          SERVER_REF: ${{ inputs.server_ref || 'master' }}
-        run: node .github/ankiquest_server_data.cjs fetch --ref "$SERVER_REF"
+        uses: AnkiQuest/AnkiQuest-Dev/.github/actions/ankiquest-ci@master
+        with:
+          args: server-data --ref ${{ inputs.server_ref || 'master' }}
 
       - name: Configure JDK
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1

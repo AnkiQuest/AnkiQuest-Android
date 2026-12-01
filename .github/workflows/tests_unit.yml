@@ -47,7 +47,7 @@ env:
 jobs:
   # 'false' when every changed file is documentation. The globs leave out the app's assets:
   # AnkiDroid/src/main/assets/ankiquest/release-notes.md ships in the APK and a unit test reads it.
-  # The same list is in every ankiquest_*.yml that skips documentation (.github/tests/docs-only.test.cjs).
+  # The same list is in every ankiquest_*.yml that skips documentation (.github/ankiquest-ci.yml).
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -214,8 +214,9 @@ jobs:
       # (docs/ankiquest-server-data.md).
       - name: Fetch AnkiQuest-Server data
         if: needs.changes.outputs.code != 'false'
-        shell: bash
-        run: node .github/ankiquest_server_data.cjs fetch
+        uses: AnkiQuest/AnkiQuest-Dev/.github/actions/ankiquest-ci@master
+        with:
+          args: server-data
 
       - name: Set up Codecov
         id: codecov
