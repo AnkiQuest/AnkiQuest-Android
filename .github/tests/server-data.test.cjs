@@ -99,6 +99,46 @@ test("a transient download failure is retried once", async t => {
     assert.equal(fs.readFileSync(path.join(res, "ankiquest-art/poses.json"), "utf8"), poses);
 });
 
+test("an expired asset redirect is renewed from the release URL and the checksum is verified", async t => {
+    const { app, res } = fixture(t);
+    const poses = '{"core": ["face"]}\n';
+    const sha = crypto.createHash("sha256").update(poses).digest("hex");
+    const pin = path.join(app, "ankiquest-art.json");
+    const target = path.join(res, "ankiquest-art/poses.json");
+    const url = "https://github.com/AnkiQuest/AnkiQuest-Art/releases/download/art-11/poses.json";
+    const requests = [];
+    t.mock.method(globalThis, "fetch", async request => {
+        requests.push(String(request));
+        return String(request) === url ? { ok: false, status: 618 } : new Response(poses);
+    });
+
+    fs.writeFileSync(pin, JSON.stringify({ tag: "art-11", assets: { "poses.json": "0".repeat(64) } }));
+    await assert.rejects(() => data.pinnedPoses(app), /SHA-256/);
+    assert.ok(!fs.existsSync(target));
+
+    fs.writeFileSync(pin, JSON.stringify({ tag: "art-11", assets: { "poses.json": sha } }));
+    assert.equal(await data.pinnedPoses(app), "art-11");
+    assert.equal(fs.readFileSync(target, "utf8"), poses);
+    assert.deepEqual([requests[0], requests[2]], [url, url]);
+    assert.equal(requests.length, 4);
+    for (const refreshed of [requests[1], requests[3]]) {
+        const fresh = new URL(refreshed);
+        assert.ok(fresh.search);
+        fresh.search = "";
+        assert.equal(fresh.href, url);
+    }
+    assert.notEqual(requests[1], requests[3]);
+});
+
+test("repeated expired redirects stop without writing the pose list", async t => {
+    const { app, res } = fixture(t);
+    fs.writeFileSync(path.join(app, "ankiquest-art.json"), JSON.stringify({ tag: "art-11", assets: { "poses.json": "0".repeat(64) } }));
+    const mocked = t.mock.method(globalThis, "fetch", async () => ({ ok: false, status: 618 }));
+    await assert.rejects(() => data.pinnedPoses(app), /HTTP 618/);
+    assert.equal(mocked.mock.callCount(), 2);
+    assert.ok(!fs.existsSync(path.join(res, "ankiquest-art/poses.json")));
+});
+
 test("the pose list writer refuses symlinks at its new resource path", { skip: process.platform === "win32" }, async t => {
     const { app, res } = fixture(t);
     const poses = '{"core": ["face"]}\n';

@@ -15,8 +15,11 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.zip.ZipInputStream
 
 /**
@@ -74,7 +77,7 @@ object AnkiquestArt {
     fun fetch(
         asset: Asset,
         cache: File,
-        download: (URI) -> ByteArray = { url -> url.toURL().openStream().use { it.readBytes() } },
+        download: (URI) -> ByteArray = ::downloadRelease,
     ): File {
         // A cached copy counts only with the pinned hash, so a damaged file is fetched again.
         val cached = cache.resolve(asset.sha256)
@@ -124,6 +127,27 @@ object AnkiquestArt {
             throw GradleException("$DRAWABLES has no drawables")
         }
         return names.sorted()
+    }
+}
+
+/** GitHub returns 618 when a cached release redirect leads to an expired ticket. */
+internal fun downloadRelease(url: URI): ByteArray {
+    var requestUrl = url
+    while (true) {
+        val connection = requestUrl.toURL().openConnection() as HttpURLConnection
+        try {
+            val status = connection.responseCode
+            if (status in 200..299) {
+                return connection.inputStream.use { it.readBytes() }
+            }
+            if (status != 618 || requestUrl != url) {
+                throw IOException("HTTP $status downloading $url")
+            }
+        } finally {
+            connection.disconnect()
+        }
+        // Request a new redirect from the original release, once.
+        requestUrl = URI("$url?refresh=${UUID.randomUUID()}")
     }
 }
 

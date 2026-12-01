@@ -2,6 +2,7 @@
 
 package com.ichi2.anki.gradle
 
+import com.sun.net.httpserver.HttpServer
 import org.gradle.api.GradleException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -11,6 +12,10 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.URI
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -97,6 +102,63 @@ class AnkiquestArtTest {
         cache.resolve(pinned.sha256).writeText("damaged")
         val file = AnkiquestArt.fetch(pinned, cache) { release }
         assertTrue(file.readBytes().contentEquals(release))
+    }
+
+    // GitHub redirects the stable release URL to a short-lived URL for the actual bytes.
+    private fun withReleaseServer(
+        status: Int,
+        refreshWorks: Boolean,
+        verify: (URI, List<URI>) -> Unit,
+    ) {
+        val requests = CopyOnWriteArrayList<URI>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                val uri = it.requestURI
+                requests.add(uri)
+                if (uri.path == "/release") {
+                    val target = if (refreshWorks && uri.rawQuery != null) "/fresh" else "/expired"
+                    it.responseHeaders.add("Location", target)
+                    it.sendResponseHeaders(302, -1)
+                } else if (uri.path == "/fresh") {
+                    it.sendResponseHeaders(200, release.size.toLong())
+                    it.responseBody.write(release)
+                } else {
+                    it.sendResponseHeaders(status, -1)
+                }
+            }
+        }
+        server.start()
+        try {
+            verify(URI("http://127.0.0.1:${server.address.port}/release"), requests)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `an expired redirect is renewed from the pinned release and cached by hash`() {
+        withReleaseServer(618, refreshWorks = true) { url, requests ->
+            val pinned = asset(release)
+            val file = AnkiquestArt.fetch(pinned, dir) { downloadRelease(url) }
+            assertEquals(pinned.sha256, file.name)
+            assertTrue(file.readBytes().contentEquals(release))
+            assertEquals(listOf("/release", "/expired", "/release", "/fresh"), requests.map { it.path })
+            assertEquals(null, requests.first().rawQuery)
+            assertTrue(requests[2].rawQuery.isNotBlank())
+        }
+    }
+
+    @Test
+    fun `a missing release fails immediately and a second expired redirect stops the download`() {
+        for ((status, attempts) in listOf(404 to 1, 618 to 2)) {
+            withReleaseServer(status, refreshWorks = false) { url, requests ->
+                val pinned = asset(release)
+                assertThrows<IOException> { AnkiquestArt.fetch(pinned, dir) { downloadRelease(url) } }
+                assertEquals(attempts, requests.count { it.path == "/release" })
+                assertFalse(dir.resolve(pinned.sha256).exists())
+            }
+        }
     }
 
     @Test
