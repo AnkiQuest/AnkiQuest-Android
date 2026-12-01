@@ -116,6 +116,9 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
          */
         private const val COMPANION_MAX_PX = 1024
 
+        /** The small layouts' companion edge (`widget_ankiquest_streak_small.xml`). */
+        private const val SMALL_COMPANION_DP = 20
+
         /**
          * The flame beside the number grows and deepens in colour with the streak. Before today counts
          * it is grey, or icy blue after a freeze, at the same size.
