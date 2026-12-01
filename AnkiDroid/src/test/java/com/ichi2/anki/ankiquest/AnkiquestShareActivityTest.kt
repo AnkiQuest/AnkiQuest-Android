@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.ioDispatcher
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -23,6 +24,7 @@ import io.mockk.unmockkObject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -85,8 +87,19 @@ class AnkiquestShareActivityTest : RobolectricTest() {
         advanceRobolectricLooper()
     }
 
-    private fun ready() {
-        advanceRobolectricLooperUntil { prepared.get() && operation?.children?.none { it.isActive } == true }
+    /** Deliver the link, run the mocked picture work, then deliver its result to the activity. */
+    private fun preparePicture() {
+        val previous = ioDispatcher
+        val pictures = StandardTestDispatcher()
+        try {
+            ioDispatcher = pictures
+            answer.complete(link)
+            advanceRobolectricLooper()
+            pictures.scheduler.runCurrent()
+            advanceRobolectricLooper()
+        } finally {
+            ioDispatcher = previous
+        }
     }
 
     private fun delayLabel(): CompletableDeferred<String?> {
@@ -220,8 +233,8 @@ class AnkiquestShareActivityTest : RobolectricTest() {
         moreApps()
         advanceRobolectricLooperUntil { operation != null }
         controller.pause()
-        answer.complete(link)
-        ready()
+        preparePicture()
+        assertTrue(prepared.get())
         assertNull(shadowOf(activity).nextStartedActivity, "a background activity must not launch a share sheet")
         controller.resume()
         advanceRobolectricLooperUntil { operation?.isCompleted == true }
@@ -231,20 +244,32 @@ class AnkiquestShareActivityTest : RobolectricTest() {
     }
 
     @Test
-    fun `a prepared notification picture is discarded after an account switch`() {
+    fun `a prepared notification picture is discarded after an account switch`() =
+        assertDiscarded {
+            preparePicture()
+            assertTrue(prepared.get())
+            every { AnkiquestHomeData.account(any()) } returns account.copy(user = "other")
+        }
+
+    @Test
+    fun `a notification share is discarded if the account changes before the link arrives`() =
+        assertDiscarded {
+            every { AnkiquestHomeData.account(any()) } returns account.copy(user = "other")
+            preparePicture()
+        }
+
+    private fun assertDiscarded(whilePaused: () -> Unit) {
         val controller = Robolectric.buildActivity(AnkiquestShareActivity::class.java, intent()).setup()
         saveControllerForCleanup(controller)
         val activity = controller.get()
         moreApps()
         advanceRobolectricLooperUntil { operation != null }
         controller.pause()
-        every { AnkiquestHomeData.account(any()) } returns account.copy(user = "other")
-        answer.complete(link)
-        ready()
+        whilePaused()
+        assertNull(shadowOf(activity).peekNextStartedActivity())
         controller.resume()
-        advanceRobolectricLooperUntil { operation?.isCompleted == true }
+        advanceRobolectricLooperUntil { activity.isFinishing }
         assertNull(shadowOf(activity).nextStartedActivity)
-        assertTrue(activity.isFinishing)
         controller.pause().stop().destroy()
     }
 
@@ -261,8 +286,8 @@ class AnkiquestShareActivityTest : RobolectricTest() {
         assertFalse(prepared.get())
 
         sheet.findViewById<View>(R.id.aq_share_more)!!.performClick()
-        answer.complete(link)
-        ready()
+        preparePicture()
+        assertTrue(prepared.get())
         advanceRobolectricLooperUntil { operation?.isCompleted == true }
         assertEquals(Intent.ACTION_CHOOSER, assertNotNull(shadowOf(activity).nextStartedActivity).action)
         assertTrue(activity.isFinishing)
