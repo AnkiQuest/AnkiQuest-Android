@@ -6,10 +6,10 @@ examples (`docs/api/examples/*.json`) from the test resources'
 `ankiquest/`. Neither is committed and nothing pins a server commit:
 
 ```sh
-nix run github:AnkiQuest/AnkiQuest-Dev#ci -- server-data
+cargo install --locked --git https://github.com/AnkiQuest/AnkiQuest-Dev ankiquest-ci
+ankiquest-ci server-data
 ```
 
-or, without Nix, `cargo run --manifest-path ../AnkiQuest-Dev/tools/ci/Cargo.toml -- server-data`,
 copies them from a shallow, sparse clone of `master` and prints the server
 commit. The pose list is the pinned
 AnkiQuest-Art release's `poses.json`, which the same command downloads and
@@ -22,8 +22,8 @@ as JSON data only; no server code runs.
 To test against a server change before it reaches `master`:
 
 ```sh
-nix run github:AnkiQuest/AnkiQuest-Dev#ci -- server-data --ref <branch, tag or full commit SHA>
-nix run github:AnkiQuest/AnkiQuest-Dev#ci -- server-data --from ../AnkiQuest-Server   # a local checkout
+ankiquest-ci server-data --ref <branch, tag or full commit SHA>
+ankiquest-ci server-data --from ../AnkiQuest-Server   # a local checkout
 ./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'com.ichi2.anki.ankiquest.AnkiquestApiContractTest'
 ```
 

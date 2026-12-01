@@ -31,7 +31,8 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install ankiquest-ci
+        working-directory: ${{ runner.temp }}
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
       - name: Check that no companion picture is committed
-        uses: AnkiQuest/AnkiQuest-Dev/.github/actions/ankiquest-ci@master
-        with:
-          args: art-guard AnkiDroid/src docs
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" art-guard AnkiDroid/src docs'

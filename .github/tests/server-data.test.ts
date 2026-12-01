@@ -26,7 +26,7 @@ test("every workflow that runs the unit tests fetches server data first", () => 
         "tests_unit.yml",
     ]) {
         const workflow = fs.readFileSync(path.join(root, ".github/workflows", name), "utf8");
-        const fetch = workflow.search(/ankiquest-ci@master\n +with:\n +args: server-data/);
+        const fetch = workflow.indexOf('bin/ankiquest-ci" server-data');
         assert.ok(fetch > 0, `${name} does not fetch server data`);
         assert.ok(fetch < workflow.indexOf("./gradlew"), `${name} runs Gradle before fetching server data`);
     }

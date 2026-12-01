@@ -59,7 +59,10 @@ jobs:
           persist-credentials: false
       - name: Test repository workflows
         run: node --experimental-strip-types --test .github/tests/*.test.ts
+      - name: Install ankiquest-ci
+        working-directory: ${{ runner.temp }}
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
       - name: Check the shared workflow rules
-        uses: AnkiQuest/AnkiQuest-Dev/.github/actions/ankiquest-ci@master
-        with:
-          args: workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" workflows'

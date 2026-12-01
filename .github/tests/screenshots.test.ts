@@ -14,7 +14,7 @@ function step(name) {
 }
 
 test('a missing baseline cannot produce a successful comparison', () => {
-  assert.match(step('Wait for matching base screenshots'), /args: screenshot-baseline --artifact screenshot --minutes 55$/m);
+  assert.match(step('Wait for matching base screenshots'), /ankiquest-ci" screenshot-baseline --artifact screenshot --minutes 55'$/m);
   const download = step('Download base branch screenshots');
   assert.doesNotMatch(download, /continue-on-error:\s*true/);
   assert.match(download, /if_no_artifact_found:\s*fail/);
