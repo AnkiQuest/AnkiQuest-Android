@@ -58,6 +58,7 @@ import org.ankiquest.AnkiquestAccountSettings
 import org.ankiquest.AnkiquestAvatarEditor
 import org.ankiquest.AnkiquestAvatars
 import org.ankiquest.AnkiquestBoards
+import org.ankiquest.AnkiquestChangelogActivity
 import org.ankiquest.AnkiquestCommunity
 import org.ankiquest.AnkiquestCommunity.Reminders
 import org.ankiquest.AnkiquestCompanion
@@ -644,6 +645,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
         requirePreference<Preference>(R.string.ankiquest_rwkv_models_key).setOnPreferenceClickListener {
             showRwkvImport()
+            true
+        }
+        requirePreference<Preference>(R.string.ankiquest_rwkv_guide_key).setOnPreferenceClickListener {
+            startActivity(AnkiquestChangelogActivity.guideIntent(requireContext()))
             true
         }
         runRwkv({ context, ram -> AnkiquestRwkv.restore(context, ram) }) { }
