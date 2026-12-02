@@ -43,7 +43,9 @@ const SPELLINGS: [(&str, &str); 4] = [
     (OLD_STRING_ESCAPED, NEW_STRING_ESCAPED),
 ];
 
-/// Lines with this text keep the old name (a stored class name, for example).
+/// Lines with this text keep the old name (a stored class name, for example). Lines from one
+/// with `<marker>-begin` to one with `<marker>-end` are kept too, for XML whose attributes cannot
+/// carry a comment. A file whose `package` line carries it stays where it is.
 pub const KEEP_MARKER: &str = "ankiquest-packages: keep";
 
 /// Directory names skipped wherever they appear: VCS data and build output.
@@ -137,11 +139,11 @@ pub fn rename(root: &Path, mode: Mode) -> Result<Summary, Error> {
     let mut emptied = Vec::new();
     for relative in files {
         let source = root.join(&relative);
-        let target_relative = moved_path(&relative);
         let module = top_level(&relative);
 
         // Rewrite the text first, so a moved file lands with its new package.
         let original = fs::read(&source).map_err(|e| Error::Io(source.clone(), e))?;
+        let target_relative = moved_path(&relative).filter(|_| !kept_package(&original));
         let rewritten =
             text_of(&original).and_then(|text| rewrite_text(&relative, text, &mut summary.kept));
         if rewritten.is_some() {
@@ -261,9 +263,19 @@ fn rewrite_text(relative: &Path, text: &str, kept: &mut Vec<String>) -> Option<S
         return None;
     }
 
+    let begin = format!("{KEEP_MARKER}-begin");
+    let end = format!("{KEEP_MARKER}-end");
+    let mut block = false;
     let mut out = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
-        if line.contains(KEEP_MARKER) {
+        if line.contains(&begin) {
+            block = true;
+        }
+        let keep = block || line.contains(KEEP_MARKER);
+        if line.contains(&end) {
+            block = false;
+        }
+        if keep {
             if SPELLINGS.iter().any(|(old, _)| line.contains(old)) {
                 kept.push(format!("{}: {}", slashed(relative), line.trim()));
             }
@@ -280,6 +292,15 @@ fn rewrite_text(relative: &Path, text: &str, kept: &mut Vec<String>) -> Option<S
         out = sort_imports(&out);
     }
     (out != text).then_some(out)
+}
+
+/// Whether the file's `package` line carries [`KEEP_MARKER`]: it stays in the old package.
+fn kept_package(bytes: &[u8]) -> bool {
+    text_of(bytes).is_some_and(|text| {
+        text.lines()
+            .find(|line| line.starts_with("package "))
+            .is_some_and(|line| line.contains(KEEP_MARKER))
+    })
 }
 
 /// Replaces every spelling of the package in one line where the name ends.

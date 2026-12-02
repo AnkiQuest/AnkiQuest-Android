@@ -388,7 +388,7 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
         every { AnkiquestPoll.refreshNow(any()) } just Runs
         try {
             val manager = AppWidgetManager.getInstance(targetContext)
-            shadowOf(manager).createWidget(AnkiquestStreakWidget::class.java, R.layout.widget_ankiquest_streak)
+            shadowOf(manager).createWidget(AnkiquestQuest25.provider(AnkiquestStreakWidget::class.java), R.layout.widget_ankiquest_streak)
             val row = me(12, "studied", 30, 20, 10)
             AnkiquestStreakWidget.render(targetContext, JSONArray().put(row))
             verify { AnkiquestPoll.atDayEnd(targetContext, row.getLong("day_ends_at")) }

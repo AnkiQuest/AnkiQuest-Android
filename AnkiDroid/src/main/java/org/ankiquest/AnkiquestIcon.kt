@@ -375,8 +375,10 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
             else -> false
         }
 
+    // The aliases keep quest-25's names, so the icon players pinned stays.
+    // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
     private fun component(
         context: Context,
         icon: Icon,
-    ) = ComponentName(context.packageName, "org.ankiquest.${icon.alias}")
+    ) = ComponentName(context.packageName, "${AnkiquestQuest25.PACKAGE}.${icon.alias}")
 }

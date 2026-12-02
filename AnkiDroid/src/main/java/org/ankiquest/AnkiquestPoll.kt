@@ -298,7 +298,7 @@ object AnkiquestPoll {
 
 internal enum class StreakDelivery { ALLOW, HOLD }
 
-class AnkiquestPollWorker(
+open class AnkiquestPollWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {

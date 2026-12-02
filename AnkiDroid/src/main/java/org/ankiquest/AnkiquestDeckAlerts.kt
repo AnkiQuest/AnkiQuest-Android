@@ -97,7 +97,10 @@ internal class AnkiquestDeckAlerts(
     /** A notification action is explicit consent, once, for its original account. */
     private fun openRequest() {
         val intent = host.intent
-        if (entry != Entry.PENDING || intent.action != ACTION_STOP ||
+        // A stop button quest-25 posted carries its action name.
+        // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+        val stop = intent.action == ACTION_STOP || intent.action == AnkiquestQuest25.STOP_DECK_ALERTS
+        if (entry != Entry.PENDING || !stop ||
             !host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         ) {
             return

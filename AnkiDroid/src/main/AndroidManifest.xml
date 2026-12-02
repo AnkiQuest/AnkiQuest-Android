@@ -556,8 +556,10 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
+        <!-- quest-25 placed widgets on this provider name; a renamed provider loses them. -->
+        <!-- ankiquest-packages: keep-begin. TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27 -->
         <receiver
-            android:name="org.ankiquest.AnkiquestWidget"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestWidget"
             android:label="@string/ankiquest_widget_label"
             android:exported="true">
             <intent-filter>
@@ -567,11 +569,14 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_provider_ankiquest" />
         </receiver>
+        <!-- ankiquest-packages: keep-end -->
         <receiver
             android:name="org.ankiquest.AnkiquestWidgetRefreshReceiver"
             android:exported="false" />
+        <!-- quest-25 placed widgets on this provider name; a renamed provider loses them. -->
+        <!-- ankiquest-packages: keep-begin. TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27 -->
         <receiver
-            android:name="org.ankiquest.AnkiquestTransparentWidget"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestTransparentWidget"
             android:label="@string/ankiquest_widget_transparent_label"
             android:exported="true">
             <intent-filter>
@@ -581,8 +586,11 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_provider_ankiquest_transparent" />
         </receiver>
+        <!-- ankiquest-packages: keep-end -->
+        <!-- quest-25 placed widgets on this provider name; a renamed provider loses them. -->
+        <!-- ankiquest-packages: keep-begin. TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27 -->
         <receiver
-            android:name="org.ankiquest.AnkiquestStreakWidget"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestStreakWidget"
             android:label="@string/ankiquest_streak_widget_label"
             android:exported="true">
             <intent-filter>
@@ -592,8 +600,11 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_provider_ankiquest_streak" />
         </receiver>
+        <!-- ankiquest-packages: keep-end -->
+        <!-- quest-25 placed widgets on this provider name; a renamed provider loses them. -->
+        <!-- ankiquest-packages: keep-begin. TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27 -->
         <receiver
-            android:name="org.ankiquest.AnkiquestClearStreakWidget"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestClearStreakWidget"
             android:label="@string/ankiquest_streak_clear_label"
             android:exported="true">
             <intent-filter>
@@ -603,6 +614,78 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_provider_ankiquest_streak_clear" />
         </receiver>
+        <!-- ankiquest-packages: keep-end -->
+
+        <!-- quest-25's names for its receivers and activities: notifications already shown and placed
+             widgets send intents to them. -->
+        <!-- ankiquest-packages: keep-begin. TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27 -->
+        <receiver
+            android:name="com.ichi2.anki.ankiquest.AnkiquestWidgetRefreshReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="com.ichi2.anki.ankiquest.AnkiquestReplyReceiver"
+            android:exported="false" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestHomeActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestHomeActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestFriendsActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestFriendsActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestFeedActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestFeedActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestChallengesActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestChallengesActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestRecordsActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestRecordsActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestHistoryActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestHistoryActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestGalleryActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestGalleryActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestShareActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestShareActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestLeaderboardActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestLeaderboardActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestProfileActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestProfileActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestCalendarActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestCalendarActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestConquestActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestConquestActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestChangelogActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestChangelogActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestCountdownsActivity"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestCountdownsActivity" />
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestWidgetConfig"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestWidgetConfig" />
+        <!-- ankiquest-packages: keep-end -->
 
         <receiver
             android:name="com.ichi2.anki.receiver.SdCardReceiver"

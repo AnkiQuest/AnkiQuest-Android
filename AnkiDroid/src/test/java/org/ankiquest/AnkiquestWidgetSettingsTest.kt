@@ -173,7 +173,7 @@ class AnkiquestWidgetSettingsTest : RobolectricTest() {
     @Test
     fun `each scale choice sets the placed widget's text size`() {
         val manager = AppWidgetManager.getInstance(targetContext)
-        val id = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
+        val id = shadowOf(manager).createWidget(AnkiquestQuest25.provider(AnkiquestWidget::class.java), R.layout.widget_ankiquest)
         manager.updateAppWidgetOptions(id, options(minWidth = 600, minHeight = 500))
         val title = { shadowOf(manager).getViewFor(id).findViewById<TextView>(R.id.ankiquest_widget_title).textSize }
         val sp = { value: Float -> TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, value, targetContext.resources.displayMetrics) }
@@ -285,9 +285,12 @@ class AnkiquestWidgetSettingsTest : RobolectricTest() {
     fun `a server with a global board is asked for each widget's own standings`() {
         withServer(decks = """{"decks":[],"global_leaderboard":false}""") { requests ->
             val manager = AppWidgetManager.getInstance(targetContext)
-            val global = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
-            val group = shadowOf(manager).createWidget(AnkiquestTransparentWidget::class.java, R.layout.widget_ankiquest_transparent)
-            val friends = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
+            val global = shadowOf(manager).createWidget(AnkiquestQuest25.provider(AnkiquestWidget::class.java), R.layout.widget_ankiquest)
+            val group =
+                shadowOf(
+                    manager,
+                ).createWidget(AnkiquestQuest25.provider(AnkiquestTransparentWidget::class.java), R.layout.widget_ankiquest_transparent)
+            val friends = shadowOf(manager).createWidget(AnkiquestQuest25.provider(AnkiquestWidget::class.java), R.layout.widget_ankiquest)
             AnkiquestWidgetSettings.save(global, AnkiquestWidgetSettings(Who.GLOBAL, period = "month"))
             AnkiquestWidgetSettings.save(group, AnkiquestWidgetSettings(Who.GROUP, 7, "Study group", "day"))
             AnkiquestWidget.render(targetContext, board(), TimeManager.time.intTimeMS(), offline = false, lock = null)
@@ -319,8 +322,8 @@ class AnkiquestWidgetSettingsTest : RobolectricTest() {
     fun `a server without a global board says so and keeps a group from the circle`() {
         withServer(decks = """{"decks":[]}""") { requests ->
             val manager = AppWidgetManager.getInstance(targetContext)
-            val global = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
-            val group = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
+            val global = shadowOf(manager).createWidget(AnkiquestQuest25.provider(AnkiquestWidget::class.java), R.layout.widget_ankiquest)
+            val group = shadowOf(manager).createWidget(AnkiquestQuest25.provider(AnkiquestWidget::class.java), R.layout.widget_ankiquest)
             AnkiquestWidgetSettings.save(global, AnkiquestWidgetSettings(Who.GLOBAL))
             AnkiquestWidgetSettings.save(group, AnkiquestWidgetSettings(Who.GROUP, 7, "Study group"))
             AnkiquestWidget.render(targetContext, board(), TimeManager.time.intTimeMS(), offline = false, lock = null)
@@ -340,8 +343,8 @@ class AnkiquestWidgetSettingsTest : RobolectricTest() {
     fun `slow scope replies preserve global and group widget boards`() {
         withServer(decks = """{"global_leaderboard":false}""", delay = slowScope) { requests ->
             val manager = AppWidgetManager.getInstance(targetContext)
-            val global = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
-            val group = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
+            val global = shadowOf(manager).createWidget(AnkiquestQuest25.provider(AnkiquestWidget::class.java), R.layout.widget_ankiquest)
+            val group = shadowOf(manager).createWidget(AnkiquestQuest25.provider(AnkiquestWidget::class.java), R.layout.widget_ankiquest)
             AnkiquestWidgetSettings.save(global, AnkiquestWidgetSettings(Who.GLOBAL))
             AnkiquestWidgetSettings.save(group, AnkiquestWidgetSettings(Who.GROUP, 7, "Study group"))
             AnkiquestWidget.render(targetContext, board(), TimeManager.time.intTimeMS(), offline = false, lock = null)

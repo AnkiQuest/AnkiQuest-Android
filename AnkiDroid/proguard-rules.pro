@@ -46,6 +46,8 @@
 # AnkiQuest keeps its class names: crash reports stay readable, and AnkiquestDeviceTest finds the
 # package's classes in the release APK to check that each one initialises on ART
 -keepnames class org.ankiquest.**
+# TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+-keepnames class com.ichi2.anki.ankiquest.** # ankiquest-packages: keep
 
 # Ignore unused packages
 -dontwarn javax.naming.**

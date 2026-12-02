@@ -234,8 +234,12 @@ class AnkiquestWidgetLockTest : RobolectricTest() {
     private fun placeWidget(kind: Kind = Kind.SOLID): Int {
         val manager = shadowOf(AppWidgetManager.getInstance(targetContext))
         return when (kind) {
-            Kind.SOLID -> manager.createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
-            Kind.TRANSPARENT -> manager.createWidget(AnkiquestTransparentWidget::class.java, R.layout.widget_ankiquest_transparent)
+            Kind.SOLID -> manager.createWidget(AnkiquestQuest25.provider(AnkiquestWidget::class.java), R.layout.widget_ankiquest)
+            Kind.TRANSPARENT ->
+                manager.createWidget(
+                    AnkiquestQuest25.provider(AnkiquestTransparentWidget::class.java),
+                    R.layout.widget_ankiquest_transparent,
+                )
         }
     }
 

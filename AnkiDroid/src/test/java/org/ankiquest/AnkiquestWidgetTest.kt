@@ -372,7 +372,7 @@ class AnkiquestWidgetTest : RobolectricTest() {
     @Test
     fun `resizing redraws the widget for its new size`() {
         val manager = AppWidgetManager.getInstance(targetContext)
-        val id = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
+        val id = shadowOf(manager).createWidget(AnkiquestQuest25.provider(AnkiquestWidget::class.java), R.layout.widget_ankiquest)
         manager.updateAppWidgetOptions(id, options(250, 110))
         AnkiquestWidget.render(targetContext, leaderboard(), TimeManager.time.intTimeMS(), offline = false, lock = null)
         val title = { shadowOf(manager).getViewFor(id).findViewById<TextView>(R.id.ankiquest_widget_title).textSize }

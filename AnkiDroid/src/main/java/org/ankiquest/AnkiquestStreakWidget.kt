@@ -38,7 +38,7 @@ import kotlin.math.roundToInt
  * It reads your row of the leaderboard the poll already downloads, kept current between polls by the
  * profile each upload answers with, so it costs no extra request.
  */
-class AnkiquestStreakWidget : AppWidgetProvider() {
+open class AnkiquestStreakWidget : AppWidgetProvider() {
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -90,8 +90,10 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
     internal enum class Style(
         val provider: Class<out AppWidgetProvider>,
     ) {
-        CARD(AnkiquestStreakWidget::class.java),
-        TRANSPARENT(AnkiquestClearStreakWidget::class.java),
+        // Each style is drawn by the provider under its quest-25 name, where placed widgets live.
+        // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+        CARD(AnkiquestQuest25.provider(AnkiquestStreakWidget::class.java)),
+        TRANSPARENT(AnkiquestQuest25.provider(AnkiquestClearStreakWidget::class.java)),
         ;
 
         @LayoutRes

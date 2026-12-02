@@ -272,7 +272,10 @@ class AnkiquestStreakDetailsTest : RobolectricTest() {
         every { AnkiquestPoll.refreshNow(any()) } just Runs
         try {
             val manager = AppWidgetManager.getInstance(targetContext)
-            val id = shadowOf(manager).createWidget(AnkiquestStreakWidget::class.java, R.layout.widget_ankiquest_streak)
+            val id =
+                shadowOf(
+                    manager,
+                ).createWidget(AnkiquestQuest25.provider(AnkiquestStreakWidget::class.java), R.layout.widget_ankiquest_streak)
             val profile = profile()
             val account = assertNotNull(HomeAccount.current(prefs))
             remember(profile)

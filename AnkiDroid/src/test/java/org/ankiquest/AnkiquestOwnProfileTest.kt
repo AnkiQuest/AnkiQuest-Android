@@ -315,7 +315,10 @@ class AnkiquestOwnProfileTest : RobolectricTest() {
     fun `the streak widget is drawn again right after an upload`() =
         runBlocking {
             val manager = AppWidgetManager.getInstance(targetContext)
-            val id = shadowOf(manager).createWidget(AnkiquestStreakWidget::class.java, R.layout.widget_ankiquest_streak)
+            val id =
+                shadowOf(
+                    manager,
+                ).createWidget(AnkiquestQuest25.provider(AnkiquestStreakWidget::class.java), R.layout.widget_ankiquest_streak)
             val row =
                 JSONObject()
                     .put("user", "aldanita")
