@@ -281,9 +281,10 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `a freeze used yesterday shows each companion's own frozen pose on every widget`() {
+    fun `a protected streak shows each companion's own freeze pose on every widget`() {
         // Regressions: the transparent widget showed Ankilope's study pose with "Streak protected";
-        // Anki-tan showed her face on every widget and Bluma showed Ankilope recoloured.
+        // Anki-tan showed her face on every widget and Bluma showed Ankilope recoloured. A protected
+        // day before any study is the freeze mood: each pack's freeze picture, or its frozen one.
         val board = JSONArray().put(me(10, "protected", 0))
         for (choice in with(AnkiquestCompanion.Choice) { listOf(ANKILOPE, COW, ANKI_TAN) }) {
             chooseCompanion(choice)
@@ -293,7 +294,7 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
                         AnkiquestStreakWidget
                             .views(targetContext, board, "hill", size, style = style)
                             .apply(targetContext, FrameLayout(targetContext))
-                    assertPose(widget, AnkiquestPose.FROZEN, "$choice $style $size")
+                    assertPose(widget, AnkiquestPose.FREEZE, "$choice $style $size")
                 }
             }
         }
