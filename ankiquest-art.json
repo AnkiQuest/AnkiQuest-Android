@@ -1,18 +1,18 @@
 {
-  "_about": "The AnkiQuest-Art release this repository uses. AnkiQuest-Sync updates it when Art publishes a release; don't edit it by hand.",
-  "tag": "art-13",
-  "commit": "68f5e9aaf3bc425a5bd1bd95804581863f8a2251",
-  "assets": {
-    "android-drawables.zip": "d1e311c05bf8417af138fb26dd03e37018b6bd90e0a91642423122b1dde36207",
-    "addon-art.zip": "1cca5e95cf4ec394d332a52caae3e5d3b0df984b941a4d764e94586749d81e3a",
-    "masters.zip": "0dfe2079d673e385bf4335e65724bc6e183e328afb0cb01ab4493e402cd20ea2",
-    "archive.zip": "776106a8de7bd9f6e8af93da9aa89db11db7a27a0e34557dc313ada2d70c224c",
-    "manifest.json": "49cd4a50b7df7fb5a9d33233dfd718c7266d56a69673bd55d7b4f256f5348d8b",
-    "poses.json": "e41766b186c26082fcfff73027dcf37251ca4c748f6efd32f58f6c2247aeac3d",
-    "packs.json": "726332a028ae904706d822e19e3e5a3919432838206179ab365fbc28b749ef8f",
-    "pack-aki.zip": "944af94ee8dae6bcea9b2dda379315a84abe29e5fe17b3f2d899e4c17132f954",
-    "pack-anki_tan.zip": "2a6e3d471f47ae6a68f968c049d00283edbdc0e724830f2d76fec7204fc25897",
-    "pack-ankilope.zip": "35ffd352a3f547c829f2682ae18811d71fa93c32d3c0e118e21a26a923bf1da1",
-    "pack-cow.zip": "eab99ce44f173a52e6fdad6c26c22ff71d4410d0e1de583fde72b3102fbeb941"
-  }
+    "_about": "The AnkiQuest-Art release this repository uses. AnkiQuest-Sync updates it when Art publishes a release; don't edit it by hand.",
+    "tag": "art-20",
+    "commit": "81211534a36d091d4370a0f3e0eb7a4591dc10e8",
+    "assets": {
+        "android-drawables.zip": "08b1e39bd2497ccab4410e1b21ae8d20dec0a77b1addfe1de23c71a6a14a67cb",
+        "addon-art.zip": "f1eec6ef2bbdb3b81cf473a9939eb1d5daf990c29ee6de3408ad465020cba142",
+        "masters.zip": "19f30c832254e79467426f06591859edf35e2b659b8a82ae1c43986f2018ef5b",
+        "archive.zip": "780c67dc7c043fed6b64f17c274a0d4d654dacb9182e5e4bf425f6a0fe02ed3c",
+        "manifest.json": "399e564ce34732762f690bb79c591d8e39ae69b2fd693cb814069b8053bfd02a",
+        "poses.json": "e41766b186c26082fcfff73027dcf37251ca4c748f6efd32f58f6c2247aeac3d",
+        "packs.json": "fb9acfbde8314d98b6a922b471063c96725804ca68d738618eae5de03b0fafab",
+        "pack-aki.zip": "3a63f1cac2be1ed072e66a8b7de08ab1ce7a625e7483c859c5d9cd2a29dd79c7",
+        "pack-anki_tan.zip": "908b9b91dbdbcb3f221efb77d89312d3c6fb1b3b486e1a3672808753fe40b303",
+        "pack-ankilope.zip": "3c53357c57809942c24df689b00f8e49022c1599b5e366f10837942ff475653a",
+        "pack-cow.zip": "7e37769c3216a47ad4b4e0b37eb1d59557cac6166510616297c9760e5765eee7"
+    }
 }
