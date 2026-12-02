@@ -27,10 +27,7 @@ node .github/ankiquest_server_data.cjs fetch ../AnkiQuest-Server   # a local che
 ```
 
 The API contract workflow takes the same ref as its optional `server_ref`
-input on manual dispatch. Its optional `tests` input, test filters separated
-by spaces, runs other unit tests against that data instead of the contract
-test, such as the tests of a feature that needs the server change:
-`com.ichi2.anki.ankiquest.AnkiquestOptimizeReminderTest com.ichi2.anki.ankiquest.AnkiquestSettingsSyncTest`.
+input on manual dispatch.
 
 ## Example catalog
 
