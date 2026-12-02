@@ -23,6 +23,12 @@ internal object AnkiquestQuest25 {
      * The widget provider the manifest declares for [provider]: its quest-25 name, under which the
      * widgets players placed are registered. Android removes those when the declared name changes.
      */
-    fun provider(provider: Class<out AppWidgetProvider>): Class<out AppWidgetProvider> =
-        Class.forName("$PACKAGE.${provider.simpleName}").asSubclass(AppWidgetProvider::class.java)
+    fun <T : AppWidgetProvider> provider(provider: Class<out T>): Class<out T> {
+        val declared = Class.forName("$PACKAGE.${provider.simpleName}")
+        check(provider.isAssignableFrom(declared)) { "${declared.name} does not extend ${provider.name}" }
+
+        // Checked just above; Class.asSubclass cannot keep a projected type.
+        @Suppress("UNCHECKED_CAST")
+        return declared as Class<out T>
+    }
 }
