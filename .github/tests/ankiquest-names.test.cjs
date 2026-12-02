@@ -18,6 +18,33 @@ const OLD_PACKAGE = ["com", "ichi2", "anki", "ankiquest"].join(".");
 const OLD_DIRECTORY = OLD_PACKAGE.replaceAll(".", "/");
 const UPSTREAM = /com\.ichi2\.anki/;
 const KEEP_MARKER = "ankiquest-packages: keep";
+const KEEP_BEGIN = "ankiquest-packages: keep-begin";
+const KEEP_END = "ankiquest-packages: keep-end";
+
+// TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+// The old names that still resolve for installs updated from quest-25 (quest25-upgrade.test.cjs):
+// its components, workers and notification actions, plus the poll worker's stored name and the
+// quest-24 bridge path. Nothing else may name the old package, and only the shim file may live in it.
+const QUEST25_SHIMS = `AnkiDroid/src/main/java/${OLD_DIRECTORY}/AnkiquestQuest25.kt`;
+const ALLOWED_NAMES = new Set([
+    ...[
+        "AnkiquestHomeActivity", "AnkiquestFriendsActivity", "AnkiquestFeedActivity", "AnkiquestChallengesActivity",
+        "AnkiquestRecordsActivity", "AnkiquestHistoryActivity", "AnkiquestGalleryActivity", "AnkiquestShareActivity",
+        "AnkiquestLeaderboardActivity", "AnkiquestProfileActivity", "AnkiquestCalendarActivity", "AnkiquestConquestActivity",
+        "AnkiquestChangelogActivity", "AnkiquestCountdownsActivity", "AnkiquestWidgetConfig", "AnkiquestLauncher",
+        "AnkiquestReplyReceiver", "AnkiquestWidget", "AnkiquestWidgetRefreshReceiver", "AnkiquestTransparentWidget",
+        "AnkiquestStreakWidget", "AnkiquestClearStreakWidget",
+        "AnkiquestIconDefault", "AnkiquestIconHappy", "AnkiquestIconWorried", "AnkiquestIconFrozen", "AnkiquestIconSleepy",
+        "AnkiquestIconAnkiTanDefault", "AnkiquestIconAnkiTanHappy", "AnkiquestIconAnkiTanWorried", "AnkiquestIconAnkiTanSleepy",
+        "AnkiquestIconAnkilopeDefault", "AnkiquestIconBlumaDefault", "AnkiquestIconPlain",
+        "AnkiquestReplyWorker", "AnkiquestPollWorker",
+    ].map((name) => `${OLD_PACKAGE}.${name}`),
+    // The package itself: the shim file's package line, the AnkiquestQuest25 prefix and ProGuard's keep.
+    OLD_PACKAGE,
+    `${OLD_PACKAGE}.**`,
+    // The quest-24 tag's source folder, read by the release guard.
+    `AnkiDroid/src/main/java/${OLD_DIRECTORY}`,
+]);
 
 // Names of the old com.ichi2.anki.quest app that the new app needs to take over its settings
 // (#432). Remove them when the move from com.ichi2.anki.quest is retired.
@@ -79,6 +106,9 @@ test("the app declares none of AnkiDroid's intent actions or meta-data", () => {
 test("AnkiQuest code is in org.ankiquest", () => {
     for (const file of sources) {
         const declared = read(file).match(/^package\s+([\w.]+)/m)?.[1] ?? "";
+        if (file === QUEST25_SHIMS) {
+            continue;
+        }
         assert.ok(!declared.startsWith(OLD_PACKAGE), `${file}: package ${declared}`);
         assert.ok(!file.includes(`/${OLD_DIRECTORY}/`), file);
 
@@ -89,16 +119,31 @@ test("AnkiQuest code is in org.ankiquest", () => {
     }
 });
 
-test("nothing names the old AnkiQuest package except lines kept for installed apps", () => {
+test("nothing names the old AnkiQuest package except the names kept for installed apps", () => {
     const text = byName(/\.(kt|kts|java|xml|pro|cjs|js|yml|yaml|md)$|META-INF\/services\//);
+    // A name in the old package (a class, `.**` or the package alone) or the old source folder.
+    const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+    const spelled = new RegExp(`${escaped(OLD_PACKAGE)}(?:\\.\\w+|\\.\\*\\*)?|AnkiDroid/src/main/java/${escaped(OLD_DIRECTORY)}|${escaped(OLD_DIRECTORY)}`, "g");
     for (const file of text) {
+        let kept = false;
         read(file)
             .split("\n")
             .forEach((line, index) => {
+                if (line.includes(KEEP_BEGIN)) {
+                    kept = true;
+                }
                 // Without backslashes, regex spellings such as com\\.ichi2 count too.
                 const plain = line.replaceAll("\\", "");
-                if (plain.includes(OLD_PACKAGE) || plain.includes(OLD_DIRECTORY)) {
-                    assert.ok(line.includes(KEEP_MARKER), `${file}:${index + 1}: ${line.trim()}`);
+                const names = plain.match(spelled) ?? [];
+                if (names.length) {
+                    const where = `${file}:${index + 1}: ${line.trim()}`;
+                    assert.ok(kept || line.includes(KEEP_MARKER) || file === QUEST25_SHIMS, where);
+                    for (const name of names) {
+                        assert.ok(ALLOWED_NAMES.has(name), `${where}: ${name} is not a kept name`);
+                    }
+                }
+                if (line.includes(KEEP_END)) {
+                    kept = false;
                 }
             });
     }

@@ -327,3 +327,36 @@ fn replaces_only_whole_names() {
         "z a.b.cd xa.b.c z.D"
     );
 }
+
+#[test]
+fn keeps_lines_between_keep_markers() {
+    let repo = Repo::new();
+    let text = format!(
+        "<!-- {KEEP_MARKER}-begin -->\n<receiver\n    android:name=\"com.ichi2.anki.ankiquest.Widget\" />\n<!-- {KEEP_MARKER}-end -->\n<receiver android:name=\"com.ichi2.anki.ankiquest.Other\" />\n"
+    );
+    repo.write("AnkiDroid/src/main/AndroidManifest.xml", &text);
+
+    let summary = rename(repo.root(), Mode::Apply).unwrap();
+
+    assert_eq!(
+        repo.read("AnkiDroid/src/main/AndroidManifest.xml"),
+        text.replace("com.ichi2.anki.ankiquest.Other", "org.ankiquest.Other"),
+    );
+    assert_eq!(summary.kept.len(), 1);
+}
+
+#[test]
+fn leaves_a_file_whose_package_is_kept_in_place() {
+    let repo = Repo::new();
+    let text = format!(
+        "package com.ichi2.anki.ankiquest // {KEEP_MARKER}\n\nclass Widget : org.ankiquest.Widget()\n"
+    );
+    repo.write(&format!("{OLD_MAIN}/Shims.kt"), &text);
+
+    let summary = rename(repo.root(), Mode::Check).unwrap();
+    assert!(summary.moved.is_empty());
+    rename(repo.root(), Mode::Apply).unwrap();
+
+    assert_eq!(repo.read(&format!("{OLD_MAIN}/Shims.kt")), text);
+    assert!(!repo.exists(&format!("{NEW_MAIN}/Shims.kt")));
+}
