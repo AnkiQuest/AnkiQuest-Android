@@ -256,8 +256,10 @@ internal object AnkiquestCompanion {
         size: Int,
         choice: Choice,
     ): Bitmap? {
+        // The pack is read first: if it is replaced in between, its old key is never asked for again.
+        val pack = library(context).companion(choice.id) ?: return null
         val plain = bitmap(context, pose, size, choice) ?: return null
-        return AnkiquestArt.filtered(plain, "$SILHOUETTE:${choice.id}:${pose.id}", silhouetteFilter)
+        return AnkiquestArt.filtered(plain, "$SILHOUETTE:${pack.key}:${pose.id}", silhouetteFilter)
     }
 
     /**

@@ -47,8 +47,8 @@ internal object AnkiquestArt {
         val library = AnkiquestPacks.library(context)
         val pack = library.companion(id) ?: return null
 
-        // Keyed by the pack's origin and version, so a newly downloaded pack is decoded afresh.
-        val key = "pack:${pack.origin}:$id:${pack.info.version}:$name:$size"
+        // Keyed by the installed copy, so a newly downloaded or reimported pack is decoded afresh.
+        val key = "pack:${pack.key}:$name:$size"
         cache.get(key)?.let { return it }
         val bytes = library.picture(id, name) ?: return null
         val bounds =
