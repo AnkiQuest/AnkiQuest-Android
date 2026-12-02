@@ -62,7 +62,7 @@ class AnkiquestQuest25UpgradeTest : RobolectricTest() {
 
     @Test
     fun `a cheer quest-25 posted is still a cheer`() {
-        val data = AnkiquestReply.data(Intent(AnkiquestQuest25.CHEER), "cheer")
+        val data = AnkiquestReply.data(Intent(AnkiquestQuest25.ACTION_CHEER), "cheer")
         assertTrue(data.getBoolean(AnkiquestReply.EXTRA_REACT, false))
     }
 

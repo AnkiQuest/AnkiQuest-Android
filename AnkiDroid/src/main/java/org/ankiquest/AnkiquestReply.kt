@@ -218,7 +218,7 @@ object AnkiquestReply {
             .putBoolean(EXTRA_WIN, intent.getBooleanExtra(EXTRA_WIN, false))
             // A cheer button quest-25 posted carries its action name.
             // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
-            .putBoolean(EXTRA_REACT, intent.action == ACTION_CHEER || intent.action == AnkiquestQuest25.CHEER)
+            .putBoolean(EXTRA_REACT, intent.action == ACTION_CHEER || intent.action == AnkiquestQuest25.ACTION_CHEER)
             .build()
 
     /**

@@ -99,7 +99,7 @@ internal class AnkiquestDeckAlerts(
         val intent = host.intent
         // A stop button quest-25 posted carries its action name.
         // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
-        val stop = intent.action == ACTION_STOP || intent.action == AnkiquestQuest25.STOP_DECK_ALERTS
+        val stop = intent.action == ACTION_STOP || intent.action == AnkiquestQuest25.ACTION_STOP_DECK_ALERTS
         if (entry != Entry.PENDING || !stop ||
             !host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         ) {

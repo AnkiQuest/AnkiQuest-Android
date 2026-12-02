@@ -16,8 +16,8 @@ internal object AnkiquestQuest25 {
     const val PACKAGE = "com.ichi2.anki.ankiquest" // ankiquest-packages: keep
 
     /** Notification actions quest-25 set; their buttons may still be pressed. */
-    const val CHEER = "$PACKAGE.CHEER"
-    const val STOP_DECK_ALERTS = "$PACKAGE.STOP_DECK_ALERTS"
+    const val ACTION_CHEER = "$PACKAGE.CHEER"
+    const val ACTION_STOP_DECK_ALERTS = "$PACKAGE.STOP_DECK_ALERTS"
 
     /**
      * The widget provider the manifest declares for [provider]: its quest-25 name, under which the

@@ -14,6 +14,7 @@ import com.ichi2.anki.common.storage.CollectionHelper
 import com.ichi2.anki.common.storage.StorageDecision
 import com.ichi2.testutils.ExternalEntryPoints.EntryPoint
 import com.ichi2.testutils.grantPermissions
+import org.ankiquest.AnkiquestQuest25
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -101,10 +102,11 @@ class ExternalEntryPointsUndecidedStorageTest : RobolectricTest() {
             // the widget host redraws the widgets
             "com.ichi2.widget.AddNoteWidget",
             "com.ichi2.widget.AnkiDroidWidgetSmall",
-            "org.ankiquest.AnkiquestWidget",
-            "org.ankiquest.AnkiquestTransparentWidget",
-            "org.ankiquest.AnkiquestStreakWidget",
-            "org.ankiquest.AnkiquestClearStreakWidget",
+            // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+            "${AnkiquestQuest25.PACKAGE}.AnkiquestWidget",
+            "${AnkiquestQuest25.PACKAGE}.AnkiquestTransparentWidget",
+            "${AnkiquestQuest25.PACKAGE}.AnkiquestStreakWidget",
+            "${AnkiquestQuest25.PACKAGE}.AnkiquestClearStreakWidget",
             ->
                 Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(1))
             else -> fail("define the externally-sent intent for new entry point: $this")

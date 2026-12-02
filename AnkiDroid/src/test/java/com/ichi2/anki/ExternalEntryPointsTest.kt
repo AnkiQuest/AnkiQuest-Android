@@ -5,6 +5,7 @@ package com.ichi2.anki
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.testutils.ExternalEntryPoints
 import com.ichi2.testutils.ExternalEntryPoints.EntryPoint
+import org.ankiquest.AnkiquestQuest25
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.containsInAnyOrder
 import org.junit.Test
@@ -49,10 +50,11 @@ class ExternalEntryPointsTest : RobolectricTest() {
                 EntryPoint.Receiver("com.ichi2.anki.receiver.SdCardReceiver"),
                 EntryPoint.Receiver("com.ichi2.widget.AddNoteWidget"),
                 EntryPoint.Receiver("com.ichi2.widget.AnkiDroidWidgetSmall"),
-                EntryPoint.Receiver("org.ankiquest.AnkiquestWidget"),
-                EntryPoint.Receiver("org.ankiquest.AnkiquestTransparentWidget"),
-                EntryPoint.Receiver("org.ankiquest.AnkiquestStreakWidget"),
-                EntryPoint.Receiver("org.ankiquest.AnkiquestClearStreakWidget"),
+                // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+                EntryPoint.Receiver("${AnkiquestQuest25.PACKAGE}.AnkiquestWidget"),
+                EntryPoint.Receiver("${AnkiquestQuest25.PACKAGE}.AnkiquestTransparentWidget"),
+                EntryPoint.Receiver("${AnkiquestQuest25.PACKAGE}.AnkiquestStreakWidget"),
+                EntryPoint.Receiver("${AnkiquestQuest25.PACKAGE}.AnkiquestClearStreakWidget"),
             )
     }
 }

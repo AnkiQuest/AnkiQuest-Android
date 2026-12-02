@@ -3,7 +3,6 @@
 package org.ankiquest
 
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.widget.FrameLayout
@@ -390,7 +389,7 @@ class AnkiquestOwnProfileTest : RobolectricTest() {
         }
     }
 
-    private fun component(icon: Icon) = ComponentName(targetContext.packageName, "org.ankiquest.${icon.alias}")
+    private fun component(icon: Icon) = AnkiquestIcon.component(targetContext, icon)
 
     private fun enabled(): List<Icon> =
         Icon.entries.filter { icon ->

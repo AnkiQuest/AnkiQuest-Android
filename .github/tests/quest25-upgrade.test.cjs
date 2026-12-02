@@ -139,12 +139,12 @@ test("quest-25's notification actions are still accepted", () => {
     const file = "AnkiDroid/src/main/java/org/ankiquest/AnkiquestQuest25.kt";
     const quest25 = fs.existsSync(path.join(root, file)) ? read(file) : "";
     for (const action of ["CHEER", "STOP_DECK_ALERTS"]) {
-        assert.match(quest25, new RegExp(`const val ${action} = "\\$PACKAGE\\.${action}"`), action);
+        assert.match(quest25, new RegExp(`const val ACTION_${action} = "\\$PACKAGE\\.${action}"`), action);
     }
 
     // The reply receiver takes a reply whatever its action, REPLY_CUSTOM included.
     assert.ok(QUEST25.actions.includes("REPLY_CUSTOM"));
     assert.doesNotMatch(read("AnkiDroid/src/main/java/org/ankiquest/AnkiquestReply.kt"), /[!=]= ACTION_REPLY_CUSTOM|ACTION_REPLY_CUSTOM ->/);
-    assert.match(read("AnkiDroid/src/main/java/org/ankiquest/AnkiquestReply.kt"), /AnkiquestQuest25\.CHEER/);
-    assert.match(read("AnkiDroid/src/main/java/org/ankiquest/AnkiquestDeckAlerts.kt"), /AnkiquestQuest25\.STOP_DECK_ALERTS/);
+    assert.match(read("AnkiDroid/src/main/java/org/ankiquest/AnkiquestReply.kt"), /AnkiquestQuest25\.ACTION_CHEER/);
+    assert.match(read("AnkiDroid/src/main/java/org/ankiquest/AnkiquestDeckAlerts.kt"), /AnkiquestQuest25\.ACTION_STOP_DECK_ALERTS/);
 });
