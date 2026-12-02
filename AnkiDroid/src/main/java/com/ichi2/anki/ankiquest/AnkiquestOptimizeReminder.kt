@@ -19,6 +19,7 @@ import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.libanki.Collection
+import com.ichi2.anki.libanki.Consts
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.libanki.EpochMilliseconds
 import com.ichi2.anki.libanki.EpochSeconds
@@ -219,7 +220,7 @@ internal object AnkiquestOptimizeReminder {
         nowMs: EpochMilliseconds = TimeManager.time.intTimeMS(),
     ): Inputs {
         val last = lastOptimized(col)
-        val deck = col.decks.selected()
+        val deck = optionsDeck(col)
         val configs = col.decks.getDeckConfigsForUpdate(deck)
         val fsrs = if (configs.fsrs) Fsrs.ON else Fsrs.OFF
         return Inputs(
@@ -229,6 +230,20 @@ internal object AnkiquestOptimizeReminder {
             presets = configs.allConfigList.map { scheduler(fsrs, it.config.config) },
             deck = deck,
         )
+    }
+
+    /**
+     * The deck whose options hold the presets and Optimize All Presets: the selected deck, or, when
+     * it is filtered, the first regular deck in the deck list, since a filtered deck has no presets.
+     * The player's selection stays as it is.
+     */
+    fun optionsDeck(col: Collection): DeckId {
+        val selected = col.decks.selected()
+        if (!col.decks.isFiltered(selected)) {
+            return selected
+        }
+        val regular = col.decks.allNamesAndIds(skipEmptyDefault = true, includeFiltered = false)
+        return regular.firstOrNull()?.id ?: Consts.DEFAULT_DECK_ID
     }
 
     fun state(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()): State = decode(prefs.getString(PREF_STATE, null))

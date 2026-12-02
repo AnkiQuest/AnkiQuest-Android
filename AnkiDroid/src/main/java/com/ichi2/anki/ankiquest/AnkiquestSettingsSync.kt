@@ -160,8 +160,12 @@ internal object AnkiquestSettingsSync {
         }
     }
 
-    /** Synced settings that belong to the account, not the phone: countdowns name the player's own exams and decks. */
-    private val PRIVATE = listOf(Setting.COUNTDOWNS)
+    /**
+     * Synced settings that belong to the account, not the phone: countdowns name the player's own
+     * exams and decks, and the optimize reminder's snooze or dismissal holds when the player last
+     * optimized.
+     */
+    private val PRIVATE = listOf(Setting.COUNTDOWNS, Setting.OPTIMIZE_REMINDER)
 
     /** The offer to add countdowns made while signed out to the account just signed into. */
     enum class Offer {
