@@ -13,6 +13,7 @@ import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.DeckPicker
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.SingleFragmentActivity
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeReminder.Event
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeReminder.Fsrs
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeReminder.Inputs
@@ -360,6 +361,67 @@ class AnkiquestOptimizeReminderTest : RobolectricTest() {
         advanceRobolectricLooperUntil { AnkiquestOptimizeReminder.state() is State.Dismissed }
         assertEquals(State.Dismissed(optimized), AnkiquestOptimizeReminder.state())
         BackupManagerTestUtilities.reset()
+    }
+
+    @Test
+    fun `with a filtered deck selected the presets come from a regular deck`() {
+        val spanish = addDeck("Spanish")
+        addDeck("Zoology")
+        val filtered = addDynamicDeck("Filtered Deck 1")
+        col.decks.select(filtered)
+
+        val inputs = AnkiquestOptimizeReminder.load(col)
+        assertEquals(spanish, inputs.deck, "the first regular deck in the deck list")
+        assertEquals(col.decks.allConfig().size, inputs.presets.size)
+        assertEquals(filtered, col.decks.selected(), "the player's selection stays")
+    }
+
+    @Test
+    fun `a reminder from a filtered deck opens a regular deck's options`() {
+        // 1,000 answers, FSRS on and never optimized: the player qualifies.
+        setIntroductionSlidesShown(true)
+        BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
+        AnkiquestGreeting.remember(AnkiquestGreeting.State.SHOWN)
+        col.config.set("fsrs", true)
+        col.db.execute(
+            "with recursive n(i) as (select 1 union all select i + 1 from n where i < 1000) " +
+                "insert into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) select i, 1, 0, 3, 1, 1, 2500, 1000, 1 from n",
+        )
+        val spanish = addDeck("Spanish")
+        val filtered = addDynamicDeck("Filtered Deck 1")
+        col.decks.select(filtered)
+
+        val host =
+            startActivityControllerNormallyOpenCollectionWithIntent(
+                DeckPicker::class.java,
+                Intent().putExtra(AnkiquestHomeActivity.EXTRA_SKIP_HOME, true),
+            ).get()
+        advanceRobolectricLooper()
+        AnkiquestOptimizeReminder.forgetOffer()
+        AnkiquestOptimizeReminder.offer(host)
+        advanceRobolectricLooperUntil { reminder(host) != null }
+
+        // Anki's own deck options page for the regular deck, which has Optimize All Presets.
+        val dialog = assertNotNull(reminder(host), "a player who qualifies is reminded").dialog as AlertDialog
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        advanceRobolectricLooper()
+        val started = assertNotNull(shadowOf(host).nextStartedActivity)
+        val expected = DeckOptions.getIntent(targetContext, spanish)
+        assertEquals(expected.component, started.component)
+        assertEquals(expected.fragmentArgs(), started.fragmentArgs())
+        assertEquals(filtered, col.decks.selected(), "the player's selection stays")
+        BackupManagerTestUtilities.reset()
+    }
+
+    private fun reminder(host: DeckPicker) =
+        host.supportFragmentManager.fragments
+            .filterIsInstance<AnkiquestOptimizeReminderDialog>()
+            .singleOrNull()
+
+    private fun Intent.fragmentArgs(): Map<String, Any?> {
+        val name = getStringExtra(SingleFragmentActivity.EXTRA_FRAGMENT_NAME)
+        val args = assertNotNull(getBundleExtra(SingleFragmentActivity.EXTRA_FRAGMENT_ARGS))
+        return args.keySet().associateWith { args.get(it) } + ("fragment" to name)
     }
 
     private fun JSONObject.toMap(): Map<String, Any?> =

@@ -6,6 +6,7 @@ import android.app.Dialog
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Bundle
+import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.fragment.app.DialogFragment
@@ -325,6 +326,12 @@ internal object AnkiquestOptimizeReminder {
     private enum class Offer { PENDING, MADE }
 
     private var offer = Offer.PENDING
+
+    /** Lets a test look for a reminder again, as a new run of the app would. */
+    @VisibleForTesting
+    internal fun forgetOffer() {
+        offer = Offer.PENDING
+    }
 
     /** Reminds the player once per run, over the deck list, when the rule says so. */
     fun offer(activity: FragmentActivity) {

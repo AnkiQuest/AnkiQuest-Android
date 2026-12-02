@@ -14,6 +14,10 @@ on:
         description: "Optional server branch, tag or commit for an ad-hoc check; blank uses master"
         required: false
         type: string
+      tests:
+        description: "Optional unit test filters, separated by spaces, to run against that server data; blank runs the contract test"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -82,8 +86,17 @@ jobs:
           max_attempts: 3
           command: ./gradlew robolectricSdkDownload --daemon
 
+      # A dispatch may name other tests, such as those of a feature that needs the server change.
       - name: Run the contract test
-        run: ./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'com.ichi2.anki.ankiquest.AnkiquestApiContractTest' --daemon
+        env:
+          TESTS: ${{ inputs.tests || 'com.ichi2.anki.ankiquest.AnkiquestApiContractTest' }}
+        run: |
+          set -f
+          filters=()
+          for test in $TESTS; do
+            filters+=(--tests "$test")
+          done
+          ./gradlew :AnkiDroid:testFullDebugUnitTest "${filters[@]}" --daemon
 
       - name: Report Unit Test Results
         if: always() && hashFiles('**/build/test-results/**/TEST-*.xml') != ''
