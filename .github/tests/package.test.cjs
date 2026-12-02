@@ -71,7 +71,7 @@ test("the build and release do not target the old package", () => {
     const files = [
         ...workflows,
         "AnkiDroid/build.gradle.kts",
-        "AnkiDroid/src/test/java/com/ichi2/anki/ankiquest/AnkiquestLinksTest.kt",
+        "AnkiDroid/src/test/java/org/ankiquest/AnkiquestLinksTest.kt",
     ];
     for (const file of files) {
         assert.doesNotMatch(read(file), /com\.ichi2\.anki\.quest\b/, file);

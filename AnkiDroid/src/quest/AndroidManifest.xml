@@ -22,18 +22,20 @@
             </intent-filter>
         </activity>
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestLauncher"
+            android:name="org.ankiquest.AnkiquestLauncher"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- The launcher aliases keep quest-25's names: home screens and the chosen icon name them. -->
+        <!-- ankiquest-packages: keep-begin. TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27 -->
         <activity-alias
             android:name="com.ichi2.anki.ankiquest.AnkiquestIconDefault"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ankiquest_launcher"
             android:roundIcon="@mipmap/ankiquest_launcher"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -46,7 +48,7 @@
             android:exported="true"
             android:icon="@mipmap/ankiquest_launcher_happy"
             android:roundIcon="@mipmap/ankiquest_launcher_happy"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -59,7 +61,7 @@
             android:exported="true"
             android:icon="@mipmap/ankiquest_launcher_worried"
             android:roundIcon="@mipmap/ankiquest_launcher_worried"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -72,7 +74,7 @@
             android:exported="true"
             android:icon="@mipmap/ankiquest_launcher_frozen"
             android:roundIcon="@mipmap/ankiquest_launcher_frozen"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -85,7 +87,7 @@
             android:exported="true"
             android:icon="@mipmap/ankiquest_launcher_sleepy"
             android:roundIcon="@mipmap/ankiquest_launcher_sleepy"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -99,7 +101,7 @@
             android:exported="true"
             android:icon="@mipmap/anki_tan_launcher"
             android:roundIcon="@mipmap/anki_tan_launcher"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -112,7 +114,7 @@
             android:exported="true"
             android:icon="@mipmap/anki_tan_launcher_happy"
             android:roundIcon="@mipmap/anki_tan_launcher_happy"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -125,7 +127,7 @@
             android:exported="true"
             android:icon="@mipmap/anki_tan_launcher_worried"
             android:roundIcon="@mipmap/anki_tan_launcher_worried"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -138,7 +140,7 @@
             android:exported="true"
             android:icon="@mipmap/anki_tan_launcher_sleepy"
             android:roundIcon="@mipmap/anki_tan_launcher_sleepy"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -152,7 +154,7 @@
             android:exported="true"
             android:icon="@mipmap/ankilope_launcher"
             android:roundIcon="@mipmap/ankilope_launcher"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -165,7 +167,7 @@
             android:exported="true"
             android:icon="@mipmap/cow_launcher"
             android:roundIcon="@mipmap/cow_launcher"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -179,12 +181,17 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
-            android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
+            android:targetActivity="org.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestLauncher"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestLauncher" />
+        <!-- ankiquest-packages: keep-end -->
     </application>
 </manifest>

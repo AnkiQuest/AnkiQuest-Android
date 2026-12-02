@@ -2,7 +2,7 @@
 
 package com.ichi2.anki.testutil
 
-import com.ichi2.anki.ankiquest.AnkiquestGreeting
+import org.ankiquest.AnkiquestGreeting
 import org.junit.rules.ExternalResource
 
 /** Navigation tests start on the deck list as a returning player. */
