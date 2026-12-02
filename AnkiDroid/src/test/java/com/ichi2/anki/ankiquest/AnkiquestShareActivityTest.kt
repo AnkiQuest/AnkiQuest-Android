@@ -33,6 +33,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowToast
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -47,11 +48,13 @@ class AnkiquestShareActivityTest : RobolectricTest() {
     private val account = HomeAccount("https://quest.example.test", "hill", "synthetic-token")
     private val link = AnkiquestShare.Link("https://quest.example.test/w/card", "https://quest.example.test/w/card.png", "A win")
     private val answer = CompletableDeferred<AnkiquestShare.Link>()
+    private val pictures = StandardTestDispatcher()
     private val prepared = AtomicBoolean(false)
     private var operation: Job? = null
 
     @Before
     fun prepare() {
+        ioDispatcher = pictures
         mockkObject(AnkiquestHomeData, Ankiquest, AnkiquestShare, AnkiquestSharing, AnkiquestSocial)
         every { AnkiquestHomeData.account(any()) } returns account
         coEvery { Ankiquest.shareWinLink(17, account.scope) } coAnswers {
@@ -89,17 +92,10 @@ class AnkiquestShareActivityTest : RobolectricTest() {
 
     /** Deliver the link, run the mocked picture work, then deliver its result to the activity. */
     private fun preparePicture() {
-        val previous = ioDispatcher
-        val pictures = StandardTestDispatcher()
-        try {
-            ioDispatcher = pictures
-            answer.complete(link)
-            advanceRobolectricLooper()
-            pictures.scheduler.runCurrent()
-            advanceRobolectricLooper()
-        } finally {
-            ioDispatcher = previous
-        }
+        answer.complete(link)
+        advanceRobolectricLooper()
+        pictures.scheduler.runCurrent()
+        advanceRobolectricLooper()
     }
 
     private fun delayLabel(): CompletableDeferred<String?> {
@@ -177,7 +173,7 @@ class AnkiquestShareActivityTest : RobolectricTest() {
         assertFalse(field.isEnabled)
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         moreApps()
-        answer.complete(link)
+        preparePicture()
         advanceRobolectricLooperUntil { shadowOf(activity).peekNextStartedActivity() != null }
         coVerify(exactly = 0) { AnkiquestSharing.setConquestLabel(any(), any(), any()) }
         assertEquals(Intent.ACTION_CHOOSER, assertNotNull(shadowOf(activity).nextStartedActivity).action)
@@ -201,7 +197,7 @@ class AnkiquestShareActivityTest : RobolectricTest() {
         assertFalse(activity.isFinishing, "the second tap must not cancel the first save")
         saved.complete(Unit)
         moreApps()
-        answer.complete(link)
+        preparePicture()
         advanceRobolectricLooperUntil { shadowOf(activity).peekNextStartedActivity() != null }
         coVerify(exactly = 1) { AnkiquestSharing.setConquestLabel(account, 100, "Chosen public label") }
         assertEquals(Intent.ACTION_CHOOSER, assertNotNull(shadowOf(activity).nextStartedActivity).action)
@@ -253,22 +249,24 @@ class AnkiquestShareActivityTest : RobolectricTest() {
 
     @Test
     fun `a notification share is discarded if the account changes before the link arrives`() =
-        assertDiscarded {
+        assertDiscarded { activity ->
             every { AnkiquestHomeData.account(any()) } returns account.copy(user = "other")
             preparePicture()
+            assertTrue(activity.isFinishing, "the account change closes the share while the activity is still paused")
         }
 
-    private fun assertDiscarded(whilePaused: () -> Unit) {
+    private fun assertDiscarded(whilePaused: (AnkiquestShareActivity) -> Unit) {
         val controller = Robolectric.buildActivity(AnkiquestShareActivity::class.java, intent()).setup()
         saveControllerForCleanup(controller)
         val activity = controller.get()
         moreApps()
         advanceRobolectricLooperUntil { operation != null }
         controller.pause()
-        whilePaused()
+        whilePaused(activity)
         assertNull(shadowOf(activity).peekNextStartedActivity())
         controller.resume()
         advanceRobolectricLooperUntil { activity.isFinishing }
+        assertEquals(activity.getString(R.string.ankiquest_share_account_changed), ShadowToast.getTextOfLatestToast())
         assertNull(shadowOf(activity).nextStartedActivity)
         controller.pause().stop().destroy()
     }
