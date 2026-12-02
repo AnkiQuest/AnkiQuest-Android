@@ -578,7 +578,8 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
             putString(Ankiquest.PREF_TOKEN, "another-token")
         }
         AnkiquestSettingsSync.sync(targetContext, Trigger.START)
-        val requests = server.requests.drop(before)
+        // The settings requests; capabilities need no token.
+        val requests = server.requests.drop(before).filter { it.path.startsWith("/api/settings/") }
         assertTrue(requests.isNotEmpty(), "the next account synced")
         assertTrue(requests.all { it.authorization?.contains("another-token") == true }, "with the next account's token")
         return requests.filter { it.method == "PUT" }.map { JSONObject(it.body).getJSONObject("settings") }
