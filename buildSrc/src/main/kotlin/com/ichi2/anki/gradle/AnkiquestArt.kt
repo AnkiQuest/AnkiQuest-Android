@@ -18,6 +18,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URLDecoder
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipInputStream
@@ -130,25 +131,43 @@ object AnkiquestArt {
     }
 }
 
-/** GitHub returns 618 when a cached release redirect leads to an expired ticket. */
+private const val DOWNLOAD_ATTEMPTS = 2
+private const val DOWNLOAD_TIMEOUT_MS = 60_000
+private val SUCCESS_STATUS = 200..299
+
+// GitHub returns 618 when a cached release redirect leads to an expired ticket.
+private const val EXPIRED_REDIRECT = 618
+
+private fun freshReleaseUrl(url: URI): URI {
+    val base = url.toASCIIString().substringBefore('#').substringBefore('?')
+    val query =
+        url.rawQuery.orEmpty().split('&').filter {
+            it.isNotEmpty() && URLDecoder.decode(it.substringBefore('='), Charsets.UTF_8) != "refresh"
+        }
+    return URI(base + "?" + (query + "refresh=${UUID.randomUUID()}").joinToString("&"))
+}
+
 internal fun downloadRelease(url: URI): ByteArray {
-    var requestUrl = url
-    while (true) {
-        val connection = requestUrl.toURL().openConnection() as HttpURLConnection
+    for (attempt in 1..DOWNLOAD_ATTEMPTS) {
+        val requestUrl = if (attempt == 1) url else freshReleaseUrl(url)
+        val connection =
+            (requestUrl.toURL().openConnection() as HttpURLConnection).apply {
+                connectTimeout = DOWNLOAD_TIMEOUT_MS
+                readTimeout = DOWNLOAD_TIMEOUT_MS
+            }
         try {
             val status = connection.responseCode
-            if (status in 200..299) {
+            if (status in SUCCESS_STATUS) {
                 return connection.inputStream.use { it.readBytes() }
             }
-            if (status != 618 || requestUrl != url) {
+            if (status != EXPIRED_REDIRECT) {
                 throw IOException("HTTP $status downloading $url")
             }
         } finally {
             connection.disconnect()
         }
-        // Request a new redirect from the original release, once.
-        requestUrl = URI("$url?refresh=${UUID.randomUUID()}")
     }
+    throw IOException("HTTP $EXPIRED_REDIRECT downloading $url")
 }
 
 /** Writes the pinned release's companion drawables into [resDir]; see [AnkiquestArt]. */

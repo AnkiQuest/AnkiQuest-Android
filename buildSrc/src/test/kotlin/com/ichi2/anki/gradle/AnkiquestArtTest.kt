@@ -6,6 +6,7 @@ import com.sun.net.httpserver.HttpServer
 import org.gradle.api.GradleException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -116,8 +117,12 @@ class AnkiquestArtTest {
             exchange.use {
                 val uri = it.requestURI
                 requests.add(uri)
-                if (uri.path == "/release") {
-                    val target = if (refreshWorks && uri.rawQuery != null) "/fresh" else "/expired"
+                if (uri.path == "/missing") {
+                    it.sendResponseHeaders(404, -1)
+                } else if (uri.path == "/release") {
+                    val parameters = uri.rawQuery.orEmpty().split('&')
+                    val refreshed = parameters.any { query -> query.startsWith("refresh=") && query != "refresh=old" }
+                    val target = if (refreshWorks && refreshed) "/fresh" else "/expired"
                     it.responseHeaders.add("Location", target)
                     it.sendResponseHeaders(302, -1)
                 } else if (uri.path == "/fresh") {
@@ -144,13 +149,34 @@ class AnkiquestArtTest {
             assertEquals(pinned.sha256, file.name)
             assertTrue(file.readBytes().contentEquals(release))
             assertEquals(listOf("/release", "/expired", "/release", "/fresh"), requests.map { it.path })
-            assertEquals(null, requests.first().rawQuery)
+            assertNull(requests.first().rawQuery)
             assertTrue(requests[2].rawQuery.isNotBlank())
         }
     }
 
     @Test
-    fun `a missing release fails immediately and a second expired redirect stops the download`() {
+    fun `renewing the redirect preserves the release query and replaces its refresh parameter`() {
+        withReleaseServer(618, refreshWorks = true) { url, requests ->
+            val queried = URI("$url?name=a%26b&refresh=old")
+            assertTrue(downloadRelease(queried).contentEquals(release))
+            assertEquals(listOf("/release", "/expired", "/release", "/fresh"), requests.map { it.path })
+            assertEquals("name=a%26b&refresh=old", requests.first().rawQuery)
+            assertTrue(requests[2].rawQuery.matches(Regex("name=a%26b&refresh=[0-9a-f-]+")))
+        }
+    }
+
+    @Test
+    fun `a missing release fails without following a redirect`() {
+        withReleaseServer(618, refreshWorks = true) { url, requests ->
+            val missing = url.resolve("/missing")
+            val failure = assertThrows<IOException> { downloadRelease(missing) }
+            assertTrue(failure.message.orEmpty().contains("HTTP 404"))
+            assertEquals(listOf("/missing"), requests.map { it.path })
+        }
+    }
+
+    @Test
+    fun `a missing redirect target and a second expired redirect stop the download`() {
         for ((status, attempts) in listOf(404 to 1, 618 to 2)) {
             withReleaseServer(status, refreshWorks = false) { url, requests ->
                 val pinned = asset(release)

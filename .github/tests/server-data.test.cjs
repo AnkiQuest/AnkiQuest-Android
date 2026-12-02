@@ -99,6 +99,26 @@ test("a transient download failure is retried once", async t => {
     assert.equal(fs.readFileSync(path.join(res, "ankiquest-art/poses.json"), "utf8"), poses);
 });
 
+test("the download deadline covers the response body and a dropped transfer is retried once", async t => {
+    const { app, res } = fixture(t);
+    const poses = '{"core":["face"]}';
+    const sha = crypto.createHash("sha256").update(poses).digest("hex");
+    fs.writeFileSync(path.join(app, "ankiquest-art.json"), JSON.stringify({ tag: "art-11", assets: { "poses.json": sha } }));
+    const signals = [];
+    t.mock.method(globalThis, "fetch", async (_url, options) => {
+        signals.push(options?.signal);
+        if (signals.length === 1) {
+            return new Response(new ReadableStream({ start(controller) { controller.error(new Error("transfer interrupted")); } }));
+        }
+        return new Response(poses);
+    });
+    await data.pinnedPoses(app);
+    assert.equal(signals.length, 2);
+    assert.ok(signals.every(signal => signal instanceof AbortSignal));
+    assert.notEqual(signals[0], signals[1]);
+    assert.equal(fs.readFileSync(path.join(res, "ankiquest-art/poses.json"), "utf8"), poses);
+});
+
 test("an expired asset redirect is renewed from the release URL and the checksum is verified", async t => {
     const { app, res } = fixture(t);
     const poses = '{"core": ["face"]}\n';
