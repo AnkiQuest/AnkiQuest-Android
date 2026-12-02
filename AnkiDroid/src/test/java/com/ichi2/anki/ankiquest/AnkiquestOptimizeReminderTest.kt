@@ -421,7 +421,7 @@ class AnkiquestOptimizeReminderTest : RobolectricTest() {
     private fun Intent.fragmentArgs(): Map<String, Any?> {
         val name = getStringExtra(SingleFragmentActivity.EXTRA_FRAGMENT_NAME)
         val args = assertNotNull(getBundleExtra(SingleFragmentActivity.EXTRA_FRAGMENT_ARGS))
-        return args.keySet().associateWith { args.get(it) } + ("fragment" to name)
+        return args.keySet().associateWith { args.getLong(it) } + ("fragment" to name)
     }
 
     private fun JSONObject.toMap(): Map<String, Any?> =
