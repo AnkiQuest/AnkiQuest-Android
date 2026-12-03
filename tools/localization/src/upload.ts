@@ -12,6 +12,7 @@
  */
 
 import fs from "fs";
+import path from "node:path";
 import crowdin, { ResponseList, SourceFilesModel } from "@crowdin/crowdin-api-client";
 import {
     PROJECT_ID,
@@ -31,15 +32,11 @@ export async function uploadI18nFiles() {
     const files = await sourceFilesApi.listProjectFiles(PROJECT_ID);
 
     try {
-        for (const file of I18N_FILES) {
-            let I18N_FILE_TARGET_NAME = `${file}.xml`;
-            let I18N_FILE_SOURCE_NAME = `${I18N_FILES_DIR}${I18N_FILE_TARGET_NAME}`;
-
-            // special case, the market description is a txt file from different location
-            if (file == "14-marketdescription") {
-                I18N_FILE_TARGET_NAME = "14-marketdescription.txt";
-                I18N_FILE_SOURCE_NAME = MARKET_DESC_FILE;
-            }
+        for (const I18N_FILE_TARGET_NAME of I18N_FILES) {
+            const I18N_FILE_SOURCE_NAME =
+                I18N_FILE_TARGET_NAME === "14-marketdescription.txt"
+                    ? MARKET_DESC_FILE
+                    : path.join(I18N_FILES_DIR, I18N_FILE_TARGET_NAME);
 
             if (fs.existsSync(I18N_FILE_SOURCE_NAME)) {
                 const data = fs.readFileSync(I18N_FILE_SOURCE_NAME, {

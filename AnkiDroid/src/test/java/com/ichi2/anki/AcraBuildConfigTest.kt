@@ -17,6 +17,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+/**
+ * ACRA reflects a single `BuildConfig` class for its `BUILD_CONFIG` report field.
+ * [AcraCrashReporter] selects the app's [BuildConfig].
+ */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
 class AcraBuildConfigTest {
@@ -32,14 +36,13 @@ class AcraBuildConfigTest {
             "Review new BuildConfig fields for credentials and personal data before adding them here",
             buildConfig.keys().asSequence().toList(),
             containsInAnyOrder(
-                "ACRA_URL",
                 "ANKIQUEST_NIGHTLY",
                 "ANKIQUEST_RELEASE",
+                "ANKIQUEST_UPDATES",
                 "APPLICATION_ID",
                 "BACKEND_VERSION",
                 "BUILD_TIME",
                 "BUILD_TYPE",
-                "CI",
                 "DEBUG",
                 "ENABLE_LEAK_CANARY",
                 "FLAVOR",

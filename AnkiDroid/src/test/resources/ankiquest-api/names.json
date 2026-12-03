@@ -37,6 +37,7 @@
         "reminders_save",
         "settings",
         "settings_countdowns",
+        "settings_optimize_reminder",
         "settings_save",
         "share_moment",
         "share_moment_group",
@@ -58,11 +59,7 @@
         "unlocks_save",
         "upload"
     ],
-    "unused": [
-        "conquest_tell",
-        "deck_share",
-        "share_to_friends"
-    ],
+    "unused": ["conquest_tell", "deck_share", "share_to_friends"],
     "boards": [
         "leaderboard_day",
         "leaderboard_global",

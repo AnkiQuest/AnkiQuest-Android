@@ -35,7 +35,7 @@ Builds and downloads all translations from Crowdin.
 
 ### Extract
 
-Extracts files from `ankidroid.zip` into an internal staging area
+Extracts the configured languages' XML files and store descriptions from `ankidroid.zip` into an internal staging area. An unreadable archive fails the command before existing translations are replaced.
 
 > yarn start extract
 

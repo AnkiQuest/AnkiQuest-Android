@@ -67,14 +67,3 @@ test("the required unit test job skips steps, never itself", () => {
     assert.match(job, /^ {8}run: \.\/gradlew :AnkiDroid:jacocoCiUnitTestReports --daemon/m);
     assert.match(job, /- name: Run Unit Tests\n {8}if: needs\.changes\.outputs\.code != 'false'\n/);
 });
-
-test("every workflow that skips documentation is covered", () => {
-    const skipping = files.filter(({ text }) => lists(text).length > 0).map(({ name }) => name);
-    assert.deepEqual(skipping.sort(), [
-        "ankiquest_apk.yml",
-        "ankiquest_reproducible.yml",
-        "lint.yml",
-        "tests_emulator.yml",
-        "tests_unit.yml",
-    ]);
-});

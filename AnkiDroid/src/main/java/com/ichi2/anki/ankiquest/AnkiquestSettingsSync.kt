@@ -24,7 +24,7 @@ import timber.log.Timber
 /**
  * Player preferences kept the same on every device through `/api/settings/{user}`, on servers that
  * list [FEATURE]. The keys and the merge cases are `tests/fixtures/synced_settings.json` in
- * float3/ankiquest, shared with the desktop add-on. Each synced preference remembers when it last
+ * AnkiQuest-Server, shared with the desktop add-on. Each synced preference remembers when it last
  * changed on this phone, and the newer side wins, key by key.
  */
 internal object AnkiquestSettingsSync {
@@ -64,6 +64,9 @@ internal object AnkiquestSettingsSync {
 
         /** A countdown list kept as JSON text; synced as a JSON array. */
         COUNTDOWNS,
+
+        /** The optimize reminder's state kept as JSON text; synced as a JSON object. */
+        OPTIMIZE_REMINDER,
     }
 
     /** The synced keys this app has, with the preferences that hold them. */
@@ -96,6 +99,12 @@ internal object AnkiquestSettingsSync {
             Storage.COUNTDOWNS,
             feature = AnkiquestCountdowns.FEATURE,
         ),
+        OPTIMIZE_REMINDER(
+            "optimize_reminder",
+            AnkiquestOptimizeReminder.PREF_STATE,
+            AnkiquestOptimizeReminder.State.On,
+            Storage.OPTIMIZE_REMINDER,
+        ),
         ;
 
         /** Whether this app can use [value] for this setting. */
@@ -104,12 +113,14 @@ internal object AnkiquestSettingsSync {
                 Storage.BOOLEAN -> value is Boolean
                 Storage.NUMBER_TEXT -> value is Int && range?.contains(value) != false
                 Storage.COUNTDOWNS -> value is AnkiquestCountdowns.Countdowns
+                Storage.OPTIMIZE_REMINDER -> value is AnkiquestOptimizeReminder.State
             }
 
         /** [raw] from JSON as this app keeps it; a value it cannot use stays as it is, so [usable] refuses it. */
         fun decode(raw: Any): Any =
             when (storage) {
                 Storage.COUNTDOWNS -> AnkiquestCountdowns.parse(raw) ?: raw
+                Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.parse(raw) ?: raw
                 Storage.BOOLEAN, Storage.NUMBER_TEXT -> raw
             }
 
@@ -117,6 +128,7 @@ internal object AnkiquestSettingsSync {
         fun encode(value: Any): Any =
             when (storage) {
                 Storage.COUNTDOWNS -> (value as AnkiquestCountdowns.Countdowns).toJson()
+                Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.encode(value as AnkiquestOptimizeReminder.State)
                 Storage.BOOLEAN, Storage.NUMBER_TEXT -> value
             }
 
@@ -128,6 +140,7 @@ internal object AnkiquestSettingsSync {
                         Storage.BOOLEAN -> prefs.getBoolean(pref, default as Boolean)
                         Storage.NUMBER_TEXT -> prefs.getString(pref, null)?.toIntOrNull() ?: default
                         Storage.COUNTDOWNS -> AnkiquestCountdowns.read(prefs)
+                        Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.state(prefs)
                     }
                 } catch (_: ClassCastException) {
                     default
@@ -142,13 +155,17 @@ internal object AnkiquestSettingsSync {
             when (storage) {
                 Storage.BOOLEAN -> editor.putBoolean(pref, value as Boolean)
                 Storage.NUMBER_TEXT -> editor.putString(pref, value.toString())
-                Storage.COUNTDOWNS -> editor.putString(pref, encode(value).toString())
+                Storage.COUNTDOWNS, Storage.OPTIMIZE_REMINDER -> editor.putString(pref, encode(value).toString())
             }
         }
     }
 
-    /** Synced settings that belong to the account, not the phone: countdowns name the player's own exams and decks. */
-    private val PRIVATE = listOf(Setting.COUNTDOWNS)
+    /**
+     * Synced settings that belong to the account, not the phone: countdowns name the player's own
+     * exams and decks, and the optimize reminder's snooze or dismissal holds when the player last
+     * optimized.
+     */
+    private val PRIVATE = listOf(Setting.COUNTDOWNS, Setting.OPTIMIZE_REMINDER)
 
     /** The offer to add countdowns made while signed out to the account just signed into. */
     enum class Offer {
@@ -235,7 +252,7 @@ internal object AnkiquestSettingsSync {
      */
     fun switchOwner(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()) {
         synchronized(lock) {
-            val now = AnkiquestHomeData.account(prefs)?.takeIf { it.token.isNotEmpty() }?.notificationAccount ?: SIGNED_OUT
+            val now = ownerOf(prefs)
             val before = text(prefs, PREF_OWNER)
             if (before == now) {
                 return
@@ -283,6 +300,29 @@ internal object AnkiquestSettingsSync {
                 }
         }
     }
+
+    /** Whose private settings [prefs] are for: the signed-in [HomeAccount.notificationAccount], or [SIGNED_OUT]. */
+    fun ownerOf(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()): String =
+        AnkiquestHomeData.account(prefs)?.takeIf { it.token.isNotEmpty() }?.notificationAccount ?: SIGNED_OUT
+
+    /**
+     * Runs [edit] on the private settings of [owner], from [ownerOf] when the player acted. Under the
+     * lock a sync applies its answer with, so nothing is written when another account signed in
+     * meanwhile. Returns whether [edit] ran.
+     */
+    fun editAs(
+        prefs: SharedPreferences,
+        owner: String,
+        edit: () -> Unit,
+    ): Boolean =
+        synchronized(lock) {
+            switchOwner(prefs)
+            if (ownerOf(prefs) != owner) {
+                return false
+            }
+            edit()
+            true
+        }
 
     /** The value of private [setting] made while signed out; an unusable one counts as the default. */
     fun signedOut(
