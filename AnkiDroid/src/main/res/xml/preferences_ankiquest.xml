@@ -134,6 +134,12 @@
             android:key="@string/ankiquest_rwkv_guide_key"
             android:persistent="false"
             android:title="@string/ankiquest_rwkv_guide_title" />
+        <!-- AnkiquestOptimizeReminder keeps the switch in its synced state, so it is not stored here. -->
+        <SwitchPreferenceCompat
+            android:key="@string/ankiquest_optimize_reminder_key"
+            android:persistent="false"
+            android:summary="@string/aq_optimize_setting_summary"
+            android:title="@string/aq_optimize_setting" />
         <ListPreference
             android:defaultValue="stable"
             android:entries="@array/ankiquest_update_channel_entries"
