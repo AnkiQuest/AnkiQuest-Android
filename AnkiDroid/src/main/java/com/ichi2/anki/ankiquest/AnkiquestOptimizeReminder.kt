@@ -311,10 +311,22 @@ internal object AnkiquestOptimizeReminder {
             is State.Dismissed -> JSONObject().put(KIND, "dismissed").put(OPTIMIZED_MS, state.optimizedMs ?: JSONObject.NULL)
         }
 
-    /** Applies [event] to the stored state, now and with the collection's last optimization. */
-    suspend fun record(event: Event) {
+    /**
+     * Applies [event] to the stored state of the player who chose it, at the time they chose it and
+     * with the collection's last optimization. Nothing is written when another account signed in
+     * while the collection was read, as that state is not theirs.
+     */
+    suspend fun record(
+        event: Event,
+        prefs: SharedPreferences = AnkiDroidApp.sharedPrefs(),
+    ) {
+        val owner = AnkiquestSettingsSync.ownerOf(prefs)
+        val now = TimeManager.time.intTimeMS()
         val last = withCol { lastOptimized(this) }
-        remember(next(state(), event, TimeManager.time.intTimeMS(), last))
+        val written = AnkiquestSettingsSync.editAs(prefs, owner) { remember(next(state(prefs), event, now, last), prefs) }
+        if (!written) {
+            Timber.i("AnkiQuest optimize reminder: the account changed, the choice is not saved")
+        }
     }
 
     /** The reminder's text for [since] and [wording], in the fixture's order. */

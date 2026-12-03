@@ -252,7 +252,7 @@ internal object AnkiquestSettingsSync {
      */
     fun switchOwner(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()) {
         synchronized(lock) {
-            val now = AnkiquestHomeData.account(prefs)?.takeIf { it.token.isNotEmpty() }?.notificationAccount ?: SIGNED_OUT
+            val now = ownerOf(prefs)
             val before = text(prefs, PREF_OWNER)
             if (before == now) {
                 return
@@ -300,6 +300,29 @@ internal object AnkiquestSettingsSync {
                 }
         }
     }
+
+    /** Whose private settings [prefs] are for: the signed-in [HomeAccount.notificationAccount], or [SIGNED_OUT]. */
+    fun ownerOf(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()): String =
+        AnkiquestHomeData.account(prefs)?.takeIf { it.token.isNotEmpty() }?.notificationAccount ?: SIGNED_OUT
+
+    /**
+     * Runs [edit] on the private settings of [owner], from [ownerOf] when the player acted. Under the
+     * lock a sync applies its answer with, so nothing is written when another account signed in
+     * meanwhile. Returns whether [edit] ran.
+     */
+    fun editAs(
+        prefs: SharedPreferences,
+        owner: String,
+        edit: () -> Unit,
+    ): Boolean =
+        synchronized(lock) {
+            switchOwner(prefs)
+            if (ownerOf(prefs) != owner) {
+                return false
+            }
+            edit()
+            true
+        }
 
     /** The value of private [setting] made while signed out; an unusable one counts as the default. */
     fun signedOut(
