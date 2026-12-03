@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# What AnkiQuest-Dev's ankiquest-ci (tools/ci) needs to know about this repository.
+
+server_data:
+  - {from: docs/api/examples, to: AnkiDroid/src/test/resources/ankiquest-api, keep: [names.json]}
+  - {from: tests/fixtures, to: AnkiDroid/src/test/resources/ankiquest, skip: [companion_poses.json]}
+
+test_art: {to: AnkiDroid/src/test/resources/ankiquest-art, assets: [poses.json]}
+
+# The labels caller has no pull request runs of its own; the others are upstream's.
+other_concurrency: [ankiquest_labels.yml, compare_apk_size.yml, sync_translations.yml]

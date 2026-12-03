@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 /**
  * Which exported copy each companion shows in each slot. The copies' bytes are checked against the
- * pinned AnkiQuest-Art release by `.github/ankiquest_art_check.cjs`; this pins the names.
+ * pinned AnkiQuest-Art release by `AnkiquestArt.kt`; this pins the names.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33])

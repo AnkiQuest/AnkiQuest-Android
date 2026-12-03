@@ -70,8 +70,8 @@ Signature copying itself works on our APKs: copying quest-23's signature onto th
 - The F-Droid bot writes new builds with a commit hash, so the prebuild reads the release number with `git describe`.
 - The upstream commit in the debug info needs a fetch of AnkiDroid's `main` during prebuild.
 - The universal APK is the output; F-Droid removes our `signingConfig` before building.
-- The recipe's Gradle inputs and the "F-Droid APK" step must stay the same; `.github/tests/fdroid.test.cjs` compares them, and the `Binaries` file name with the uploaded one.
-- `fdroid.test.cjs` checks that the art prefetch reads the required assets and checksums from `ankiquest-art.json`. Recheck the recipe's inputs when #493 starts using the companion packs.
+- The recipe's Gradle inputs and the "F-Droid APK" step must stay the same; `.github/tests/fdroid.test.ts` compares them, and the `Binaries` file name with the uploaded one.
+- `.github/tests/fdroid.test.ts` checks that the art prefetch reads the required assets and checksums from `ankiquest-art.json`. Recheck the recipe's inputs when #493 starts using the companion packs.
 
 ## Submitting
 
