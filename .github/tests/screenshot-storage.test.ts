@@ -6,6 +6,12 @@ const test = require('node:test');
 
 const store = fs.readFileSync(path.join(__dirname, '../workflows/screenshot_store.yml'), 'utf8').replaceAll('\r\n', '\n');
 
+// Once the stored baseline expires, a manual run is the only way to draw it again
+// for the exact base commit.
+test('expired baselines can be regenerated manually without a source change', () => {
+  assert.match(store, /^  workflow_dispatch:/m);
+});
+
 test('failed, empty, or PR recordings cannot be published as branch baselines', () => {
   const start = store.indexOf('      - name: Upload screenshot baseline\n');
   assert.notEqual(start, -1);
