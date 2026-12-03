@@ -172,13 +172,17 @@ private fun readRelease(url: URI): ByteArray {
 }
 
 internal fun downloadRelease(url: URI): ByteArray {
+    // Only an expired redirect needs a fresh URL. Other transient failures retry the same URL.
+    // A missing release or any other HTTP error fails at once.
     var requestUrl = url
     var attempt = 1
     while (true) {
         try {
             return readRelease(requestUrl)
         } catch (error: IOException) {
-            if (attempt == DOWNLOAD_ATTEMPTS) throw error
+            if (attempt == DOWNLOAD_ATTEMPTS) {
+                throw error
+            }
             if (error is ReleaseHttpError) {
                 requestUrl =
                     when (error.status) {
