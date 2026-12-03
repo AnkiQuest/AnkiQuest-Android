@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- kuma3: keys and fixed values. The texts to translate are in kuma3_strings.xml -->
+<resources>
+    <string name="kuma3_screen_key" translatable="false">kuma3Screen</string>
+    <!-- Settings > kuma3 (com.ichi2.anki.kuma3.Kuma3Settings) -->
+    <string name="kuma3_heatmap_key" translatable="false">kuma3_heatmap</string>
+    <string name="kuma3_deck_times_key" translatable="false">kuma3_deck_times</string>
+    <string name="kuma3_leaderboard_key" translatable="false">kuma3_leaderboard</string>
+    <string name="kuma3_rwkv_forecast_key" translatable="false">kuma3_rwkv_forecast</string>
+    <string name="kuma3_lofi_key" translatable="false">kuma3_lofi</string>
+    <item name="action_kuma3_lofi" type="id" />
+    <string name="kuma3_rwkv_forecast_graph_key" translatable="false">kuma3_rwkv_forecast_graph</string>
+    <!-- also read by anki-common's RwkvOffline, which uses the literal value -->
+    <string name="kuma3_rwkv_toast_key" translatable="false">kuma3_rwkv_toast</string>
+    <string name="kuma3_rwkv_precision_key" translatable="false">kuma3_rwkv_precision</string>
+    <string name="kuma3_rwkv_model_key" translatable="false">kuma3_rwkv_model</string>
+    <string name="kuma3_rwkv_single_model_key" translatable="false">kuma3_rwkv_single_model</string>
+    <string name="kuma3_answer_fade_key" translatable="false">kuma3_answer_fade</string>
+    <string name="kuma3_update_check_key" translatable="false">kuma3_update_check</string>
+    <string name="kuma3_update_now_key" translatable="false">kuma3_update_now</string>
+    <string-array name="kuma3_rwkv_model_values" translatable="false">
+        <item>big</item>
+        <item>small</item>
+        <item>tiny</item>
+    </string-array>
+    <string-array name="kuma3_rwkv_precision_values" translatable="false">
+        <item>int8</item>
+        <item>f32</item>
+        <item>int4</item>
+    </string-array>
+
+</resources>

@@ -423,6 +423,9 @@ object CollectionManager {
                         databaseBuilder = { backend -> createDatabaseUsingRustBackend(backend) },
                         backend = backend,
                     )
+                if (!isRunningAsUnitTest && !isRobolectric) {
+                    RwkvOffline.prepareAfterOpen(appContext)
+                }
             }
         } catch (e: BackendException.BackendDbException.BackendDbLockedException) {
             // All consumers should better explain the issue

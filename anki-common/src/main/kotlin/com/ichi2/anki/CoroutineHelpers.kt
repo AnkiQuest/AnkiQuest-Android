@@ -46,6 +46,7 @@ import com.ichi2.anki.snackbar.showSnackbar
 import com.ichi2.anki.startup.redirectToMainEntryPoint
 import com.ichi2.anki.ui.internationalization.sentenceCase
 import com.ichi2.anki.utils.openUrl
+import com.ichi2.anki.xp.XpProgress
 import com.ichi2.utils.create
 import com.ichi2.utils.message
 import com.ichi2.utils.neutralButton

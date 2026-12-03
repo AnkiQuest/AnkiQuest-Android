@@ -260,3 +260,69 @@ function userAction(number) {
         alert(e);
     }
 }
+
+/* kuma3: every media element a card script plays, also ones never put in #content (the MvJ templates append
+ * a new Audio() to the body): kuma3Swap stops them, as a full page load did. */
+var kuma3Played = new Set();
+(function () {
+    var play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+        kuma3Played.add(this);
+        return play.apply(this, arguments);
+    };
+})();
+
+/* kuma3: show the next card side without reloading the page (AbstractFlashcardViewer.loadContentIntoCard; same
+ * head = same template, note type CSS and scripts). Like desktop Anki's reviewer: the hooks are emptied, the
+ * card's inline scripts run again. Answers "reload" (nothing changed) for external scripts, "error" if a card
+ * script threw (the app then loads the page in full). */
+function kuma3Swap(bodyClass, html) {
+    var box = document.getElementById("content");
+    var fresh = document.createElement("template");
+    fresh.innerHTML = html;
+    if (!box || fresh.content.querySelector("script[src]")) {
+        return "reload";
+    }
+    var failed = false;
+    var onError = function () {
+        failed = true;
+    };
+    window.addEventListener("error", onError);
+    try {
+        /* the side being left stops talking: the new side's scripts start their own audio */
+        kuma3Played.forEach(function (media) {
+            media.pause();
+        });
+        kuma3Played.clear();
+        document.querySelectorAll("audio, video").forEach(function (media) {
+            media.pause();
+        });
+        onUpdateHook.length = 0;
+        onShownHook.length = 0;
+        document.body.className = bodyClass;
+        box.replaceChildren(fresh.content);
+        box.querySelectorAll("script").forEach(function (old) {
+            var script = document.createElement("script");
+            for (var i = 0; i < old.attributes.length; i++) {
+                script.setAttribute(old.attributes[i].name, old.attributes[i].value);
+            }
+            script.text = old.text;
+            old.replaceWith(script);
+        });
+    } catch (e) {
+        failed = true;
+    }
+    window.removeEventListener("error", onError);
+    if (failed) {
+        return "error";
+    }
+    /* what window.onload does on a full load */
+    window.scrollTo(0, 0);
+    resizeDone = false;
+    resizeImages();
+    var answer = document.getElementById("answer");
+    if (answer) {
+        answer.scrollIntoView();
+    }
+    return "ok";
+}

@@ -67,6 +67,7 @@
         <item>@string/day_theme_light</item>
         <item>@string/day_theme_plain</item>
         <item>@string/day_theme_eink</item>
+        <item>@string/day_theme_xp</item>
     </string-array>
     <string-array name="night_theme_labels">
         <item>@string/night_theme_black</item>

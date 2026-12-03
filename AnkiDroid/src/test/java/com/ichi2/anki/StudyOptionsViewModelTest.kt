@@ -58,6 +58,21 @@ class StudyOptionsViewModelTest : JvmTest() {
         }
 
     @Test
+    fun `refreshData suspends without blocking the caller while sync holds the collection queue`() =
+        runTest {
+            col
+            withBlockedCollectionQueue { releaseQueue ->
+                val refresh = launch(start = CoroutineStart.UNDISPATCHED) { viewModel.refreshData() }
+                assertFalse(refresh.isCompleted)
+                assertIs<StudyOptionsState.Loading>(viewModel.state)
+
+                releaseQueue()
+                refresh.join()
+                assertIs<StudyOptionsState.Empty>(viewModel.state)
+            }
+        }
+
+    @Test
     fun `initial state is Loading`() {
         assertThat(viewModel.state, instanceOf(StudyOptionsState.Loading::class.java))
     }

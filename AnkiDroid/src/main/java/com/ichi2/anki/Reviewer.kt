@@ -138,6 +138,7 @@ import com.ichi2.anki.utils.ext.getLongOrNull
 import com.ichi2.anki.utils.ext.setUserFlagForCards
 import com.ichi2.anki.utils.ext.showDialogFragment
 import com.ichi2.anki.utils.remainingTime
+import com.ichi2.anki.xp.XpReview
 import com.ichi2.themes.Themes
 import com.ichi2.themes.Themes.currentTheme
 import com.ichi2.utils.Permissions.canRecordAudio
@@ -270,6 +271,8 @@ open class Reviewer :
 
     override fun onPause() {
         answerTimer.pause()
+        xp?.pause()
+        if (isFinishing) xp?.finish()
         super.onPause()
     }
 
@@ -278,6 +281,7 @@ open class Reviewer :
             stopTimerOnAnswer && isDisplayingAnswer -> {}
             else -> launchCatchingTask { answerTimer.resume() }
         }
+        xp?.resume()
         super.onResume()
         if (typeAnswer?.autoFocusEditText() == true) {
             answerField?.focusWithKeyboard()
@@ -1175,6 +1179,8 @@ open class Reviewer :
         Timber.d("onCreateOptionsMenu()")
         // NOTE: This is called every time a new question is shown via invalidate options menu
         menuInflater.inflate(R.menu.reviewer, menu)
+        com.ichi2.anki.kuma3.lofi.LofiButton
+            .addTo(this, menu)
         menu.findItem(R.id.action_flag).subMenu?.let { subMenu -> setupFlags(subMenu) }
         displayIcons(menu)
         actionButtons.setCustomButtonsStatus(menu)
@@ -1268,6 +1274,7 @@ open class Reviewer :
             // Set the undo tooltip, only if the icon is shown in the action bar
             undoIcon.actionView?.let { undoView ->
                 TooltipCompat.setTooltipText(undoView, undoIcon.title)
+                undoView.contentDescription = undoIcon.title // kuma3: TalkBack said only "button"
             }
 
             menu.findItem(R.id.action_redo)?.apply {
@@ -1597,6 +1604,7 @@ open class Reviewer :
                     }
                 showSnackbar(leechMessage, Snackbar.LENGTH_SHORT)
             }
+            xp?.answered(rating.number + 1)
         }
 
         // showing the timebox reached dialog if the timebox is reached
@@ -1637,6 +1645,7 @@ open class Reviewer :
         answerTimer.setupForCard(getColUnsafe, currentCard!!)
         delayedHide(100)
         super.displayCardQuestion()
+        currentCard?.let { xp?.question(it) }
     }
 
     @VisibleForTesting
@@ -1654,6 +1663,7 @@ open class Reviewer :
             answerTimer.pause()
         }
         super.displayCardAnswer()
+        xp?.answerShown()
     }
 
     private fun runStateMutationHook() {

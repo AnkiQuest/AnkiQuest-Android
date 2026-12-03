@@ -24,7 +24,9 @@ import com.ichi2.anki.model.SelectableDeck
 import com.ichi2.anki.snackbar.showSnackbar
 import com.ichi2.anki.updateBottomNavOnScroll
 import com.ichi2.anki.withProgress
+import com.ichi2.anki.xp.XpGlance
 import dev.androidbroadcast.vbpd.viewBinding
+import org.json.JSONObject
 import timber.log.Timber
 
 class Statistics : PageFragment(R.layout.page_statistics) {
@@ -34,6 +36,9 @@ class Statistics : PageFragment(R.layout.page_statistics) {
     /** The PrintJob launched by this Fragment */
     // After killing the app, printManager.printJobs can still list active jobs
     private var pendingPrintJob: PrintJob? = null
+
+    // kuma3: the deck is applied once, when both the page and the deck name are ready
+    private var pageLoaded = false
 
     override fun onViewCreated(
         view: View,
@@ -107,6 +112,23 @@ class Statistics : PageFragment(R.layout.page_statistics) {
             )
     }
 
+    // kuma3: once the page has loaded, apply the deck (unless it is still being read) and draw Anki XP's
+    // "At a glance" and Player boxes (xp/XpGlance.kt, from changeDeck)
+    override fun onCreateWebViewClient(savedInstanceState: Bundle?) =
+        super.onCreateWebViewClient(savedInstanceState).apply {
+            onPageFinishedCallbacks.add { webView ->
+                // kuma3: Search Stats Extended first, so it sees the deck's graphs request
+                requireActivity().launchCatchingTask {
+                    SearchStatsExtended.inject(webView)
+                    pageLoaded = true
+                    binding.deckName.text
+                        .toString()
+                        .takeIf { it.isNotEmpty() }
+                        ?.let(::changeDeck)
+                }
+            }
+        }
+
     private fun onDeckSelected(deck: SelectableDeck?) {
         if (deck == null) return
         require(deck is SelectableDeck.Deck)
@@ -127,14 +149,21 @@ class Statistics : PageFragment(R.layout.page_statistics) {
      **/
     private fun changeDeck(selectedDeckName: String) {
         binding.deckName.text = selectedDeckName
+        // kuma3: escape the name for the search (\ " * _) and quote it for JavaScript
+        val search = JSONObject.quote("deck:\"" + selectedDeckName.replace(Regex("([\\\\\"*_])"), "\\\\$1") + "\"")
         val javascriptCode =
             """
-            var textBox = document.getElementById("statisticsSearchText");
-            textBox.value = "deck:\"$selectedDeckName\"";
-            textBox.dispatchEvent(new Event("input", { bubbles: true }));
-            textBox.dispatchEvent(new Event("change"));
+            (function set(tries) {
+                var textBox = document.getElementById("statisticsSearchText");
+                // kuma3: the page draws the box after it loads; wait for it instead of failing on null
+                if (!textBox) { if (tries < 50) setTimeout(function () { set(tries + 1); }, 100); return; }
+                textBox.value = $search;
+                textBox.dispatchEvent(new Event("input", { bubbles: true }));
+                textBox.dispatchEvent(new Event("change"));
+            })(0);
             """.trimIndent()
         webViewLayout.evaluateJavascript(javascriptCode, null)
+        XpGlance.show(this, selectedDeckName) // kuma3
     }
 
     companion object {

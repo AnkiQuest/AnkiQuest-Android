@@ -6,8 +6,12 @@ package com.ichi2.anki.mediacheck
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import anki.media.CheckMediaResponse
+import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
+import com.ichi2.anki.ProgressContext
 import com.ichi2.anki.common.annotations.NeedsTest
+import com.ichi2.anki.libanki.Collection
+import com.ichi2.anki.libanki.withoutUnicodeIsolation
 import com.ichi2.anki.observability.undoableOp
 import com.ichi2.anki.progress.HasProgress
 import com.ichi2.anki.progress.ProgressManager
@@ -109,4 +113,42 @@ class MediaCheckViewModel :
                 messageQueue.enqueue(MediaCheckMessage.Failed(e))
             }
         }
+
+    companion object {
+        private const val DELETE_BATCH = 100
+
+        /** A report line: the backend drops the bidi isolation marks around values */
+        private fun line(s: String) = withoutUnicodeIsolation(s)
+
+        private val AUDIO_TAG = Regex("""\[audio:\s*([^\]]+?)\s*]""")
+
+        /**
+         * kuma3: files played by `[audio:file]` tags (kuma3's own audio, see card_template / the German cards) are in
+         * use, but Anki's media check only knows `[sound:]` and HTML: without this, "Delete unused" removed them
+         * (2026-10-14: 64 card audio files, also from AnkiWeb).
+         */
+        private fun Collection.keepAudioTags(result: CheckMediaResponse): CheckMediaResponse {
+            val used =
+                db
+                    .queryStringList("select flds from notes where flds like '%[audio:%'")
+                    .flatMapTo(HashSet()) { flds -> AUDIO_TAG.findAll(flds).map { it.groupValues[1] } }
+            if (used.isEmpty() || result.unusedList.none { it in used }) return result
+            val unused = result.unusedList.filter { it !in used }
+            // the report's lines as the backend writes them, in the app's language
+            val keptLines = result.unusedList.filter { it in used }.mapTo(HashSet()) { line(TR.mediaCheckUnusedFile(it)) }
+            val countLine = line(TR.mediaCheckUnusedCount(result.unusedList.size))
+            val report =
+                result.report
+                    .lines()
+                    .filterNot { line(it) in keptLines }
+                    .map { if (line(it) == countLine) line(TR.mediaCheckUnusedCount(unused.size)) else it }
+                    .joinToString("\n")
+            return result
+                .toBuilder()
+                .clearUnused()
+                .addAllUnused(unused)
+                .setReport(report)
+                .build()
+        }
+    }
 }

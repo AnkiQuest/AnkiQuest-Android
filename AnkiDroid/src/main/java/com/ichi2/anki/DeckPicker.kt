@@ -20,6 +20,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.util.Linkify
 import android.view.KeyEvent
 import android.view.Menu
@@ -222,6 +223,8 @@ import com.ichi2.anki.widgets.DeckHierarchyLinesDecoration
 import com.ichi2.anki.worker.SyncMediaWorker
 import com.ichi2.anki.worker.SyncWorker
 import com.ichi2.anki.worker.UniqueWorkNames
+import com.ichi2.anki.xp.XpChrome
+import com.ichi2.anki.xp.XpWindows
 import com.ichi2.themes.Themes
 import com.ichi2.ui.AccessibleSearchView
 import com.ichi2.ui.BadgeDrawableBuilder
@@ -344,6 +347,9 @@ open class DeckPicker :
     }
 
     private var syncMediaProgressJob: Job? = null
+
+    /** When the media sync bar was first shown for the running sync (0: none running). */
+    private var mediaSyncBarSince = 0L
 
     // flag keeping track of when the app has been paused
     var activityPaused = false
@@ -577,7 +583,7 @@ open class DeckPicker :
         setupBottomNavigation()
         ankiquestNavigationMode = AnkiquestNavigation.enabled()
         setupEdgeToEdge()
-        title = resources.getString(R.string.app_name)
+        title = "kuma3" // kuma3: not the build's app name (AnkiDroid in debug builds)
 
         deckPickerBinding.deckPickerContent.visibility = View.GONE
         deckPickerBinding.noDecksPlaceholder.visibility = View.GONE
@@ -728,7 +734,8 @@ open class DeckPicker :
 
     /** Raises the FAB by half the 'Studied X cards' line, so it clears the line's text */
     private fun raiseFabAboveSummary(summaryHeight: Int) {
-        val fabBottomMargin = summaryHeight / 2
+        // kuma3: the line is hidden (shown in the deck list instead): nothing to clear
+        val fabBottomMargin = if (deckPickerBinding.reviewSummaryTextView.isVisible) summaryHeight / 2 else 0
         val layoutParams = floatingActionButtonBinding.fabLinearLayout.layoutParams as MarginLayoutParams
         if (layoutParams.bottomMargin != fabBottomMargin) {
             layoutParams.bottomMargin = fabBottomMargin
@@ -882,7 +889,8 @@ open class DeckPicker :
         fun onOptionsMenuUpdated(unused: OptionsMenuState) = invalidateOptionsMenu()
 
         fun onStudiedTodayChanged(studiedToday: String) {
-            deckPickerBinding.reviewSummaryTextView.text = studiedToday
+            com.ichi2.anki.forecast.RwkvForecast
+                .show(this@DeckPicker, studiedToday)
         }
 
         fun onCollectionStatusChanged(isInInitialState: Boolean) {
@@ -1078,6 +1086,10 @@ open class DeckPicker :
         viewModel.flowOfFocusedDeck.collectInLifecycle(::onFocusedDeckChanged)
         viewModel.flowOfResizingDividerVisible.collectInLifecycle(::onResizingDividerVisibilityChanged)
         viewModel.flowOfDecksReloaded.collectInLifecycle(::onDecksReloaded)
+        // kuma3: counts drawn before the RWKV state was ready (paused: onResume redraws anyway).
+        // No "Processing..." dialog: the list is already drawn, and this first RWKV scoring of a
+        // big deck takes a moment (10,870 cards: 0.6 s on a Tab S7+)
+        RwkvOffline.ready.collectInLifecycle(Lifecycle.State.RESUMED) { viewModel.updateDeckList() }
         viewModel.flowOfCreatedDeckSelected.collectInLifecycle(::onCreatedDeckSelected)
         viewModel.flowOfStartupResponse.filterNotNull().collectInLifecycle(::onStartupResponse)
         viewModel.flowOfShowContextMenu.collectInLifecycle(::showDeckPickerContextMenu)
@@ -1334,6 +1346,8 @@ open class DeckPicker :
         menu.findItem(R.id.action_empty_cards)?.title = TR.sentenceCase.emptyCards
         menu.findItem(R.id.action_deck_rename)?.title = TR.sentenceCase.renameDeck
         menu.findItem(R.id.action_deck_delete)?.title = TR.sentenceCase.deleteDeck
+        // Settings > kuma3 > Leaderboard
+        menu.findItem(R.id.action_leaderboard)?.isVisible = com.ichi2.anki.kuma3.Kuma3Settings.leaderboard
         setupMediaSyncMenuItem(menu)
         // redraw menu synchronously to avoid flicker
         updateMenuFromState(menu)
@@ -1369,13 +1383,26 @@ open class DeckPicker :
         syncMediaProgressJob =
             lifecycleScope.launch {
                 flow.flowWithLifecycle(lifecycle).collectLatest {
-                    val workInfo = it.lastOrNull()
-                    if (workInfo?.state == WorkInfo.State.RUNNING && progressIndicator?.isVisible == false) {
-                        Timber.i("DeckPicker: Showing media sync progress indicator")
-                        progressIndicator.isVisible = true
-                    } else if (progressIndicator?.isVisible == true) {
-                        Timber.i("DeckPicker: Hiding media sync progress indicator")
-                        progressIndicator.isVisible = false
+                    val running = it.lastOrNull()?.state == WorkInfo.State.RUNNING
+                    // kuma3: the bar redraws every frame; a media sync that never ends kept a phone left on
+                    // the deck list busy all night. After a minute only the notification shows progress.
+                    val now = SystemClock.elapsedRealtime()
+                    if (!running) {
+                        mediaSyncBarSince = 0
+                    } else if (mediaSyncBarSince == 0L) {
+                        mediaSyncBarSince = now
+                    }
+                    val left = mediaSyncBarSince + MEDIA_SYNC_BAR_MS - now
+                    val show = running && left > 0
+                    if (progressIndicator != null && progressIndicator.isVisible != show) {
+                        Timber.i("DeckPicker: %s media sync progress indicator", if (show) "Showing" else "Hiding")
+                        progressIndicator.isVisible = show
+                    }
+                    // cancelled by the next emission (collectLatest)
+                    if (show) {
+                        delay(left)
+                        Timber.i("DeckPicker: Hiding media sync progress indicator after a minute")
+                        progressIndicator?.isVisible = false
                     }
                 }
             }
@@ -1559,6 +1586,11 @@ open class DeckPicker :
                 showImportDialog()
                 return true
             }
+            R.id.action_leaderboard -> {
+                com.ichi2.anki.leaderboard
+                    .showLeaderboard(this)
+                return true
+            }
             R.id.action_check_database -> {
                 Timber.i("DeckPicker:: Check database button pressed")
                 showDatabaseErrorDialog(DatabaseErrorDialogType.DIALOG_CONFIRM_DATABASE_CHECK)
@@ -1673,7 +1705,7 @@ open class DeckPicker :
         } else {
             selectNavigationItem(R.id.nav_decks)
             updateDeckList()
-            title = resources.getString(R.string.app_name)
+            title = "kuma3"
         }
         // Update sync status (if we've come back from a screen)
         invalidateOptionsMenu()
@@ -2393,6 +2425,9 @@ open class DeckPicker :
     fun updateDeckList() {
         launchCatchingTask {
             withProgress { viewModel.updateDeckList().join() }
+            RwkvOffline.deckListShown()
+            com.ichi2.anki.kuma3.Kuma3Update
+                .checkDaily(this@DeckPicker)
         }
     }
 
@@ -2603,6 +2638,9 @@ open class DeckPicker :
          * be swapped for one another.
          */
         private const val BOTTOM_NAV_HEIGHT_DP = 80
+
+        /** kuma3: how long the media sync bar animates; the notification shows the rest. */
+        private const val MEDIA_SYNC_BAR_MS = 60_000L
 
         /**
          * Result codes from other activities

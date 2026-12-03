@@ -830,7 +830,8 @@ class DeckPickerTest : RobolectricTest() {
     @Test
     fun `deck search stays open while filtering`() {
         addBasicNote()
-        repeat(10) { addDeck("Test Deck $it") }
+        // kuma3: decks with nothing due fold under "decks done for today", so each gets a card
+        repeat(10) { addBasicNote("q$it", "a").moveToDeck("Test Deck $it") }
 
         deckPicker {
             val searchItem = menu().findItem(R.id.deck_picker_action_filter)

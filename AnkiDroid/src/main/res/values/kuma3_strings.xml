@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- kuma3's own texts. Spanish: values-es/kuma3_strings.xml (keep both in step). Keys and fixed values: kuma3.xml -->
+<!-- not on Crowdin: DuplicateCrowdInStrings is for AnkiDroid's own files -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="DuplicateCrowdInStrings">
+    <!-- Statistics: Search Stats Extended's calibration graphs (pages/SearchStatsExtended.kt) -->
+    <string name="kuma3_cal_fsrs">FSRS is being tested on reviews it was not trained on (once per test fold, as on the desktop). Time left: %s.</string>
+    <string name="kuma3_cal_rwkv">RWKV is going through your whole history once (%1$d%%). Time left: %2$s. Until it is done, decks with RWKV-Instant order show no reviews; you can leave the statistics.</string>
+    <string name="kuma3_cal_rwkv_wait">Waiting for RWKV to finish loading (%d%%).</string>
+    <string name="kuma3_cal_confirm">For its line, RWKV has to go through your whole history once: %s. Until it is done, decks with RWKV-Instant order show no reviews; you can leave the statistics. It is kept afterwards.</string>
+    <string name="kuma3_cal_start" maxLength="41">Start</string>
+    <string name="kuma3_cal_minutes">about %d min</string>
+    <string name="kuma3_cal_under_minute">less than a minute</string>
+    <!-- Settings > kuma3 (preferences_kuma3.xml, Kuma3SettingsFragment) -->
+    <string name="kuma3_settings_summary">Heatmap • Time per deck • Leaderboard • RWKV • Updates</string>
+    <string name="kuma3_pref_deck_list" maxLength="41">Deck list</string>
+    <string name="kuma3_pref_heatmap" maxLength="41">Review heatmap</string>
+    <string name="kuma3_pref_heatmap_summary">A year or a month of reviews done and cards due, below the decks</string>
+    <string name="kuma3_pref_deck_times" maxLength="41">Time per deck</string>
+    <string name="kuma3_pref_deck_times_summary">The time answered today on each deck row</string>
+    <string name="kuma3_pref_leaderboard_signed_in">Signed in as %s. Off hides the board and stops the uploads; the sign-in is kept.</string>
+    <string name="kuma3_pref_leaderboard_signed_out">The Anki Leaderboard add-on\'s board (an unofficial client of its server). Sign in from the deck list menu.</string>
+    <string name="kuma3_pref_lofi" maxLength="41">Lofi button</string>
+    <string name="kuma3_pref_lofi_summary">Lofi music while you study: tap the headphones in the deck list or the reviewer, long-press for tracks, volume and sources</string>
+    <string name="kuma3_pref_rwkv_forecast" maxLength="41">RWKV forecast</string>
+    <string name="kuma3_pref_rwkv_forecast_summary">Under \'Studied today\': review cards due, added by the daily minimum, near the line and safe now, and how many more become due in 1 h, 3 h and by tomorrow. Not shown above 3000 review cards (too slow)</string>
+    <string name="kuma3_pref_rwkv_forecast_graph" maxLength="41">RWKV forecast graph</string>
+    <string name="kuma3_pref_rwkv_forecast_graph_summary">Below the heatmap: a dot per review card at its recall now, coloured like the forecast\'s counts. Not shown above 3000 review cards either</string>
+    <string name="kuma3_pref_rwkv_toast" maxLength="41">\'Rebuilding RWKV\' message</string>
+    <string name="kuma3_pref_rwkv_toast_summary">Shown when the RWKV state is rebuilt (first start, after an update), and a notification when it is ready</string>
+    <string name="kuma3_pref_rwkv_model" maxLength="41">RWKV model</string>
+    <string name="kuma3_pref_rwkv_model_summary">%s. The desktop fork\'s model sizes, also in Deck Options > RWKV > Advanced. This choice is local. Changing it rebuilds the RWKV state from the review history</string>
+    <string name="kuma3_pref_rwkv_single_model" maxLength="41">Use one model for RWKV</string>
+    <string name="kuma3_pref_rwkv_single_model_summary">When your presets use both RWKV-Instant and RWKV-Curve, each normally uses its own model of the chosen size. On: the size\'s Curve model for both, less memory, slightly less accurate Instant predictions</string>
+    <string name="kuma3_pref_rwkv_precision" maxLength="41">RWKV state precision</string>
+    <string name="kuma3_pref_rwkv_precision_summary">%s. This choice is local; the desktop fork defaults to int4 cards / int8 notes. int8 uses about a third of f32\'s memory with the same accuracy; int4 cards / int8 notes a quarter less than int8, slightly less accurate. A change rebuilds the RWKV state from the review history</string>
+    <string-array name="kuma3_rwkv_model_labels">
+        <item>Big (most accurate, most memory)</item>
+        <item>Small (default)</item>
+        <item>Tiny (least memory)</item>
+    </string-array>
+    <string-array name="kuma3_rwkv_precision_labels">
+        <item>int8 (default)</item>
+        <item>f32 (full precision)</item>
+        <item>int4 cards, int8 notes (less memory)</item>
+    </string-array>
+    <string name="kuma3_pref_reviewer" maxLength="41">Reviewer</string>
+    <string name="kuma3_pref_answer_fade" maxLength="41">Fade answer buttons</string>
+    <string name="kuma3_pref_answer_fade_summary">After Show answer, the answer buttons fade in (200 ms). Off: they appear at once</string>
+
+    <string name="kuma3_leaderboard" maxLength="28">Leaderboard</string>
+    <string name="kuma3_custom_study" maxLength="28">Custom study</string>
+
+    <!-- in-app updates (Kuma3Update) -->
+    <string name="kuma3_pref_updates" maxLength="41">Updates</string>
+    <string name="kuma3_pref_update_check" maxLength="41">Check for updates</string>
+    <string name="kuma3_pref_update_check_summary">Once a day, asks GitHub for a newer kuma3 Anki release and offers to install it</string>
+    <string name="kuma3_pref_update_now" maxLength="41">Check now</string>
+    <string name="kuma3_pref_update_now_summary">This build: %1$s, %2$s</string>
+    <string name="kuma3_pref_update_debug">%s. Debug build: updates come from the PC (adb)</string>
+    <string name="kuma3_update_check_failed">Couldn\'t check for updates: %s</string>
+    <string name="kuma3_update_up_to_date">kuma3 Anki is up to date</string>
+    <string name="kuma3_update_available">%s is available</string>
+    <string name="kuma3_update_install">Update</string>
+    <string name="kuma3_update_later">Later</string>
+    <string name="kuma3_update_allow_installs">Allow kuma3 Anki to install updates, then come back: the update is offered again</string>
+    <string name="kuma3_update_downloading">Downloading %s</string>
+    <string name="kuma3_update_download_failed">Download failed: %s</string>
+    <string name="kuma3_update_damaged">the download is damaged</string>
+
+    <!-- Anki XP (com.ichi2.anki.xp) -->
+    <string name="kuma3_xp_quest_reps">Do %d reps</string>
+    <string name="kuma3_xp_quest_combo">Reach a %d-rep combo</string>
+    <string name="kuma3_xp_quest_fast">%d speed bonuses</string>
+    <string name="kuma3_xp_trophy_goal">Goal getter</string>
+    <string name="kuma3_xp_trophy_goal_desc">Reach the daily goal</string>
+    <string name="kuma3_xp_trophy_overtime">Overtime</string>
+    <string name="kuma3_xp_trophy_overtime_desc">Double the daily goal in a day</string>
+    <string name="kuma3_xp_trophy_speed">Speedy</string>
+    <string name="kuma3_xp_trophy_speed_desc">50 speed bonuses in a day</string>
+    <string name="kuma3_xp_trophy_combo10">On a roll</string>
+    <string name="kuma3_xp_trophy_combo25">Unstoppable</string>
+    <string name="kuma3_xp_trophy_combo50">Lightning</string>
+    <string name="kuma3_xp_trophy_combo100">Hundred in a row</string>
+    <string name="kuma3_xp_trophy_combo_desc">A %d-rep combo</string>
+    <string name="kuma3_xp_trophy_streak7">One week</string>
+    <string name="kuma3_xp_trophy_streak30">One month</string>
+    <string name="kuma3_xp_trophy_streak100">Hundred days</string>
+    <string name="kuma3_xp_trophy_streak_desc">A %d-day streak</string>
+    <string name="kuma3_xp_trophy_reps1000">Thousand</string>
+    <string name="kuma3_xp_trophy_reps10000">Ten thousand</string>
+    <string name="kuma3_xp_trophy_reps_desc">%s reps here</string>
+    <string name="kuma3_xp_trophy_level">Level %d</string>
+    <string name="kuma3_xp_trophy_level_desc">Reach level %d</string>
+    <string name="kuma3_xp_trophy_perfect">Clean sweep</string>
+    <string name="kuma3_xp_trophy_perfect_desc">Finish a sitting of 20+ reps</string>
+    <string name="kuma3_xp_trophy_boss">Boss slayer</string>
+    <string name="kuma3_xp_trophy_boss_desc">Beat a boss card</string>
+    <string name="kuma3_xp_trophy_boss10">Boss hunter</string>
+    <string name="kuma3_xp_trophy_boss10_desc">Beat 10 boss cards</string>
+    <string name="kuma3_xp_win_boss_defeated">👑 Boss defeated!</string>
+    <string name="kuma3_xp_win_boss_defeated_msg">Triple XP: +%d.</string>
+    <string name="kuma3_xp_win_boss_won">👑 The boss won this round</string>
+    <string name="kuma3_xp_win_boss_won_msg">Triple XP anyway: +%d. It comes back later today.</string>
+    <string name="kuma3_xp_win_combo">%d combo!</string>
+    <string name="kuma3_xp_win_combo_msg">%d in a row. Keep going!</string>
+    <string name="kuma3_xp_win_record">New record!</string>
+    <string name="kuma3_xp_win_record_msg">Best combo ever: %d and counting.</string>
+    <string name="kuma3_xp_win_streak_more">Another day in a row. Keep it going!</string>
+    <string name="kuma3_xp_win_streak_first">Day 1. Come back tomorrow!</string>
+    <string name="kuma3_xp_win_goal">Daily goal done!</string>
+    <string name="kuma3_xp_win_goal_msg">Overtime: every rep now gives 1.5× XP.</string>
+    <string name="kuma3_xp_win_quest">Quest complete!</string>
+    <string name="kuma3_xp_win_level">Level %d!</string>
+    <string name="kuma3_xp_win_level_msg">Keep the combo going.</string>
+    <string name="kuma3_xp_speed_bonus">⏱ Speed bonus</string>
+    <string name="kuma3_xp_speed_bonus_msg">Show the answer before the green line runs out (%1$d s), then Good or Easy, for %2$d points instead of %3$d. Again and Hard still count: grade honestly.</string>
+    <string name="kuma3_xp_boss_card">👑 BOSS CARD</string>
+    <string name="kuma3_xp_boss_card_msg">Failed %d×: ×3 XP on this card, whatever you press.</string>
+    <string name="kuma3_xp_said">+%1$d XP, combo %2$d</string>
+    <string name="kuma3_xp_said_broken">Combo of %1$d broken. +%2$d XP, combo %3$d</string>
+    <string name="kuma3_xp_combo_broken">COMBO BROKEN ×%d</string>
+    <string name="kuma3_xp_bar_to_goal">%d to goal</string>
+    <string name="kuma3_xp_bar_goal_met">goal ✓</string>
+    <string name="kuma3_xp_bar_left">%d left</string>
+    <string name="kuma3_xp_bar_combo">combo %d</string>
+    <string name="kuma3_xp_bar_said_to_goal">%d reps to the daily goal</string>
+    <string name="kuma3_xp_bar_said_goal_met">Daily goal met</string>
+    <string name="kuma3_xp_bar_said_left">, %d cards left</string>
+    <string name="kuma3_xp_bar_said_rest">, streak %1$d days, level %2$d, combo %3$d. Opens the daily quests.</string>
+    <string name="kuma3_xp_close">Close</string>
+    <string name="kuma3_xp_quests_title">Daily Quests</string>
+    <string name="kuma3_xp_quests_hint">Each quest: +%1$d XP · %2$d XP total · level %3$d · best combo today %4$d · best ever %5$d · daily goal %6$d reps</string>
+    <string name="kuma3_xp_trophies">Trophies</string>
+    <string name="kuma3_xp_more">More</string>
+    <string name="kuma3_xp_statistics">Statistics</string>
+    <string name="kuma3_xp_trophies_title">Trophies · %1$d of %2$d</string>
+    <string name="kuma3_xp_today">Today</string>
+    <string name="kuma3_xp_reps_of_goal">%1$d/%2$d reps</string>
+    <string name="kuma3_xp_streak">Streak</string>
+    <string name="kuma3_xp_longest_streak">Longest streak</string>
+    <string name="kuma3_xp_best_combo_ever">Best combo ever</string>
+    <string name="kuma3_xp_level">Level</string>
+    <string name="kuma3_xp_level_xp">%1$d (%2$d XP)</string>
+    <string name="kuma3_xp_total_reps">Total reps</string>
+    <string name="kuma3_xp_days_studied">Days studied</string>
+    <string name="kuma3_xp_devices">Devices</string>
+    <string name="kuma3_xp_30_days_ago">30 days ago</string>
+    <string name="kuma3_xp_today_lower">today</string>
+    <string name="kuma3_xp_on">on</string>
+    <string name="kuma3_xp_off">off</string>
+    <string name="kuma3_xp_setting_sounds">Game sounds: %s</string>
+    <string name="kuma3_xp_setting_vibration">Vibration: %s</string>
+    <string name="kuma3_xp_setting_crt">Retro CRT screen: %s</string>
+    <string name="kuma3_xp_setting_goal">Daily goal: %d reps</string>
+    <string name="kuma3_xp_setting_speed">Speed bonus time: %d s</string>
+    <string name="kuma3_xp_settings_title">Anki XP Settings</string>
+    <string name="kuma3_xp_goal_title">Daily goal (reps)</string>
+    <string name="kuma3_xp_report_reps">Reps</string>
+    <string name="kuma3_xp_report_xp">XP earned</string>
+    <string name="kuma3_xp_report_best_combo">Best combo</string>
+    <string name="kuma3_xp_report_record">%d (record!)</string>
+    <string name="kuma3_xp_report_correct">Correct</string>
+    <string name="kuma3_xp_report_average">Average answer</string>
+    <string name="kuma3_xp_report_time">Time</string>
+    <string name="kuma3_xp_minutes">%d min</string>
+    <string name="kuma3_xp_report_goal_today">goal %1$d/%2$d today</string>
+    <string name="kuma3_xp_report_title">Session report</string>
+    <string name="kuma3_xp_report_well_done">✔ Well done</string>
+    <string name="kuma3_xp_player">Player</string>
+    <string name="kuma3_xp_decks">Decks</string>
+    <string name="kuma3_xp_goal_progress">Goal %1$d/%2$d</string>
+    <string name="kuma3_xp_quests_link">Quests %1$d/%2$d ▸</string>
+    <string name="kuma3_xp_trophies_link">Trophies ▸</string>
+    <string name="kuma3_xp_glance_retention">retention, last 30 days</string>
+    <string name="kuma3_xp_glance_no_reviews">no reviews yet</string>
+    <string name="kuma3_xp_glance_target_below">target %d%% · below</string>
+    <string name="kuma3_xp_glance_target_met">target %d%% · on target</string>
+    <string name="kuma3_xp_glance_title">At a glance</string>
+    <string name="kuma3_xp_glance_due_today">due today</string>
+    <string name="kuma3_xp_glance_due_tomorrow">due tomorrow</string>
+    <string name="kuma3_xp_glance_studied">studied today</string>
+    <string name="kuma3_xp_glance_level">level</string>
+    <string name="kuma3_xp_glance_xp_today">XP today</string>
+    <string name="kuma3_xp_glance_best_combo">best combo %d</string>
+    <string name="kuma3_xp_glance_day_streak">day streak</string>
+    <string name="kuma3_xp_glance_longest">longest %d</string>
+    <string name="kuma3_xp_glance_your_longest">your longest</string>
+    <string name="kuma3_xp_glance_goal">daily goal</string>
+    <string name="kuma3_xp_glance_goal_done">done today</string>
+    <string name="kuma3_xp_glance_reps_to_go">%d reps to go</string>
+    <string name="kuma3_xp_glance_all_decks">All decks, every device</string>
+    <string name="kuma3_xp_please_wait">Please wait...</string>
+    <plurals name="kuma3_xp_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="kuma3_xp_streak_title">
+        <item quantity="one">🔥 %d-day streak</item>
+        <item quantity="other">🔥 %d-day streak</item>
+    </plurals>
+    <plurals name="kuma3_xp_decks_done">
+        <item quantity="one">▸ %d deck done for today</item>
+        <item quantity="other">▸ %d decks done for today</item>
+    </plurals>
+    <plurals name="kuma3_xp_decks_done_hide">
+        <item quantity="one">▾ Hide %d deck done for today</item>
+        <item quantity="other">▾ Hide %d decks done for today</item>
+    </plurals>
+    <plurals name="kuma3_xp_seconds_left">
+        <item quantity="one">%d Second Remaining</item>
+        <item quantity="other">%d Seconds Remaining</item>
+    </plurals>
+    <plurals name="kuma3_xp_minutes_left">
+        <item quantity="one">%d Minute Remaining</item>
+        <item quantity="other">%d Minutes Remaining</item>
+    </plurals>
+
+    <!-- leaderboard (com.ichi2.anki.leaderboard) -->
+    <string name="kuma3_lb_rank">Rank</string>
+    <string name="kuma3_lb_username">Username</string>
+    <string name="kuma3_lb_reviews_today">Reviews today</string>
+    <string name="kuma3_lb_reviews">Reviews</string>
+    <string name="kuma3_lb_minutes_today">Minutes today</string>
+    <string name="kuma3_lb_time">Time</string>
+    <string name="kuma3_lb_streak">Streak</string>
+    <string name="kuma3_lb_past_31_days">Past 31 days</string>
+    <string name="kuma3_lb_retention">Retention %</string>
+    <string name="kuma3_lb_retention_short">Ret. %</string>
+    <string name="kuma3_lb_country">Country</string>
+    <string name="kuma3_lb_loading">Leaderboard…</string>
+    <string name="kuma3_lb_username_hint">Leaderboard username</string>
+    <string name="kuma3_lb_password_hint">Password</string>
+    <string name="kuma3_lb_sign_in_message">Sign in with the account of the Leaderboard add-on. Your review counts are then uploaded after each sync and when you leave the reviewer.</string>
+    <string name="kuma3_lb_sign_in">Sign in</string>
+    <string name="kuma3_lb_signing_in">Signing in…</string>
+    <string name="kuma3_lb_group_to_show">Group to show</string>
+    <string name="kuma3_lb_refresh">Refresh</string>
+    <string name="kuma3_lb_options">Options</string>
+    <string name="kuma3_lb_change_group">Change group</string>
+    <string name="kuma3_lb_users_home">Users on the home screen: %d</string>
+    <string name="kuma3_lb_focus">Focus on me: %s</string>
+    <string name="kuma3_lb_medals">League medals next to names: %s</string>
+    <string name="kuma3_lb_upload">Upload when leaving reviews: %s</string>
+    <string name="kuma3_lb_sign_out">Sign out</string>
+    <string name="kuma3_lb_signed_in_as">Signed in as %s</string>
+    <string name="kuma3_lb_users_home_title">Users on the home screen</string>
+    <string name="kuma3_lb_users_home_message">How many rows the board below the decks shows (1 to %d).</string>
+
+    <!-- deck list boxes, heatmap, RWKV forecast, lofi, reviewer -->
+    <string name="kuma3_box_activity">Activity</string>
+    <string name="kuma3_box_rwkv_recall">RWKV recall</string>
+    <string name="kuma3_heatmap_six_months">6 months</string>
+    <string name="kuma3_heatmap_month">Month</string>
+    <string name="kuma3_heatmap_today">Today</string>
+    <string name="kuma3_heatmap_daily_average">Daily average</string>
+    <string name="kuma3_heatmap_days_learned">Days learned</string>
+    <string name="kuma3_heatmap_longest_streak">Longest streak</string>
+    <string name="kuma3_heatmap_current_streak">Current streak</string>
+    <string name="kuma3_heatmap_no_reviews_on">No reviews on %s</string>
+    <string name="kuma3_heatmap_nothing_due_on">Nothing due on %s</string>
+    <string name="kuma3_forecast_below_target">%d below target</string>
+    <string name="kuma3_forecast_ready">%d ready</string>
+    <string name="kuma3_forecast_waiting">%d waiting</string>
+    <string name="kuma3_forecast_below_minimum">%d below minimum</string>
+    <string name="kuma3_forecast_close">%d close</string>
+    <string name="kuma3_forecast_safe">%d safe</string>
+    <string name="kuma3_forecast_if_you_stop">If you stop now: </string>
+    <string name="kuma3_forecast_in_1h">+%d in 1 h</string>
+    <string name="kuma3_forecast_in_3h">+%d in 3 h</string>
+    <string name="kuma3_forecast_by_tomorrow">%d by tomorrow</string>
+    <string name="kuma3_forecast_with_minimum"> (%d with minimum)</string>
+    <string name="kuma3_forecast_graph_caption">RWKV recall now · red line = desired retention</string>
+    <string name="kuma3_lofi">Lofi</string>
+    <string name="kuma3_lofi_tooltip">Lofi (long-press: options)</string>
+    <string name="kuma3_lofi_tooltip_track">Lofi: %s</string>
+    <string name="kuma3_lofi_nothing_playing">Nothing playing</string>
+    <string name="kuma3_lofi_volume">Volume</string>
+    <string name="kuma3_lofi_next">Next track</string>
+    <string name="kuma3_lofi_downloads">Downloads…</string>
+    <string name="kuma3_lofi_pause">Pause</string>
+    <string name="kuma3_lofi_play">Play</string>
+    <string name="kuma3_lofi_nothing_downloaded">Nothing downloaded yet</string>
+    <string name="kuma3_lofi_source_chillhop">Chillhop (stream)</string>
+    <string name="kuma3_lofi_source_lofigirl">Lofi Girl (stream)</string>
+    <string name="kuma3_lofi_source_downloaded">Downloaded (offline)</string>
+    <string name="kuma3_lofi_source_folder">My folder</string>
+    <string name="kuma3_lofi_downloaded">Downloaded</string>
+    <string name="kuma3_lofi_download_chillhop">%d Chillhop tracks</string>
+    <string name="kuma3_lofi_download_lofigirl">%d Lofi Girl tracks</string>
+    <string name="kuma3_lofi_download_title">Download for offline (%d downloaded)</string>
+    <string name="kuma3_lofi_downloading">%1$d tracks downloading. Then pick “%2$s”.</string>
+    <string name="kuma3_lofi_delete_downloads">Delete downloads</string>
+    <string name="kuma3_undo_nothing_left">Nothing left to undo in this review</string>
+    <string name="kuma3_type_in_card">To type in this card, turn on “%s”</string>
+    <string name="kuma3_turn_on">Turn on</string>
+    <string name="kuma3_syncing_media">Syncing media...</string>
+    <plurals name="kuma3_heatmap_reviews">
+        <item quantity="one">%s review</item>
+        <item quantity="other">%s reviews</item>
+    </plurals>
+    <plurals name="kuma3_heatmap_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="kuma3_heatmap_reviews_on">
+        <item quantity="one">%1$s review on %2$s</item>
+        <item quantity="other">%1$s reviews on %2$s</item>
+    </plurals>
+    <plurals name="kuma3_heatmap_due_on">
+        <item quantity="one">%1$s card due on %2$s</item>
+        <item quantity="other">%1$s cards due on %2$s</item>
+    </plurals>
+    <!-- Local crash log (kuma3/CrashLog.kt) -->
+    <string name="kuma3_crash_title">kuma3 closed unexpectedly</string>
+    <string name="kuma3_crash_message">A crash log was saved. You can copy it or share it so it can be fixed.</string>
+    <string name="kuma3_crash_copy" maxLength="41">Copy</string>
+    <string name="kuma3_crash_share" maxLength="41">Share</string>
+    <string name="kuma3_crash_close" maxLength="41">Close</string>
+    <string name="kuma3_crash_copied">Crash log copied</string>
+    <string name="kuma3_crash_copy_failed">Could not copy the crash log</string>
+    <string name="kuma3_crash_none">No crash saved</string>
+    <string name="kuma3_crash_share_failed">Could not share the crash log</string>
+    <string name="kuma3_crash_log_entry">Crash log</string>
+    <string name="kuma3_rwkv_log_title">RWKV could not load</string>
+    <string name="kuma3_rwkv_log_message">Decks with RWKV-Instant order show no reviews until RWKV loads (turn that order off in the deck options to review by due date). An RWKV log was saved: copy it or share it with whoever helps you with kuma3, so it can be fixed.</string>
+    <string name="kuma3_rwkv_reviews_waiting">RWKV is not ready yet: this deck\'s reviews appear when it is.</string>
+    <string name="kuma3_rwkv_reviews_failed">RWKV could not load: this deck shows no reviews. Turn off RWKV-Instant order in the deck options to review by due date.</string>
+</resources>

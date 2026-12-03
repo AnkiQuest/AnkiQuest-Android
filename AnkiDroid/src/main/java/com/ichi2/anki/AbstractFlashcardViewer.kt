@@ -58,6 +58,7 @@ import androidx.annotation.IdRes
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import androidx.core.net.toFile
 import androidx.core.net.toUri
@@ -118,6 +119,7 @@ import com.ichi2.anki.dialogs.TtsPlaybackErrorDialog
 import com.ichi2.anki.dialogs.TtsVoicesDialogFragment
 import com.ichi2.anki.dialogs.tags.TagsDialogFactory
 import com.ichi2.anki.dialogs.tags.TagsDialogListener
+import com.ichi2.anki.kuma3.Kuma3Settings
 import com.ichi2.anki.libanki.Card
 import com.ichi2.anki.libanki.CardId
 import com.ichi2.anki.libanki.Collection
@@ -169,6 +171,7 @@ import com.ichi2.utils.usesDangerousScheme
 import com.squareup.seismic.ShakeDetector
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
 import java.io.UnsupportedEncodingException
@@ -787,7 +790,13 @@ abstract class AbstractFlashcardViewer :
 
     open fun undo(): Job =
         launchCatchingTask {
-            undoAndShowSnackbar(duration = Reviewer.ACTION_SNACKBAR_TIME)
+            // kuma3: choosing the deck happened before this review; undoing it here would silently switch decks
+            if (withCol { undoStatus().undo } == TR.browsingSelectDeck()) {
+                showSnackbar(getString(R.string.kuma3_undo_nothing_left), Snackbar.LENGTH_LONG)
+                return@launchCatchingTask
+            }
+            // kuma3: long enough to read what was undone (the reviewer's other messages stay short)
+            undoAndShowSnackbar(duration = Snackbar.LENGTH_LONG)
         }
 
     private fun finishNoStorageAvailable() {
@@ -1155,8 +1164,12 @@ abstract class AbstractFlashcardViewer :
         }
         val after = Runnable { flipCardLayout!!.visibility = View.GONE }
 
-        // hide "Show Answer" button
-        if (animationDisabled()) {
+        // hide "Show Answer" button (it lies over the answer buttons, which are visible as it fades)
+        if (animationDisabled() || !Kuma3Settings.answerFade) {
+            // a Show answer tapped while hideEaseButtons' fade-in still runs: its end action would hide the
+            // answer buttons just shown (with the fade, starting the fade-out cancels it)
+            flipCardLayout!!.animate().cancel()
+            flipCardLayout!!.alpha = 1f
             after.run()
         } else {
             flipCardLayout!!.alpha = 1f
@@ -1281,6 +1294,24 @@ abstract class AbstractFlashcardViewer :
             return
         }
         recreateWebView()
+    }
+
+    /**
+     * kuma3: a text box of the card's own can't get the keyboard while "Type answer into the card" is off (the card
+     * can't take focus then). After a few taps on one, offer to turn the setting on; it applies at once.
+     */
+    private var textBoxTaps = 0
+
+    private fun cardTextBoxTapped() {
+        if (typeAnswer?.useInputTag != false || ++textBoxTaps != 3) return
+        showSnackbar(getString(R.string.kuma3_type_in_card, getString(R.string.use_input_tag)), Snackbar.LENGTH_INDEFINITE) {
+            setAction(R.string.kuma3_turn_on) {
+                sharedPrefs().edit { putBoolean(getString(R.string.use_input_tag_key), true) }
+                typeAnswer = createInstance(sharedPrefs())
+                webView?.isFocusableInTouchMode = true
+                webView?.requestFocus()
+            }
+        }
     }
 
     protected open fun recreateWebView() {
@@ -1565,12 +1596,43 @@ abstract class AbstractFlashcardViewer :
         }
     }
 
+    /** The page head (template, note type CSS, scripts) the card WebView has loaded, see [loadContentIntoCard]. */
+    private var loadedHead: Pair<WebView, String>? = null
+
     private fun loadContentIntoCard(
         card: WebView?,
         content: String,
     ) {
         if (card != null) {
             card.settings.mediaPlaybackRequiresUserGesture = cardMediaPlayer.config?.autoplay != true
+            // kuma3: same head as the page already loaded -> swap the body only (card.js kuma3Swap), as desktop
+            // Anki does. A full load parsed the note type's CSS and scripts again on every side of every card
+            // (~85 ms on a Tab S7+ with the Migaku pitch-accent script).
+            val bodyAt = content.indexOf(BODY_OPEN)
+            val classEnd = if (bodyAt < 0) -1 else content.indexOf('"', bodyAt + BODY_OPEN.length)
+            val contentAt = if (classEnd < 0) -1 else content.indexOf(CONTENT_OPEN, classEnd)
+            val endAt = content.lastIndexOf("</div>")
+            val client = webViewClient
+            if (contentAt > 0 && endAt > contentAt && client != null && client.isLoaded &&
+                loadedHead?.let { (view, head) -> view === card && head.length == bodyAt && content.startsWith(head) } == true
+            ) {
+                val cls = content.substring(bodyAt + BODY_OPEN.length, classEnd)
+                val body = content.substring(contentAt + CONTENT_OPEN.length, endAt)
+                client.swapStarted()
+                card.evaluateJavascript(
+                    "typeof kuma3Swap == 'function' ? kuma3Swap(${JSONObject.quote(cls)}, ${JSONObject.quote(body)}) : 'reload'",
+                ) { result ->
+                    if (result == "\"ok\"") {
+                        client.swapped(card)
+                    } else {
+                        Timber.w("card swap failed (%s): full load", result)
+                        loadedHead = null
+                        loadContentIntoCard(card, content)
+                    }
+                }
+                return
+            }
+            loadedHead = if (bodyAt > 0) card to content.take(bodyAt) else null
             card.loadDataWithBaseURL(
                 PostRequestBridge.BASE_URL,
                 content,
@@ -2050,7 +2112,10 @@ abstract class AbstractFlashcardViewer :
                 val scrollParent = findScrollParent(this)
                 scrollParent?.requestDisallowInterceptTouchEvent(true)
             }
-            return super.onTouchEvent(event)
+            return super.onTouchEvent(event).also {
+                // kuma3: a tap on a text box in the card
+                if (event.action == MotionEvent.ACTION_UP && hitTestResult.type == HitTestResult.EDIT_TEXT_TYPE) cardTextBoxTapped()
+            }
         }
 
         override fun onOverScrolled(
@@ -2392,6 +2457,14 @@ abstract class AbstractFlashcardViewer :
         private var pageFinishedFired = true
         private val pageRenderStopwatch = Stopwatch.init("page render")
 
+        /** The last page load has finished (a body swap needs its card.js). */
+        val isLoaded get() = pageFinishedFired
+
+        fun swapStarted() = pageRenderStopwatch.reset()
+
+        /** A body swap is done: what a page load's end does ([onPageFinished]). */
+        fun swapped(view: WebView) = finished(view, "swap")
+
         @Deprecated("Deprecated in Java") // still needed for API 23
         override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
             Timber.d("Obtained URL from card: '%s'", url)
@@ -2670,6 +2743,13 @@ abstract class AbstractFlashcardViewer :
                 return
             }
             pageFinishedFired = true
+            finished(view, url)
+        }
+
+        private fun finished(
+            view: WebView,
+            url: String,
+        ) {
             pageRenderStopwatch.logElapsed()
             Timber.d("Java onPageFinished triggered: %s", url)
             // onPageFinished will be called multiple times if the WebView redirects by setting window.location.href
@@ -2776,6 +2856,9 @@ abstract class AbstractFlashcardViewer :
         } ?: throw IllegalArgumentException("unhandled request: $uri")
 
     companion object {
+        private const val BODY_OPEN = "<body class=\""
+        private const val CONTENT_OPEN = "<div id=\"content\" dir=\"auto\">"
+
         /**
          * Result codes that are returned when this activity finishes.
          */

@@ -1068,6 +1068,12 @@ class CardBrowserFragment :
         cardsAdapter.refreshRows()
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Search update flows can be missed while the note editor is open.
+        cardsAdapter.refreshRows()
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         if (::cardsListView.isInitialized) {

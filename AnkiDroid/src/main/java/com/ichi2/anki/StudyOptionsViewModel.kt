@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.ichi2.anki
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import anki.collection.OpChanges
@@ -100,6 +101,32 @@ class StudyOptionsViewModel :
             undoableOp<OpChanges> { sched.unburyDeck(deckId) }
         }
 
+    /** The note to show if the preset has RWKV-Instant order and RWKV is not ready; else null. */
+    @StringRes
+    private fun Collection.rwkvInstantNotReady(configId: Long): Int? =
+        try {
+            if (!backend.getDeckConfig(configId).config.rwkvReviewInstantOrderEnabled) {
+                null
+            } else {
+                // the status call RwkvOffline's poller makes; a status that cannot be read is a failed load
+                val status =
+                    try {
+                        backend.rwkvOfflineInstantPassStep(restart = false, statusOnly = true)
+                    } catch (e: Exception) {
+                        Timber.w(e, "RWKV status not read for the deck overview")
+                        null
+                    }
+                when {
+                    status?.available == true -> null
+                    status == null || status.buildError.isNotEmpty() || RwkvOffline.gaveUp -> R.string.kuma3_rwkv_reviews_failed
+                    else -> R.string.kuma3_rwkv_reviews_waiting
+                }
+            }
+        } catch (e: Exception) {
+            Timber.w(e, "RWKV state not read for the deck overview")
+            null
+        }
+
     /**
      * See https://github.com/ankitects/anki/blob/b05c9d15986ab4e33daa2a47a947efb066bb69b6/qt/aqt/overview.py#L226-L272
      */
@@ -117,6 +144,11 @@ class StudyOptionsViewModel :
             buriedReview = tree.reviewCount - study.reviewCardsAvailable
         }
         val isDynamic = study.kind == DeckKind.Filtered
+        // kuma3: with RWKV-Instant order a review is queued only once RWKV has scored it (fork
+        // build 119), while the deck list falls back to due dates: that difference is not burying.
+        // The queue takes its order from the selected deck's preset (sort_options in the backend).
+        val rwkvReviewsNote = if (buriedReview > 0 && !isDynamic) rwkvInstantNotReady(deck.conf) else null
+        if (rwkvReviewsNote != null) buriedReview = 0
         val description =
             if (isDynamic) {
                 null
@@ -136,6 +168,7 @@ class StudyOptionsViewModel :
                 buriedNew = buriedNew,
                 buriedLearning = buriedLearning,
                 buriedReview = buriedReview,
+                rwkvReviewsNote = rwkvReviewsNote,
                 totalNewCards = sched.totalNewForCurrentDeck(),
                 numberOfCardsInDeck = study.cardCount,
             )
@@ -186,6 +219,8 @@ class DeckStudyData(
     val buriedNew: Int,
     val buriedLearning: Int,
     val buriedReview: Int,
+    /** kuma3: why the deck's reviews are not queued (RWKV has not scored them), or null. */
+    @StringRes val rwkvReviewsNote: Int?,
     val totalNewCards: Int,
     val numberOfCardsInDeck: Int,
 ) {

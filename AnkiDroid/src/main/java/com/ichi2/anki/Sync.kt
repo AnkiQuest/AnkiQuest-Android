@@ -28,6 +28,7 @@ import com.ichi2.anki.sync.fullUploadOrDownload
 import com.ichi2.anki.sync.syncCollection
 import com.ichi2.anki.ui.internationalization.sentenceCase
 import com.ichi2.anki.worker.SyncMediaWorker
+import com.ichi2.anki.xp.XpProgress
 import com.ichi2.preferences.VersatileTextWithASwitchPreference
 import com.ichi2.utils.NetworkUtils
 import com.ichi2.utils.dismissSafely
@@ -221,6 +222,8 @@ private suspend fun handleNormalSync(
             val message = if (syncMedia) CommonString.col_synced_media_in_background else CommonString.sync_database_acknowledge
             deckPicker.showSyncLogMessage(message, output.serverMessage)
             deckPicker.refreshState()
+            com.ichi2.anki.leaderboard.Leaderboard
+                .uploadAfterSync(deckPicker)
             if (syncMedia) {
                 SyncMediaWorker.start(deckPicker, auth2, mediaNetworkType)
             }
@@ -378,10 +381,24 @@ suspend fun monitorMediaSync(deckPicker: DeckPicker) {
                 }.setNegativeButton(TR.syncAbortButton()) { _, _ ->
                     isAborted = true
                     cancelMediaSync(backend)
-                }.show()
+                }.apply { XpProgress.dress(this, deckPicker.getString(R.string.kuma3_syncing_media)) } // kuma3: an XP progress window with Anki XP
+                .show()
         }
 
-    fun showMessage(msg: String) = deckPicker.showSnackbar(msg, Snackbar.LENGTH_SHORT)
+    // kuma3: the loop below runs on IO, so views are touched on the main thread (on Android 17 the first
+    // setMessage threw, which showed "Media sync failed." while the media sync carried on)
+    suspend fun showMessage(msg: String) = withContext(Dispatchers.Main) { deckPicker.showSnackbar(msg, Snackbar.LENGTH_SHORT) }
+
+    // stop monitoring when the activity is destroyed: the loop below holds the activity
+    withContext(Dispatchers.Main) {
+        deckPicker.lifecycle.addObserver(
+            object : androidx.lifecycle.DefaultLifecycleObserver {
+                override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
+                    scope.cancel()
+                }
+            },
+        )
+    }
 
     scope.launch {
         try {

@@ -342,6 +342,7 @@ class TranslationTest : JvmTest() {
          */
         private val BASELINE_CASE_INSENSITIVE_DUPLICATES =
             setOf(
+                "small", // R.string.html_size_code_small | TR.deckConfigRwkvModelSmall() (fork build 118)
                 // example usages:
                 // "Add field",          // CommonString.model_field_editor_add | TR.fieldsAddField()
                 // "Check media",        // CommonString.check_media

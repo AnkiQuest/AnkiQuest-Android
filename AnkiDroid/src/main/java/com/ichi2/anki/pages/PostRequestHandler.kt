@@ -5,9 +5,12 @@ package com.ichi2.anki.pages
 
 import android.app.Activity
 import androidx.annotation.VisibleForTesting
+import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import anki.collection.OpChanges
+import com.google.protobuf.ByteString
+import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.NoteEditorFragment
@@ -17,13 +20,14 @@ import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.libanki.Collection
 import com.ichi2.anki.libanki.completeTagRaw
 import com.ichi2.anki.libanki.getCsvMetadataRaw
-import com.ichi2.anki.libanki.getDeckConfigsForUpdateRaw
 import com.ichi2.anki.libanki.getDeckNamesRaw
 import com.ichi2.anki.libanki.getFieldNamesRaw
 import com.ichi2.anki.libanki.getImportAnkiPackagePresetsRaw
 import com.ichi2.anki.libanki.getNotetypeNamesRaw
 import com.ichi2.anki.libanki.sched.computeFsrsParamsRaw
 import com.ichi2.anki.libanki.sched.computeOptimalRetentionRaw
+import com.ichi2.anki.libanki.sched.evaluateParamsRaw
+import com.ichi2.anki.libanki.sched.getFsrsNewCardIntervalsRaw
 import com.ichi2.anki.libanki.sched.simulateFsrsReviewRaw
 import com.ichi2.anki.libanki.stats.cardStatsRaw
 import com.ichi2.anki.libanki.stats.getGraphPreferencesRaw
@@ -103,7 +107,7 @@ val collectionMethods =
         "completeTag" to { bytes -> completeTagRaw(bytes) },
         "getFieldNames" to { bytes -> getFieldNamesRaw(bytes) },
         "cardStats" to { bytes -> cardStatsRaw(bytes) },
-        "getDeckConfigsForUpdate" to { bytes -> getDeckConfigsForUpdateRaw(bytes) },
+        "getDeckConfigsForUpdate" to { bytes -> getDeckConfigsForUpdateWithRwkvModel(bytes) },
         "computeOptimalRetention" to { bytes -> computeOptimalRetentionRaw(bytes) },
         "computeFsrsParams" to { bytes -> computeFsrsParamsRaw(bytes) },
         "evaluateParamsLegacy" to { bytes -> evaluateParamsLegacyRaw(bytes) },
@@ -122,10 +126,61 @@ val collectionMethods =
         "getIgnoredBeforeCount" to { bytes -> getIgnoredBeforeCountRaw(bytes) },
         "getRetentionWorkload" to { bytes -> getRetentionWorkloadRaw(bytes) },
         "simulateFsrsWorkload" to { bytes -> simulateFsrsWorkloadRaw(bytes) },
+        // JSchoreels FSRS-7 fork additions used by the deck options page
+        "evaluateParams" to { bytes -> evaluateParamsRaw(bytes) },
+        "rwkvOfflineInstantPassStep" to { bytes -> backend.rwkvOfflineInstantPassStepRaw(input = bytes) },
+        "rwkvOfflineForecast" to { bytes -> backend.rwkvOfflineForecastRaw(input = bytes) },
+        "rwkvOfflineCurveReschedule" to { bytes -> backend.rwkvOfflineCurveRescheduleRaw(input = bytes) },
+        // kuma3: Deck Options' RWKV workload simulation / "Compare RWKV with FSRS"
+        // (the desktop runs these in its Python; here the backend's offline layer)
+        "rwkvWorkloadAvailable" to { bytes -> backend.rwkvOfflineWorkloadAvailableRaw(input = bytes) },
+        "startRwkvWorkload" to { bytes -> backend.rwkvOfflineWorkloadStartRaw(input = bytes) },
+        "cancelRwkvWorkload" to { bytes -> backend.rwkvOfflineWorkloadCancelRaw(input = bytes) },
+        "rwkvWorkloadProgress" to { bytes -> backend.rwkvOfflineWorkloadProgressRaw(input = bytes) },
+        "rwkvWorkloadResult" to { _ ->
+            val out = backend.rwkvOfflineWorkloadResult()
+            when {
+                !out.done -> throw PostRequestBridge.PendingResponseException()
+                out.error.isNotEmpty() -> throw IllegalStateException(out.error)
+                else -> out.result.toByteArray()
+            }
+        },
+        "getFsrsNewCardIntervals" to { bytes -> getFsrsNewCardIntervalsRaw(bytes) },
         // https://github.com/ankitects/anki/pull/4326 -> saveCustomColours should be no-op in mobile clients
         "saveCustomColours" to { bytes -> backendIdentity(bytes) },
         "getCustomColours" to { bytes -> getCustomColoursRaw(bytes) },
-    )
+        // kuma3: the fork's build 118 Deck Options (Session Preview; "Classic view" is a desktop profile setting)
+        "previewStudySession" to { bytes -> backend.previewStudySessionRaw(input = bytes) },
+        "getProfileConfigJson" to { bytes -> getProfileConfigJson(bytes) },
+        "setProfileConfigJson" to { bytes -> setProfileConfigJson(bytes) },
+    ).apply { putAll(SearchStatsExtended.methods) } // kuma3: the statistics page's Search Stats Extended
+
+/**
+ * kuma3: the desktop keeps these in its profile (per device, not synced); here they are app
+ * preferences. A key never set answers JSON null, as the desktop's `profile.get`.
+ */
+private const val PROFILE_CONFIG_PREFIX = "kuma3ProfileConfig_"
+
+private fun getProfileConfigJson(bytes: ByteArray): ByteArray {
+    val key =
+        anki.generic.String
+            .parseFrom(bytes)
+            .`val`
+    val json = AnkiDroidApp.sharedPrefs().getString(PROFILE_CONFIG_PREFIX + key, null) ?: "null"
+    return anki.generic.Json
+        .newBuilder()
+        .setJson(ByteString.copyFromUtf8(json))
+        .build()
+        .toByteArray()
+}
+
+private fun setProfileConfigJson(bytes: ByteArray): ByteArray {
+    val request = anki.frontend.SetSettingJsonRequest.parseFrom(bytes)
+    AnkiDroidApp.sharedPrefs().edit {
+        putString(PROFILE_CONFIG_PREFIX + request.key, request.valueJson.toStringUtf8())
+    }
+    return byteArrayOf()
+}
 
 suspend fun handleCollectionPostRequest(
     methodName: String,

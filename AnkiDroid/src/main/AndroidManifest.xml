@@ -29,6 +29,8 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage"/>
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- kuma3: in-app updates (com.ichi2.anki.kuma3.Kuma3Update) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Necessary for recording audio in a WebView -->
@@ -38,6 +40,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- kuma3 Lofi: music in the background -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Disabled on Play Store -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
@@ -101,8 +105,11 @@
         android:name="com.ichi2.anki.AnkiDroidApp"
         android:label="@string/app_name"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/kuma3_backup_rules"
+        android:dataExtractionRules="@xml/kuma3_data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
+        android:banner="@drawable/kuma3_tv_banner"
         android:windowSoftInputMode="adjustResize"
         android:usesCleartextTraffic="true"
         android:largeHeap="true"
@@ -131,6 +138,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+                <!-- kuma3: listed on Android/Google TV too -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <!-- Match local imports by extension.
                  NOTE: when pathPattern is used, host and scheme must also be specified. -->
@@ -243,6 +252,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- kuma3: open one of its screens for another app (kuma3 Skins), see kuma3/Kuma3Screens.kt. Only apps
+             with the database permission (Skins has it); IntentHandler takes the action only through this alias. -->
+        <activity-alias
+            android:name="com.ichi2.anki.kuma3.Kuma3ScreenEntry"
+            android:targetActivity="com.ichi2.anki.IntentHandler"
+            android:exported="true"
+            android:permission="${applicationId}.permission.READ_WRITE_DATABASE"
+            >
+            <intent-filter>
+                <action android:name="com.ichi2.anki.kuma3.OPEN_SCREEN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
         <activity
             android:name="com.ichi2.anki.DeckPicker"
             android:theme="@style/Theme.AnkiDroid.Launcher"

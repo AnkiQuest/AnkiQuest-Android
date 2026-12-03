@@ -21,6 +21,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.net.HttpURLConnection.HTTP_ACCEPTED
 import java.net.HttpURLConnection.HTTP_ENTITY_TOO_LARGE
 import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import java.net.HttpURLConnection.HTTP_OK
@@ -102,6 +103,8 @@ class PostRequestBridge(
         val (status, body) =
             try {
                 HTTP_OK to handler.handlePostRequest(request.uri, request.body)
+            } catch (_: PendingResponseException) {
+                HTTP_ACCEPTED to ByteArray(0)
             } catch (e: Exception) {
                 // a handler may be canceled while the request isn't, e.g. by a timeout
                 if (e is CancellationException) currentCoroutineContext().ensureActive()
@@ -160,6 +163,9 @@ class PostRequestBridge(
                 }
         }
     }
+
+    /** kuma3: the request's work is still running: answered with 202, which the page polls again. */
+    class PendingResponseException : Exception()
 
     companion object {
         /**

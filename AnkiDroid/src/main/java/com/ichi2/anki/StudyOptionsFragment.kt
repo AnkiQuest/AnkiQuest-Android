@@ -151,6 +151,8 @@ class StudyOptionsFragment :
         }
         setupContentInsets(view)
         viewModel.flowOfState.collectInViewLifecycle(Lifecycle.State.STARTED, ::rebuildUi)
+        // kuma3: the reviews arrive when RWKV is ready (see DeckStudyData.rwkvReviewsWaiting)
+        RwkvOffline.ready.collectInViewLifecycle { refreshInterface() }
         observeMessages(viewModel.pendingErrors, viewModel::errorShown) { error ->
             requireActivity().showException(error)?.awaitDismissal()
         }
@@ -455,7 +457,12 @@ class StudyOptionsFragment :
         reviewCountText.text = data.revCardsToday.toString()
 
         // set bury numbers
-        buryInfoLabel.isVisible = data.hasBuriedCards
+        buryInfoLabel.isVisible = data.hasBuriedCards || data.rwkvReviewsNote != null
+        buryInfoLabel.text =
+            listOfNotNull(
+                data.rwkvReviewsNote?.let { getString(it) },
+                TR.studyingCountsDiffer().takeIf { data.hasBuriedCards },
+            ).joinToString("\n")
 
         fun TextView.updateBuryText(count: Int) {
             this.isVisible = deckInfoLayout.isVisible && count > 0
@@ -575,7 +582,9 @@ class StudyOptionsFragment :
         changes: OpChanges,
         handler: Any?,
     ) {
-        if (activity != null) {
+        // hidden behind the reviewer (tablet layout) it refreshes in onResume: its due tree re-scored every RWKV
+        // card after each answer
+        if (isResumed) {
             refreshInterface()
         }
     }
