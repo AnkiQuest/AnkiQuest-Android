@@ -120,6 +120,22 @@ class AnkiquestApiContractTest : RobolectricTest() {
         }
 
     @Test
+    fun `a shared note belongs to its recipient's authenticated activity`() =
+        runBlocking {
+            val token = "recipient-test-token"
+            AnkiDroidApp.sharedPrefs().edit {
+                putString(Ankiquest.PREF_USER, "cerro")
+                putString(Ankiquest.PREF_TOKEN, token)
+            }
+            val expected = JSONObject(example("activity_share_note")).getJSONArray("items").getJSONObject(0)
+            val share = AnkiquestFeed.page(account).items.single()
+            assertEquals(expected.getString("sender"), share.sender)
+            assertEquals(expected.getString("body"), share.body)
+            assertEquals(expected.getString("note"), share.note)
+            assertEquals("Bearer $token", server.requests.single { it.path == "/api/activity/cerro" }.authorization)
+        }
+
+    @Test
     fun `activity pages keep global counts and invitation actions`() =
         runBlocking {
             val first = AnkiquestFeed.page(account)
@@ -873,6 +889,7 @@ class AnkiquestApiContractTest : RobolectricTest() {
             path == "/api/capabilities" -> "capabilities"
             uploaded == Uploaded.NOT_YET && path == "/api/leaderboard" -> "leaderboard_locked"
             uploaded == Uploaded.NOT_YET && path == "/api/activity/hill" && method == "GET" -> "activity_locked"
+            path == "/api/activity/cerro" && method == "GET" -> "activity_share_note"
             path == "/api/leaderboard/hidden/hill" -> "leaderboard_hide"
             path == "/api/activity/hill" && method == "GET" ->
                 when (params.firstOrNull { it.startsWith("before=") }) {

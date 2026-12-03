@@ -47,6 +47,8 @@ internal object AnkiquestFeed {
         val reacted: Boolean,
         /** The group a `group_invite` row invites the player to. */
         val group: Long? = null,
+        /** The sender's optional note on this share. */
+        val note: String? = null,
     ) {
         val unread: Boolean get() = readAt == null
 
@@ -239,6 +241,7 @@ internal object AnkiquestFeed {
     /** One row, or null for a row without a usable id. */
     fun item(json: JSONObject): Item? {
         val id = json.positive("id") ?: return null
+        val kind = json.text("kind")
         val replyTo =
             json.optJSONObject("reply_to")?.let { original ->
                 original.text("title") to original.text("body")
@@ -250,7 +253,7 @@ internal object AnkiquestFeed {
             createdAt = json.optLong("created_at"),
             sender = json.text("sender"),
             replied = json.optBoolean("replied"),
-            kind = json.text("kind"),
+            kind = kind,
             readAt = json.positive("read_at"),
             challengeId = json.positive("challenge_id"),
             actionRequired = json.optBoolean("action_required"),
@@ -258,6 +261,7 @@ internal object AnkiquestFeed {
             image = json.text("image").ifEmpty { null },
             reacted = json.optBoolean("reacted"),
             group = json.positive("group"),
+            note = json.text("note").takeIf { kind == "share" && it.isNotBlank() },
         )
     }
 
