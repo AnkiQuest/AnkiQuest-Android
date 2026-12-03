@@ -6,10 +6,12 @@ import android.app.Application
 import android.content.Intent
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import anki.deck_config.DeckConfig
 import com.ichi2.anki.AnkiDroidApp
+import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.DeckPicker
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
@@ -26,6 +28,8 @@ import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.pages.DeckOptions
 import com.ichi2.anki.setIntroductionSlidesShown
 import com.ichi2.testutils.BackupManagerTestUtilities
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Test
@@ -318,15 +322,7 @@ class AnkiquestOptimizeReminderTest : RobolectricTest() {
             ).get()
         advanceRobolectricLooper()
 
-        fun show(): AlertDialog {
-            AnkiquestOptimizeReminderDialog
-                .create(1, Verdict.Remind(Since.STALE, Wording.RWKV))
-                .showNow(host.supportFragmentManager, "optimize")
-            return host.supportFragmentManager.fragments
-                .filterIsInstance<AnkiquestOptimizeReminderDialog>()
-                .single()
-                .dialog as AlertDialog
-        }
+        fun show(): AlertDialog = showReminder(host)
 
         // The message and the three buttons, in the fixture's order.
         val wording = fixture.getJSONObject("wording")
@@ -411,6 +407,61 @@ class AnkiquestOptimizeReminderTest : RobolectricTest() {
         assertEquals(expected.fragmentArgs(), started.fragmentArgs())
         assertEquals(filtered, col.decks.selected(), "the player's selection stays")
         BackupManagerTestUtilities.reset()
+    }
+
+    @Test
+    fun `a choice waiting for the collection is not written to the next account`() {
+        setIntroductionSlidesShown(true)
+        BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
+        signIn("cerro")
+        val host =
+            startActivityControllerNormallyOpenCollectionWithIntent(
+                DeckPicker::class.java,
+                Intent().putExtra(AnkiquestHomeActivity.EXTRA_SKIP_HOME, true),
+            ).get()
+        advanceRobolectricLooper()
+
+        for (button in listOf(AlertDialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE)) {
+            signIn("cerro")
+            val dialog = showReminder(host)
+
+            // The collection read stays pending until the next account has signed in.
+            val held = TestCoroutineScheduler()
+            val previous = CollectionManager.setTestDispatcher(StandardTestDispatcher(held), useReentrantLock = false)
+            try {
+                dialog.getButton(button).performClick()
+                advanceRobolectricLooper()
+                signIn("another-player")
+                assertEquals(State.On, AnkiquestOptimizeReminder.state(), "the next account starts on")
+                held.advanceUntilIdle()
+                advanceRobolectricLooper()
+            } finally {
+                CollectionManager.setTestDispatcher(previous)
+            }
+            assertEquals(State.On, AnkiquestOptimizeReminder.state(), "button $button of the previous account")
+        }
+        BackupManagerTestUtilities.reset()
+    }
+
+    /** Signs [user] in, as the AnkiQuest login does. */
+    private fun signIn(user: String) {
+        val prefs = AnkiDroidApp.sharedPrefs()
+        prefs.edit(commit = true) {
+            putString(Ankiquest.PREF_URL, "https://ankiquest.test")
+            putString(Ankiquest.PREF_USER, user)
+            putString(Ankiquest.PREF_TOKEN, "$user-token")
+        }
+        AnkiquestSettingsSync.switchOwner(prefs)
+    }
+
+    private fun showReminder(host: DeckPicker): AlertDialog {
+        AnkiquestOptimizeReminderDialog
+            .create(1, Verdict.Remind(Since.STALE, Wording.RWKV))
+            .showNow(host.supportFragmentManager, "optimize")
+        return host.supportFragmentManager.fragments
+            .filterIsInstance<AnkiquestOptimizeReminderDialog>()
+            .single()
+            .dialog as AlertDialog
     }
 
     private fun reminder(host: DeckPicker) =
