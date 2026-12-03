@@ -15,7 +15,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.net.URI
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -125,7 +127,7 @@ class AnkiquestArtTest {
                     val target = if (refreshWorks && refreshed) "/fresh" else "/expired"
                     it.responseHeaders.add("Location", target)
                     it.sendResponseHeaders(302, -1)
-                } else if (uri.path == "/fresh") {
+                } else if (uri.path == "/fresh" || (uri.path == "/transient" && requests.size > 1)) {
                     it.sendResponseHeaders(200, release.size.toLong())
                     it.responseBody.write(release)
                 } else {
@@ -176,8 +178,50 @@ class AnkiquestArtTest {
     }
 
     @Test
+    fun `a timeout rate limit or server error is retried once at the original URL`() {
+        for (status in listOf(408, 429, 503)) {
+            withReleaseServer(status, refreshWorks = false) { url, requests ->
+                val source = url.resolve("/transient?asset=poses")
+                assertTrue(downloadRelease(source).contentEquals(release))
+                assertEquals(listOf("/transient?asset=poses", "/transient?asset=poses"), requests.map { it.toString() })
+            }
+        }
+    }
+
+    @Test
+    fun `an interrupted response body is downloaded again`() {
+        // Close in the middle of a chunk so the real HTTP client fails while reading the body.
+        ServerSocket().use { server ->
+            server.bind(InetSocketAddress("127.0.0.1", 0))
+            val paths =
+                CompletableFuture.supplyAsync {
+                    (1..2).map { attempt ->
+                        server.accept().use { socket ->
+                            val reader = socket.getInputStream().bufferedReader()
+                            val path = reader.readLine().split(' ')[1]
+                            while (reader.readLine().isNotEmpty()) {
+                                // Read the request headers before closing the connection.
+                            }
+                            val out = socket.getOutputStream()
+                            if (attempt == 1) {
+                                out.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n10\r\na".toByteArray())
+                            } else {
+                                out.write("HTTP/1.1 200 OK\r\nContent-Length: ${release.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                                out.write(release)
+                            }
+                            path
+                        }
+                    }
+                }
+            val url = URI("http://127.0.0.1:${server.localPort}/release")
+            assertTrue(downloadRelease(url).contentEquals(release))
+            assertEquals(listOf("/release", "/release"), paths.get())
+        }
+    }
+
+    @Test
     fun `a missing redirect target and a second expired redirect stop the download`() {
-        for ((status, attempts) in listOf(404 to 1, 618 to 2)) {
+        for ((status, attempts) in listOf(404 to 1, 408 to 2, 429 to 2, 503 to 2, 618 to 2)) {
             withReleaseServer(status, refreshWorks = false) { url, requests ->
                 val pinned = asset(release)
                 assertThrows<IOException> { AnkiquestArt.fetch(pinned, dir) { downloadRelease(url) } }

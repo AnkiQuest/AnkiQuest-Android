@@ -79,24 +79,25 @@ test("the art poses are downloaded from the pinned release and checked", async t
     await assert.rejects(() => data.pinnedPoses(app, fetched), /pins no SHA-256/);
 });
 
-test("a transient download failure is retried once", async t => {
+test("the pose list retries a timeout, rate limit or server failure at the same URL", async t => {
     const { app, res } = fixture(t);
     const poses = '{"core": ["face", "asleep"]}\n';
     const sha = crypto.createHash("sha256").update(poses).digest("hex");
     fs.writeFileSync(path.join(app, "ankiquest-art.json"), JSON.stringify({ "tag": "art-11", "assets": { "poses.json": sha } }));
-    const downloaded = globalThis.fetch;
-    t.after(() => { globalThis.fetch = downloaded; });
-    let calls = 0;
-    globalThis.fetch = async () => {
-        calls++;
-        if (calls === 1) {
-            return new Response("busy", { status: 503 });
-        }
-        return new Response(poses);
-    };
-    assert.equal(await data.pinnedPoses(app), "art-11");
-    assert.equal(calls, 2);
-    assert.equal(fs.readFileSync(path.join(res, "ankiquest-art/poses.json"), "utf8"), poses);
+    for (const status of [408, 429, 503]) {
+        const urls = [];
+        const fetch = t.mock.method(globalThis, "fetch", async url => {
+            urls.push(String(url));
+            return urls.length === 1 ? new Response("busy", { status }) : new Response(poses);
+        });
+        assert.equal(await data.pinnedPoses(app), "art-11");
+        assert.equal(urls.length, 2);
+        assert.equal(urls[0], urls[1]);
+        const target = path.join(res, "ankiquest-art/poses.json");
+        assert.equal(fs.readFileSync(target, "utf8"), poses);
+        fs.unlinkSync(target);
+        fetch.mock.restore();
+    }
 });
 
 test("the download deadline covers the response body and a dropped transfer is retried once", async t => {

@@ -131,9 +131,11 @@ object AnkiquestArt {
     }
 }
 
-private const val DOWNLOAD_ATTEMPTS = 2
-private const val DOWNLOAD_TIMEOUT_MS = 60_000
+// HttpURLConnection limits connection setup and each idle read separately.
+private const val CONNECT_OR_READ_TIMEOUT_MS = 60_000
 private val SUCCESS_STATUS = 200..299
+private val SERVER_ERROR = 500..599
+private const val TOO_MANY_REQUESTS = 429
 
 // GitHub returns 618 when a cached release redirect leads to an expired ticket.
 private const val EXPIRED_REDIRECT = 618
@@ -147,27 +149,41 @@ private fun freshReleaseUrl(url: URI): URI {
     return URI(base + "?" + (query + "refresh=${UUID.randomUUID()}").joinToString("&"))
 }
 
-internal fun downloadRelease(url: URI): ByteArray {
-    for (attempt in 1..DOWNLOAD_ATTEMPTS) {
-        val requestUrl = if (attempt == 1) url else freshReleaseUrl(url)
-        val connection =
-            (requestUrl.toURL().openConnection() as HttpURLConnection).apply {
-                connectTimeout = DOWNLOAD_TIMEOUT_MS
-                readTimeout = DOWNLOAD_TIMEOUT_MS
-            }
-        try {
-            val status = connection.responseCode
-            if (status in SUCCESS_STATUS) {
-                return connection.inputStream.use { it.readBytes() }
-            }
-            if (status != EXPIRED_REDIRECT) {
-                throw IOException("HTTP $status downloading $url")
-            }
-        } finally {
-            connection.disconnect()
+private class ReleaseHttpError(
+    val status: Int,
+    url: URI,
+) : IOException("HTTP $status downloading $url")
+
+private fun readRelease(url: URI): ByteArray {
+    val connection = url.toURL().openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = CONNECT_OR_READ_TIMEOUT_MS
+        connection.readTimeout = CONNECT_OR_READ_TIMEOUT_MS
+        val status = connection.responseCode
+        if (status !in SUCCESS_STATUS) {
+            throw ReleaseHttpError(status, url)
         }
+        return connection.inputStream.use { it.readBytes() }
+    } finally {
+        connection.disconnect()
     }
-    throw IOException("HTTP $EXPIRED_REDIRECT downloading $url")
+}
+
+internal fun downloadRelease(url: URI): ByteArray {
+    // Only an expired redirect needs a fresh URL. Retry a transient failure once.
+    val retryUrl =
+        try {
+            return readRelease(url)
+        } catch (error: ReleaseHttpError) {
+            when (error.status) {
+                EXPIRED_REDIRECT -> freshReleaseUrl(url)
+                HttpURLConnection.HTTP_CLIENT_TIMEOUT, TOO_MANY_REQUESTS, in SERVER_ERROR -> url
+                else -> throw error
+            }
+        } catch (_: IOException) {
+            url
+        }
+    return readRelease(retryUrl)
 }
 
 /** Writes the pinned release's companion drawables into [resDir]; see [AnkiquestArt]. */
