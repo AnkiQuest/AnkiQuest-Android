@@ -8,6 +8,8 @@ AnkiDroid with [AnkiQuest](https://github.com/AnkiQuest/AnkiQuest-Desktop): stud
 
 **F-Droid.** Each release also builds the APK F-Droid's recipe reproduces, signed with the same key, so F-Droid and GitHub installs update each other. AnkiQuest is not in F-Droid yet.
 
+**Optimize reminder.** When Optimize All Presets in deck options last ran at least 30 days and 1,000 reviews ago, a reminder offers Open deck options, Remind me in a week and Dismiss. For RWKV-Curve and RWKV-Instant presets it says that only their FSRS fallback is optimized and RWKV itself isn't trained. Turn it off with Settings → AnkiQuest → Remind me to optimize presets. A snooze, a dismissal and the switch apply on all your devices.
+
 This release includes the latest AnkiDroid changes. Companion pictures come from [AnkiQuest-Art](https://github.com/AnkiQuest/AnkiQuest-Art).
 
 Installs next to the official AnkiDroid as "AnkiQuest". Log in to AnkiWeb and sync to get your cards, then open Settings → AnkiQuest → Account → Sign in or create account. Later releases are offered inside the app.
