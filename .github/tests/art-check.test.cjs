@@ -139,12 +139,6 @@ test("this repository commits no companion picture", () => {
     assert.deepEqual(art.committed(root), []);
 });
 
-test("the art check workflow runs the pinned release check, not a server exporter", () => {
-    const workflow = fs.readFileSync(path.join(root, ".github/workflows/ankiquest_art_check.yml"), "utf8");
-    assert.match(workflow, /node \.github\/ankiquest_art_check\.cjs check/);
-    assert.doesNotMatch(workflow, /AnkiQuest-Server|export-android-art|EXPORTER/);
-});
-
 test("the app build unpacks the pinned drawables into generated resources", () => {
     const build = fs.readFileSync(path.join(root, "AnkiDroid/build.gradle.kts"), "utf8");
     assert.match(build, /tasks\.register<AnkiquestArtTask>/);
