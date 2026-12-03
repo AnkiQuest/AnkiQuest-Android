@@ -130,8 +130,8 @@ internal object AnkiquestShare {
     fun shareable(kind: String) = kind in SHAREABLE
 
     /**
-     * The Share button for a win's notification: a [win] the server keeps, or for older servers one of
-     * the player's own [notification]s or a [place] they climbed to. Null when the win belongs to an
+     * The Share button for a win's notification: a [win] the server keeps, one of the player's own
+     * [notification]s, or a [place] they climbed to. Null when the win belongs to an
      * account that is no longer signed in. The button carries the account's [scope], so a tap after
      * switching accounts shares nothing. [kind] is the notification's, for the picture's art.
      */

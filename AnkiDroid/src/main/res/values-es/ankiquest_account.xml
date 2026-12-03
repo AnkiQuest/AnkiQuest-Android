@@ -25,7 +25,6 @@
     <string name="ankiquest_provider_unlinked">Sin vincular. Toca para vincular.</string>
     <string name="ankiquest_provider_unlink_confirm">¿Desvincular %s? Ya no podrás iniciar sesión con él.</string>
     <string name="ankiquest_provider_unlink">Desvincular</string>
-    <string name="ankiquest_provider_unsupported">Este servidor solo puede hacerlo en su sitio web. Pide a quien lo gestiona que lo actualice.</string>
     <string name="ankiquest_browser_opened">Termina en el navegador y luego vuelve aquí.</string>
     <string name="ankiquest_browser_foreign">El servidor envió una dirección de otro sitio, así que no se abrió.</string>
     <string name="ankiquest_reauth_title">Vuelve a iniciar sesión para confirmar que eres tú</string>

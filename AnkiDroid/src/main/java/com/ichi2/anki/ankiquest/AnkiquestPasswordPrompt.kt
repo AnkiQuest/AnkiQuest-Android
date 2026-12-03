@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
  * The Home card that asks a player who signs in only with a device token to set a password
  * (`"sign_in": "token_only"` in `GET /api/sign-in/{user}`, the server's `docs/mobile-api.md`), so
  * they keep their account once the server operator removes their token from the configuration.
- * Servers without `sign_in` never show it. The add-on shows the same card with the same wording.
+ * The add-on shows the same card with the same wording.
  */
 internal object AnkiquestPasswordPrompt {
     /** How long Not now hides the card on this device. */

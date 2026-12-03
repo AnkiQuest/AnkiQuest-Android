@@ -31,7 +31,6 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.time.Duration
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -43,7 +42,6 @@ import kotlin.test.assertTrue
 @Config(sdk = [33])
 class AnkiquestWidgetSettingsTest : RobolectricTest() {
     private val account = HomeAccount("https://anki.example.test", "member", "member-token")
-    private val slowScope = Duration.ofSeconds(4)
 
     @Test
     fun `a few dp either side of the old size steps barely change the scale`() {
@@ -185,26 +183,6 @@ class AnkiquestWidgetSettingsTest : RobolectricTest() {
     }
 
     @Test
-    fun `older servers get a group's standings from the circle`() {
-        val overview =
-            AnkiquestSocial.Overview(
-                friends = emptyList(),
-                incoming = emptyList(),
-                outgoing = emptyList(),
-                muted = emptyList(),
-                groups =
-                    listOf(
-                        AnkiquestSocial.Group(7, "Study group", false, null, listOf(AnkiquestSocial.Person("ana", "Ana"))),
-                        AnkiquestSocial.Group(8, "Other", false, null, listOf(AnkiquestSocial.Person("bo", "Bo"))),
-                    ),
-                public = false,
-            )
-        val names = { rows: JSONArray -> rows.objects().map { it.getString("user") } }
-        assertEquals(listOf("member", "ana"), names(AnkiquestWidget.groupBoard(board(), overview, 7, "member")))
-        assertEquals(listOf("member"), names(AnkiquestWidget.groupBoard(board(), overview, 99, "member")), "a group left since")
-    }
-
-    @Test
     fun `the settings screen saves the choices for its widget`() {
         AnkiquestWidgetSettings.save(3, AnkiquestWidgetSettings(period = "month"))
         val intent = Intent(targetContext, AnkiquestWidgetConfig::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 3)
@@ -282,8 +260,8 @@ class AnkiquestWidgetSettingsTest : RobolectricTest() {
     }
 
     @Test
-    fun `a server with a global board is asked for each widget's own standings`() {
-        withServer(decks = """{"decks":[],"global_leaderboard":false}""") { requests ->
+    fun `each widget with its own standings asks the server for them`() {
+        withServer { requests ->
             val manager = AppWidgetManager.getInstance(targetContext)
             val global = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
             val group = shadowOf(manager).createWidget(AnkiquestTransparentWidget::class.java, R.layout.widget_ankiquest_transparent)
@@ -315,79 +293,15 @@ class AnkiquestWidgetSettingsTest : RobolectricTest() {
         }
     }
 
-    @Test
-    fun `a server without a global board says so and keeps a group from the circle`() {
-        withServer(decks = """{"decks":[]}""") { requests ->
-            val manager = AppWidgetManager.getInstance(targetContext)
-            val global = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
-            val group = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
-            AnkiquestWidgetSettings.save(global, AnkiquestWidgetSettings(Who.GLOBAL))
-            AnkiquestWidgetSettings.save(group, AnkiquestWidgetSettings(Who.GROUP, 7, "Study group"))
-            AnkiquestWidget.render(targetContext, board(), TimeManager.time.intTimeMS(), offline = false, lock = null)
-
-            runBlocking { AnkiquestWidget.refreshOwnBoards(targetContext, board(), circleLock = null) }
-
-            assertTrue(requests.none { it.startsWith("/api/leaderboard") }, "$requests")
-            val status = shadowOf(manager).getViewFor(global).findViewById<TextView>(R.id.ankiquest_widget_status)
-            assertEquals("This server has no global leaderboard yet", status.text.toString())
-            assertEquals(android.view.View.VISIBLE, status.visibility)
-            val stored = JSONObject(assertNotNull(AnkiDroidApp.sharedPrefs().getString("${AnkiquestWidget.BOARD_KEY}:$group", null)))
-            assertEquals(listOf("member", "ana"), stored.getJSONArray("board").objects().map { it.getString("user") })
-        }
-    }
-
-    @Test
-    fun `slow scope replies preserve global and group widget boards`() {
-        withServer(decks = """{"global_leaderboard":false}""", delay = slowScope) { requests ->
-            val manager = AppWidgetManager.getInstance(targetContext)
-            val global = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
-            val group = shadowOf(manager).createWidget(AnkiquestWidget::class.java, R.layout.widget_ankiquest)
-            AnkiquestWidgetSettings.save(global, AnkiquestWidgetSettings(Who.GLOBAL))
-            AnkiquestWidgetSettings.save(group, AnkiquestWidgetSettings(Who.GROUP, 7, "Study group"))
-            AnkiquestWidget.render(targetContext, board(), TimeManager.time.intTimeMS(), offline = false, lock = null)
-
-            runBlocking { AnkiquestWidget.refreshOwnBoards(targetContext, board(), circleLock = null) }
-
-            assertEquals(2, requests.count { it.startsWith("/api/leaderboard") }, "slow replies must not choose the old-server fallback")
-            for (id in listOf(global, group)) {
-                val stored = JSONObject(assertNotNull(AnkiDroidApp.sharedPrefs().getString("${AnkiquestWidget.BOARD_KEY}:$id", null)))
-                assertFalse(stored.getBoolean("offline"))
-                assertEquals(3, stored.getJSONArray("board").length())
-            }
-        }
-    }
-
-    @Test
-    fun `slow scope replies still offer Everyone in widget settings`() {
-        withServer(decks = """{"global_leaderboard":false}""", delay = slowScope) { _ ->
-            val intent = Intent(targetContext, AnkiquestWidgetConfig::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 12)
-            val controller = Robolectric.buildActivity(AnkiquestWidgetConfig::class.java, intent).setup()
-            saveControllerForCleanup(controller)
-            val activity = controller.get()
-            val who = activity.findViewById<RadioGroup>(R.id.aq_widget_settings_who)
-            // Group loading follows the scope reply, including when the quick timeout lost it.
-            advanceRobolectricLooperUntil { who.tags().contains("group:7") }
-            assertTrue(who.tags().contains("GLOBAL"), "Everyone must remain available on a slow connection")
-        }
-    }
-
-    /** Signs in to a local server answering the deck settings with [decks], and hands the paths and queries it was asked. */
-    private fun withServer(
-        decks: String,
-        delay: Duration = Duration.ZERO,
-        block: (List<String>) -> Unit,
-    ) {
+    /** Signs in to a local server and hands the paths and queries it was asked. */
+    private fun withServer(block: (List<String>) -> Unit) {
         val requests = java.util.concurrent.CopyOnWriteArrayList<String>()
         val server =
             AnkiquestTestServer { request ->
                 val path = request.path
                 requests.add(path + (request.uri.rawQuery?.let { "?$it" } ?: ""))
-                if (path.startsWith("/api/decks/")) {
-                    Thread.sleep(delay.toMillis())
-                }
                 val body =
                     when {
-                        path.startsWith("/api/decks/") -> decks
                         path.startsWith("/api/social/") ->
                             """{"groups":[{"id":7,"name":"Study group","members":[{"user":"ana","display":"Ana"}]}]}"""
                         path == "/api/leaderboard" -> board().toString()

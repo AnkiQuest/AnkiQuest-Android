@@ -12,9 +12,6 @@ import org.json.JSONObject
  * any other row.
  */
 internal object AnkiquestMessages {
-    /** The capability of servers that deliver messages between friends. */
-    const val FEATURE = "messages"
-
     /** The answer when the sender used up their messages for the day. */
     private const val TOO_MANY_REQUESTS = 429
 

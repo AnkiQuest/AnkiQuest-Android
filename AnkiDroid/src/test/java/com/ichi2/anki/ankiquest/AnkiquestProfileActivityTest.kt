@@ -2,11 +2,9 @@
 
 package com.ichi2.anki.ankiquest
 
-import android.content.Intent
 import android.os.Looper
 import android.view.View
 import android.widget.TextView
-import androidx.core.content.IntentCompat
 import androidx.core.view.allViews
 import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -52,10 +50,8 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
 
     @Before
     fun prepareProfile() {
-        mockkObject(AnkiquestHomeData, AnkiquestBoards, AnkiquestSocial, AnkiquestSubscriptions, AnkiquestRecords, AnkiquestCapabilities)
+        mockkObject(AnkiquestHomeData, AnkiquestBoards, AnkiquestSocial, AnkiquestSubscriptions, AnkiquestRecords)
         // An older server: invitations go by link and there is no Message.
-        every { AnkiquestCapabilities.features(any()) } returns emptySet()
-        coEvery { AnkiquestCapabilities.current(any()) } returns emptySet()
         every { AnkiquestHomeData.account(any()) } returns identity
         coEvery { AnkiquestBoards.player(identity, "hill") } returns own
         coEvery { AnkiquestSocial.overview(any()) } throws IOException("offline")
@@ -70,7 +66,7 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
 
     @After
     fun clearProfileMocks() {
-        unmockkObject(AnkiquestHomeData, AnkiquestBoards, AnkiquestSocial, AnkiquestSubscriptions, AnkiquestRecords, AnkiquestCapabilities)
+        unmockkObject(AnkiquestHomeData, AnkiquestBoards, AnkiquestSocial, AnkiquestSubscriptions, AnkiquestRecords)
     }
 
     private fun person(user: String) = AnkiquestSocial.Person(user, user.replaceFirstChar(Char::uppercase))
@@ -175,41 +171,8 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
     }
 
     @Test
-    fun `invite to group shares the link of an owned group they are not in`() {
+    fun `invite to group has the server send the invitation`() {
         cerro()
-        val owned = group(1, "Spanish club")
-        val joined = group(2, "Night owls", members = listOf("cerro"))
-        val foreign = group(3, "Owls", invite = null)
-        coEvery { AnkiquestSocial.overview(identity) } returns overview(groups = listOf(joined, foreign))
-        val none = launch("cerro")
-        advanceRobolectricLooper()
-        assertFalse(none.hasText(none.getString(R.string.aq_profile_invite)), "no group to invite them to")
-
-        // One group shares its link at once.
-        coEvery { AnkiquestSocial.overview(identity) } returns overview(groups = listOf(owned, joined, foreign))
-        val one = launch("cerro")
-        advanceRobolectricLooper()
-        one.click(one.getString(R.string.aq_profile_invite))
-        assertEquals(AnkiquestSocial.inviteLink(identity, "code-1"), sharedLink(one))
-
-        // Several groups ask which one first.
-        val second = group(4, "Study night")
-        coEvery { AnkiquestSocial.overview(identity) } returns overview(groups = listOf(owned, second))
-        val two = launch("cerro")
-        advanceRobolectricLooper()
-        two.click(two.getString(R.string.aq_profile_invite))
-        assertNull(shadowOf(two).nextStartedActivity, "nothing is shared before a group is picked")
-        val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        val list = dialog.listView
-        list.performItemClick(list.adapter.getView(1, null, list), 1, list.adapter.getItemId(1))
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(AnkiquestSocial.inviteLink(identity, "code-4"), sharedLink(two))
-    }
-
-    @Test
-    fun `a server with group invites sends the invitation instead of sharing the link`() {
-        cerro()
-        coEvery { AnkiquestCapabilities.current(identity) } returns setOf(AnkiquestSocial.FEATURE_INVITES)
         val owned = group(1, "Spanish club")
         coEvery { AnkiquestSocial.overview(identity) } returns overview(groups = listOf(owned))
         coEvery { AnkiquestSocial.change(identity, any()) } returns
@@ -228,16 +191,11 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
     }
 
     @Test
-    fun `a friend can be messaged on a server with messages`() {
+    fun `a friend can be messaged`() {
         cerro()
         mockkObject(AnkiquestMessages)
         try {
             coEvery { AnkiquestSocial.overview(identity) } returns standing(AnkiquestSocial.Relation.FRIENDS)
-            val older = launch("cerro")
-            advanceRobolectricLooper()
-            assertFalse(older.hasText(older.getString(R.string.aq_profile_message)), "an older server has no messages")
-
-            coEvery { AnkiquestCapabilities.current(identity) } returns setOf(AnkiquestMessages.FEATURE)
             coEvery { AnkiquestMessages.send(identity, "cerro", any()) } returns AnkiquestMessages.Outcome.SENT
             val screen = launch("cerro")
             advanceRobolectricLooper()
@@ -279,18 +237,11 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
             coEvery { AnkiquestSocial.change(any(), any()) } returns befriended
             coEvery { AnkiquestMessages.send(any(), any(), any()) } returns AnkiquestMessages.Outcome.SENT
 
-            // Message, and the group picker with invitations sent by the server or shared as links.
-            val dialogs =
-                listOf(
-                    setOf(AnkiquestMessages.FEATURE) to R.string.aq_profile_message,
-                    setOf(AnkiquestSocial.FEATURE_INVITES) to R.string.aq_profile_invite,
-                    emptySet<String>() to R.string.aq_profile_invite,
-                )
-            for ((features, label) in dialogs) {
+            // Message, and the group picker for an invitation.
+            for (label in listOf(R.string.aq_profile_message, R.string.aq_profile_invite)) {
                 for (next in listOf(other, null)) {
-                    val case = "$features, then ${next?.server ?: "signed out"}"
+                    val case = "${targetContext.getString(label)}, then ${next?.server ?: "signed out"}"
                     every { AnkiquestHomeData.account(any()) } returns identity
-                    coEvery { AnkiquestCapabilities.current(any()) } returns features
                     val controller =
                         startActivityControllerNormallyOpenCollectionWithIntent(
                             this,
@@ -332,14 +283,6 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
         } finally {
             unmockkObject(AnkiquestMessages)
         }
-    }
-
-    /** The invite link in the text the screen last handed to the share sheet. */
-    private fun sharedLink(screen: AnkiquestProfileActivity): String? {
-        val chooser = assertNotNull(shadowOf(screen).nextStartedActivity)
-        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
-        val send = assertNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
-        return send.getStringExtra(Intent.EXTRA_TEXT)?.substringAfterLast(' ')
     }
 
     @Test

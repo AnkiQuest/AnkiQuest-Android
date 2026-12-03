@@ -19,14 +19,12 @@ import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.Ankiquest
-import com.ichi2.anki.ankiquest.AnkiquestAccount
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Device
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Methods
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Provider
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Purpose
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Summary
-import com.ichi2.anki.ankiquest.AnkiquestCapabilities
 import com.ichi2.anki.ankiquest.AnkiquestHomeData
 import com.ichi2.anki.ankiquest.AnkiquestHttpException
 import com.ichi2.anki.common.time.MockTime
@@ -84,16 +82,15 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
             putString(Ankiquest.PREF_USER, "ana")
             putString(Ankiquest.PREF_TOKEN, "test-token")
         }
-        mockkObject(AnkiquestAccountSettings, AnkiquestCapabilities)
+        mockkObject(AnkiquestAccountSettings)
         coEvery { AnkiquestAccountSettings.methods(any()) } returns withPassword
         coEvery { AnkiquestAccountSettings.devices(any()) } returns devices
-        coEvery { AnkiquestCapabilities.current(any()) } returns setOf(AnkiquestAccountSettings.APP_SIGN_IN)
         coEvery { AnkiquestAccountSettings.browser(any(), any(), any()) } returns ticket
     }
 
     @After
     fun restore() {
-        unmockkObject(AnkiquestAccountSettings, AnkiquestCapabilities)
+        unmockkObject(AnkiquestAccountSettings)
         TimeManager.reset()
     }
 
@@ -177,8 +174,7 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
     }
 
     @Test
-    fun `two-factor opens the website's settings on a server that has it`() {
-        coEvery { AnkiquestCapabilities.current(any()) } returns setOf(AnkiquestAccount.TWO_FACTOR)
+    fun `two-factor opens the website's settings`() {
         val (controller, fragment) = open()
         assertTrue(fragment.twoFactor().isVisible)
         assertEquals(targetContext.getString(R.string.ankiquest_two_factor_summary), fragment.twoFactor().summary)
@@ -190,22 +186,9 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
     }
 
     @Test
-    fun `two-factor is hidden on a server without it and for players without an account`() {
-        assertFalse(open().second.twoFactor().isVisible, "the default capabilities lack two_factor")
-        coEvery { AnkiquestCapabilities.current(any()) } returns setOf(AnkiquestAccount.TWO_FACTOR)
+    fun `two-factor is hidden for players without an account`() {
         coEvery { AnkiquestAccountSettings.methods(any()) } returns Methods(account = false, password = false, providers = emptyList())
         assertFalse(open().second.twoFactor().isVisible)
-    }
-
-    @Test
-    fun `a server without app sign-ins is not sent to the browser`() {
-        coEvery { AnkiquestCapabilities.current(any()) } returns emptySet()
-        val (controller, fragment) = open()
-        fragment.provider("google").performClick()
-        idle()
-        assertEquals(targetContext.getString(R.string.ankiquest_provider_unsupported), message(latest()))
-        assertNull(shadowOf(controller.get()).nextStartedActivity)
-        coVerify(exactly = 0) { AnkiquestAccountSettings.browser(any(), any(), any()) }
     }
 
     @Test

@@ -33,11 +33,11 @@ import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Methods
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Purpose
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.SignIn
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Summary
-import com.ichi2.anki.ankiquest.AnkiquestCapabilities
 import com.ichi2.anki.ankiquest.AnkiquestHomeData
 import com.ichi2.anki.ankiquest.AnkiquestHosts
 import com.ichi2.anki.ankiquest.AnkiquestHttpException
 import com.ichi2.anki.ankiquest.AnkiquestPasswordPrompt
+import com.ichi2.anki.ankiquest.AnkiquestServerUpdate
 import com.ichi2.anki.ankiquest.HomeAccount
 import com.ichi2.anki.ankiquest.HomeAccountChanged
 import com.ichi2.anki.common.time.TimeManager
@@ -67,8 +67,6 @@ class AnkiquestSignInFragment : SettingsFragment() {
     private var methods: Methods? = null
     private var devices: List<Device>? = null
 
-    /** Whether the server offers two-factor authentication; false until known. */
-    private var twoFactor = false
     private var status: String? = null
     private var generation = 0
     private var busy = false
@@ -95,7 +93,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
             true
         }
         requirePreference<Preference>(R.string.ankiquest_two_factor_key).setOnPreferenceClickListener {
-            current()?.let(::openTwoFactor)
+            current()?.takeUnless { AnkiquestServerUpdate.refuse(requireContext(), it) }?.let(::openTwoFactor)
             true
         }
         requirePreference<Preference>(R.string.ankiquest_sign_out_others_key).setOnPreferenceClickListener {
@@ -247,7 +245,6 @@ class AnkiquestSignInFragment : SettingsFragment() {
         val account = current()
         methods = null
         devices = null
-        twoFactor = false
         if (account == null) {
             status = getString(R.string.ankiquest_account_configure)
             render()
@@ -263,11 +260,9 @@ class AnkiquestSignInFragment : SettingsFragment() {
                         val devices = async { AnkiquestAccountSettings.devices(account) }
                         methods.await() to devices.await()
                     }
-                val offered = AnkiquestAccount.TWO_FACTOR in AnkiquestCapabilities.current(account)
                 if (request != generation || !isAdded) return@launch
                 methods = loaded
                 devices = signedIn
-                twoFactor = offered
                 status = null
             } catch (e: CancellationException) {
                 throw e
@@ -325,7 +320,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
                 summary = passwordSummary(methods)
             }
         }
-        requirePreference<Preference>(R.string.ankiquest_two_factor_key).isVisible = twoFactor && methods?.account == true
+        requirePreference<Preference>(R.string.ankiquest_two_factor_key).isVisible = methods?.account == true
         requirePreference<PreferenceCategory>(R.string.ankiquest_providers_key).apply {
             removeAll()
             methods?.providers.orEmpty().forEach { provider ->
@@ -463,7 +458,9 @@ class AnkiquestSignInFragment : SettingsFragment() {
             .setTitle(R.string.ankiquest_reauth_title)
             .setItems(linked.map { getString(R.string.ankiquest_reauth_with, it.name) }.toTypedArray()) { _, index ->
                 act { account ->
-                    if (openBrowser(account, linked[index].key, Purpose.REAUTH)) afterReauth = then
+                    if (openBrowser(account, linked[index].key, Purpose.REAUTH)) {
+                        afterReauth = then
+                    }
                 }
             }.setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -479,14 +476,13 @@ class AnkiquestSignInFragment : SettingsFragment() {
         }
     }
 
-    /** Opens the server's sign-in with [provider] in the browser; false when the server cannot do that for an app. */
+    /** Opens the server's sign-in with [provider] in the browser; false when its server is outdated. */
     private suspend fun openBrowser(
         account: HomeAccount,
         provider: String,
         purpose: Purpose,
     ): Boolean {
-        if (AnkiquestAccountSettings.APP_SIGN_IN !in AnkiquestCapabilities.current(account)) {
-            alert(getString(R.string.ankiquest_provider_unsupported))
+        if (AnkiquestServerUpdate.refuse(requireContext(), account)) {
             return false
         }
         val url = AnkiquestAccountSettings.browser(account, provider, purpose).toUri()

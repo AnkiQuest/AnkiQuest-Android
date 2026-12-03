@@ -223,8 +223,8 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
         return withContext(Dispatchers.IO) { fetchDeckNotificationSettings(account) }
     }
 
-    /** Celebrations are on unless the player turned them off; older servers have no setting and always celebrate. */
-    fun celebrations(switches: JSONObject): Boolean = switches.optBoolean(CELEBRATIONS, true)
+    /** Whether the player keeps celebrations on, as the server's notification switches say. */
+    fun celebrations(switches: JSONObject): Boolean = switches.getBoolean(CELEBRATIONS)
 
     /** Turns one notification switch on or off and leaves deck sharing and the other switches as they are. */
     suspend fun setNotificationSwitch(
