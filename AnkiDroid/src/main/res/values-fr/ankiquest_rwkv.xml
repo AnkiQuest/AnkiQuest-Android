@@ -8,6 +8,7 @@
     <string name="ankiquest_rwkv_backend_failed">Indisponible : le moteur RWKV n’a pas pu charger les fichiers de modèle. La planification ne change pas.</string>
     <string name="ankiquest_rwkv_ready">Activé : RWKV planifie les préréglages mis sur RWKV dans les options du paquet.</string>
     <string name="ankiquest_rwkv_models_title">Fichiers de modèle RWKV</string>
+    <string name="ankiquest_rwkv_guide_title">Comment fonctionne RWKV</string>
     <string name="ankiquest_rwkv_models_none">Aucun importé.</string>
     <string name="ankiquest_rwkv_import_message">AnkiQuest ne fournit aucun poids RWKV : ils n’ont pas de licence de redistribution et sont réservés à un usage personnel et de recherche (WEIGHTS-NOTICE.md de la version %1$s de JSchoreels/anki-rwkv). Télécharger liste chaque modèle de cette version sur GitHub avec la mémoire qu’il demande pour ta collection, et récupère celui que tu choisis. Sinon, télécharge toi-même les zips et choisis-les, ou leurs fichiers weights.f32.bin. Seuls les fichiers dont le SHA-256 correspond à un modèle connu sont gardés.</string>
     <string name="ankiquest_rwkv_import_choose">Choisir des fichiers</string>
