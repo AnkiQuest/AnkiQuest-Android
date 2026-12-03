@@ -44,7 +44,10 @@ process.argv.forEach(function (value) {
             console.log(
                 "extracting downloaded translation bundle to temporary directory...",
             );
-            extractZip("ankidroid.zip", TEMP_DIR);
+            extractZip("ankidroid.zip", TEMP_DIR).catch((error) => {
+                console.error(error);
+                process.exitCode = 1;
+            });
             break;
 
         case "update":
