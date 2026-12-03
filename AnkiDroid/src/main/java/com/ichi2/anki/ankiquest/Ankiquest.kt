@@ -938,7 +938,8 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
     internal fun easeResendKey(account: String) = "$PREF_EASE_RESEND:$account"
 
     /**
-     * Gives the upload mark that older versions kept for every account to the [account] it belongs to.
+     * Gives the device-wide upload mark to the [account] it belongs to. A device that has not uploaded
+     * since the mark became per account still has it, and a settings move to a new install carries it.
      *
      * It is only known to be [account]'s when no other account has completed an upload on this device.
      * Otherwise [account] starts afresh: its first upload is then silent, and the server keeps one copy
