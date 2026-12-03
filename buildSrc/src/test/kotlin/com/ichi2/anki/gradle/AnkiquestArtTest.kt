@@ -19,6 +19,7 @@ import java.net.ServerSocket
 import java.net.URI
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -111,6 +112,7 @@ class AnkiquestArtTest {
     private fun withReleaseServer(
         status: Int,
         refreshWorks: Boolean,
+        onRequest: () -> Unit = {},
         verify: (URI, List<URI>) -> Unit,
     ) {
         val requests = CopyOnWriteArrayList<URI>()
@@ -118,6 +120,7 @@ class AnkiquestArtTest {
         server.createContext("/") { exchange ->
             exchange.use {
                 val uri = it.requestURI
+                onRequest()
                 requests.add(uri)
                 if (uri.path == "/missing") {
                     it.sendResponseHeaders(404, -1)
@@ -180,10 +183,12 @@ class AnkiquestArtTest {
     @Test
     fun `a timeout rate limit or server error is retried once at the original URL`() {
         for (status in listOf(408, 429, 503)) {
-            withReleaseServer(status, refreshWorks = false) { url, requests ->
+            val requestTimes = CopyOnWriteArrayList<Long>()
+            withReleaseServer(status, refreshWorks = false, onRequest = { requestTimes.add(System.nanoTime()) }) { url, requests ->
                 val source = url.resolve("/transient?asset=poses")
                 assertTrue(downloadRelease(source).contentEquals(release))
                 assertEquals(listOf("/transient?asset=poses", "/transient?asset=poses"), requests.map { it.toString() })
+                assertTrue(TimeUnit.NANOSECONDS.toMillis(requestTimes[1] - requestTimes[0]) >= 900, "HTTP $status was retried too soon")
             }
         }
     }
@@ -220,7 +225,7 @@ class AnkiquestArtTest {
     }
 
     @Test
-    fun `a missing redirect target and a second expired redirect stop the download`() {
+    fun `a missing release or a second failure stops the download`() {
         for ((status, attempts) in listOf(404 to 1, 408 to 2, 429 to 2, 503 to 2, 618 to 2)) {
             withReleaseServer(status, refreshWorks = false) { url, requests ->
                 val pinned = asset(release)

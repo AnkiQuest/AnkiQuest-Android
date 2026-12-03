@@ -133,6 +133,8 @@ object AnkiquestArt {
 
 // HttpURLConnection limits connection setup and each idle read separately.
 private const val CONNECT_OR_READ_TIMEOUT_MS = 60_000
+private const val DOWNLOAD_ATTEMPTS = 2
+private const val RETRY_DELAY_MS = 1_000L
 private val SUCCESS_STATUS = 200..299
 private val SERVER_ERROR = 500..599
 private const val TOO_MANY_REQUESTS = 429
@@ -170,20 +172,25 @@ private fun readRelease(url: URI): ByteArray {
 }
 
 internal fun downloadRelease(url: URI): ByteArray {
-    // Only an expired redirect needs a fresh URL. Retry a transient failure once.
-    val retryUrl =
+    var requestUrl = url
+    var attempt = 1
+    while (true) {
         try {
-            return readRelease(url)
-        } catch (error: ReleaseHttpError) {
-            when (error.status) {
-                EXPIRED_REDIRECT -> freshReleaseUrl(url)
-                HttpURLConnection.HTTP_CLIENT_TIMEOUT, TOO_MANY_REQUESTS, in SERVER_ERROR -> url
-                else -> throw error
+            return readRelease(requestUrl)
+        } catch (error: IOException) {
+            if (attempt == DOWNLOAD_ATTEMPTS) throw error
+            if (error is ReleaseHttpError) {
+                requestUrl =
+                    when (error.status) {
+                        EXPIRED_REDIRECT -> freshReleaseUrl(url)
+                        HttpURLConnection.HTTP_CLIENT_TIMEOUT, TOO_MANY_REQUESTS, in SERVER_ERROR -> requestUrl
+                        else -> throw error
+                    }
             }
-        } catch (_: IOException) {
-            url
         }
-    return readRelease(retryUrl)
+        Thread.sleep(RETRY_DELAY_MS)
+        attempt++
+    }
 }
 
 /** Writes the pinned release's companion drawables into [resDir]; see [AnkiquestArt]. */

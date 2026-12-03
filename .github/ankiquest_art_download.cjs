@@ -2,8 +2,10 @@
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const { constants } = require("node:http2");
+const { setTimeout: delay } = require("node:timers/promises");
 
 const DOWNLOAD_ATTEMPTS = 2;
+const RETRY_DELAY_MS = 1_000;
 // This deadline covers the whole attempt, including the response body.
 const ATTEMPT_DEADLINE_MS = 60_000;
 // GitHub returns 618 when a cached release redirect leads to an expired ticket.
@@ -15,6 +17,9 @@ const RETRY_STATUSES = new Set([EXPIRED_REDIRECT, constants.HTTP_STATUS_REQUEST_
 async function downloadBytes(url) {
     let requestUrl = url;
     for (let attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt++) {
+        if (attempt > 1) {
+            await delay(RETRY_DELAY_MS);
+        }
         let response;
         try {
             response = await globalThis.fetch(requestUrl, { signal: AbortSignal.timeout(ATTEMPT_DEADLINE_MS) });

@@ -86,13 +86,16 @@ test("the pose list retries a timeout, rate limit or server failure at the same 
     fs.writeFileSync(path.join(app, "ankiquest-art.json"), JSON.stringify({ "tag": "art-11", "assets": { "poses.json": sha } }));
     for (const status of [408, 429, 503]) {
         const urls = [];
+        const requestTimes = [];
         const fetch = t.mock.method(globalThis, "fetch", async url => {
             urls.push(String(url));
+            requestTimes.push(performance.now());
             return urls.length === 1 ? new Response("busy", { status }) : new Response(poses);
         });
         assert.equal(await data.pinnedPoses(app), "art-11");
         assert.equal(urls.length, 2);
         assert.equal(urls[0], urls[1]);
+        assert.ok(requestTimes[1] - requestTimes[0] >= 900, `HTTP ${status} was retried too soon`);
         const target = path.join(res, "ankiquest-art/poses.json");
         assert.equal(fs.readFileSync(target, "utf8"), poses);
         fs.unlinkSync(target);
