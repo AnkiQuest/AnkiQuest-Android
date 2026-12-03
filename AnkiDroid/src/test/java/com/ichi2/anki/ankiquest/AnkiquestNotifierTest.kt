@@ -714,6 +714,32 @@ class AnkiquestNotifierTest : RobolectricTest() {
             }
         }
 
+    @Test
+    fun `the rank request sends back the week of the order it compares`() =
+        runBlocking {
+            val bodies = CopyOnWriteArrayList<JSONObject>()
+            val week = 1_792_987_200_000L
+            val server =
+                rankServer { body ->
+                    bodies += body
+                    JSONObject()
+                        .put("order", JSONArray(listOf("hill", "cerro")))
+                        .put("week", week)
+                        .put("change", JSONObject.NULL)
+                }
+            try {
+                AnkiquestNotifier.onLeaderboard(targetContext)
+                AnkiquestNotifier.onLeaderboard(targetContext)
+                assertFalse(bodies[0].has("week"), "a new device has seen no week yet")
+                assertEquals(week, bodies[1].optLong("week"), "the server ignores an order from another week")
+                AnkiDroidApp.sharedPrefs().edit(commit = true) { putString(Ankiquest.PREF_TOKEN, "another-credential") }
+                AnkiquestNotifier.onLeaderboard(targetContext)
+                assertFalse(bodies[2].has("week"), "a switched account has seen no week yet")
+            } finally {
+                server.close()
+            }
+        }
+
     private fun rankServer(respond: (JSONObject) -> JSONObject): AnkiquestTestServer {
         val server =
             AnkiquestTestServer { request ->
