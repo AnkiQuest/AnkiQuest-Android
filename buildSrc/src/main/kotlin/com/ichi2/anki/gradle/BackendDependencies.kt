@@ -8,11 +8,11 @@ import java.io.File
 import java.util.Properties
 
 // The Anki backend (rsdroid) is consumed either as locally-built artifacts in
-// ../AnkiQuest-Android-Backend (when `local_backend=true` in local.properties) or
+// ../Anki-Android-Backend (when `local_backend=true` in local.properties) or
 // as the published library from the version catalog.
 
-// Directory of the AnkiQuest-Android-Backend checkout, which sits beside the repo root.
-private const val BACKEND_CHECKOUT = "AnkiQuest-Android-Backend"
+// Directory of the AnkiQuest/Anki-Android-Backend checkout, which sits beside the repo root.
+private const val BACKEND_CHECKOUT = "Anki-Android-Backend"
 
 // Paths within the backend checkout.
 private const val RSDROID_JAR =
@@ -27,7 +27,7 @@ private const val RSDROID_TESTING_JAR =
  * artifacts and the published version-catalog libraries based on `local_backend` in
  * `local.properties`.
  *
- * See https://github.com/AnkiQuest/AnkiQuest-Android-Backend/
+ * See https://github.com/AnkiQuest/Anki-Android-Backend/
  */
 // TODO: use context parameters when we compile kts with Kotlin 2.4.0
 fun DependencyHandlerScope.addAnkiBackendDependencies(project: Project) {

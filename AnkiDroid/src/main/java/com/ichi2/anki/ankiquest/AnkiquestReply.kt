@@ -162,7 +162,7 @@ object AnkiquestReply {
         }
     }
 
-    /** The chosen or typed text; the 🎉 button, and notifications posted by older versions, carry it as an extra instead. */
+    /** The chosen or typed text; the Cheer button carries it as an extra instead. */
     fun message(intent: Intent): String =
         clean(
             RemoteInput.getResultsFromIntent(intent)?.getCharSequence(EXTRA_MESSAGE)?.toString()

@@ -8,6 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { execFileSync } = require("node:child_process");
+const { downloadBytes } = require("./ankiquest_art_download.cjs");
 
 const RESOURCES = "AnkiDroid/src/test/resources";
 const SERVER = "https://github.com/AnkiQuest/AnkiQuest-Server.git";
@@ -27,9 +28,6 @@ const ART_POSES = "poses.json";
 // Art's own folder in the test resources, so the pinned release's file never mixes with the
 // server data that `copy` replaces on every fetch.
 const ART_DIR = "ankiquest-art";
-// Every unit-test, contract, screenshot and banner run downloads the pose list; one retry
-// survives a transient 5xx or a dropped connection, while a 4xx (a wrong pin) fails at once.
-const DOWNLOAD_ATTEMPTS = 2;
 // Android's own example catalog, kept next to the copied examples.
 const CATALOG = "names.json";
 const CONTENT = Object.freeze({ SERVER: "server", CATALOG: "catalog" });
@@ -114,28 +112,6 @@ function copy(root, server) {
     for (const [target, files] of data) {
         replaceJson(path.join(root, RESOURCES, target), files, contentFor(target));
     }
-}
-
-// Downloads `url`'s bytes, retrying a transient failure once; overridable for tests.
-async function downloadBytes(url, attempts = DOWNLOAD_ATTEMPTS) {
-    let lastError;
-    for (let attempt = 1; attempt <= attempts; attempt++) {
-        let response;
-        try {
-            response = await globalThis.fetch(url);
-        } catch (error) {
-            lastError = error;
-            continue;
-        }
-        if (response.ok) {
-            return Buffer.from(await response.arrayBuffer());
-        }
-        lastError = new Error(`download failed: HTTP ${response.status} ${url}`);
-        if (Math.floor(response.status / 100) !== 5) {
-            throw lastError;
-        }
-    }
-    throw lastError;
 }
 
 // Copies the pinned AnkiQuest-Art release's poses.json into the test resources' Art folder: the
