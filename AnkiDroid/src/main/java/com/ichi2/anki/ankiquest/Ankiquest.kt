@@ -157,15 +157,24 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
             }
         }
 
-    /** The weekly order and how this player moved since [previous], as judged by `/api/rank/<user>`. */
-    suspend fun rank(previous: List<String>): JSONObject =
+    /**
+     * The weekly order and how this player moved since [previous], as judged by `/api/rank/<user>`.
+     * [week] is the competition week [previous] was answered in, so the server ignores a change
+     * across the weekly reset; null when no order was seen yet.
+     */
+    suspend fun rank(
+        previous: List<String>,
+        week: Long?,
+    ): JSONObject =
         withContext(Dispatchers.IO) {
             val account = configured()
+            val body = JSONObject().put("previous", JSONArray(previous))
+            week?.let { body.put("week", it) }
             AnkiquestApi.json(
                 account,
                 AnkiquestApi
                     .request(account, "api/rank/${account.encodedUser}")
-                    .post(AnkiquestApi.body(JSONObject().put("previous", JSONArray(previous))))
+                    .post(AnkiquestApi.body(body))
                     .build(),
             )
         }
