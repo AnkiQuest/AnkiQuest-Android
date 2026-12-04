@@ -213,7 +213,9 @@ internal object AnkiquestFeed {
         account: HomeAccount,
         item: Item,
     ): String? {
-        if (item.kind != SHARE) return null
+        if (item.kind != SHARE) {
+            return null
+        }
         val url = item.image?.toHttpUrlOrNull() ?: return null
         val server = account.server.toHttpUrlOrNull() ?: return null
         val same = url.scheme == server.scheme && url.host == server.host && url.port == server.port
