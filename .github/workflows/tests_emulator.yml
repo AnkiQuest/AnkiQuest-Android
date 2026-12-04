@@ -53,11 +53,7 @@ jobs:
       - name: Fetch the signed APKs from the reviewed build
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          test "$(gh api repos/AnkiQuest/AnkiQuest-Android/actions/runs/47109475657 --jq .head_sha)" = '338768850b53a8068d534902b22b46f32bff9a02'
-          gh run download 47109475657 -R AnkiQuest/AnkiQuest-Android -n ankiquest -D "$RUNNER_TEMP/apks"
-          cd "$RUNNER_TEMP/apks"
-          echo '2d0e5b14b15b973bfbbd0f25547f8ba9695a6ef25af35e52e6993d7e20380c69  AnkiQuest-slim.apk' | sha256sum --check
+        run: bash .github/fetch_slim_493.sh
 
       - name: Enable the runner's emulator acceleration
         run: |

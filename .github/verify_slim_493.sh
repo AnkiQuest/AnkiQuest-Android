@@ -6,9 +6,9 @@ activity=com.ichi2.anki.ankiquest.AnkiquestIconDefault
 packs=/data/user/0/$package/files/ankiquest/packs/downloaded
 scratch=$(mktemp -d "$RUNNER_TEMP/slim-493.XXXXXX")
 apk="$RUNNER_TEMP/apks"
-expected=fb9acfbde8314d98b6a922b471063c96725804ca68d738618eae5de03b0fafab
+expected=a102670ee87ea8a2273880641e980762f484755826d7b84470a4b3556bb07d86
 
-unzip -p "$apk/AnkiQuest-slim.apk" assets/ankiquest/art.json | jq -e --arg sha "$expected" '.apk == "slim" and .tag == "art-20" and .packs_sha256 == $sha'
+unzip -p "$apk/AnkiQuest-slim.apk" assets/ankiquest/art.json | jq -e --arg sha "$expected" '.apk == "slim" and .tag == "art-22" and .packs_sha256 == $sha'
 unzip -Z1 "$apk/AnkiQuest-slim.apk" > "$scratch/slim-files"
 if grep -q '^assets/ankiquest/packs/' "$scratch/slim-files"; then
     echo 'The slim APK already contains packs'; exit 1
@@ -50,5 +50,9 @@ adb shell am force-stop "$package"
 adb shell am start -W -n "$package/$activity"
 actual=$(adb shell sha256sum "$packs/packs.json" | cut -d' ' -f1)
 test "$actual" = "$expected"
+adb shell pidof "$package"
+mkdir "$scratch/offline"
+adb exec-out tar cf - -C "$packs" . | tar -xf - -C "$scratch/offline"
+diff -qr "$reference" "$scratch/offline"
 adb shell cmd connectivity airplane-mode disable
-echo 'A cold offline restart kept the pinned companion index.'
+echo 'A cold offline restart opened the app with all four verified art-22 packs.'
