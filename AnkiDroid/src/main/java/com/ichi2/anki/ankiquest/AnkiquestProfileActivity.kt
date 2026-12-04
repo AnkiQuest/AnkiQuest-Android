@@ -54,8 +54,6 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
     private var social: AnkiquestSocial.Overview? = null
     private var deckAlerts: Boolean? = null
 
-    /** What the player's server supports, which decides how inviting works and whether Message shows. */
-    private var features: Set<String> = emptySet()
     private var changing = false
 
     /** Message or the group picker, opened for [account]; closed when the account changes. */
@@ -131,7 +129,6 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
             page = null
             social = null
             deckAlerts = null
-            features = emptySet()
         }
         loadJob?.cancel()
         val turn = ++generation
@@ -187,27 +184,6 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
             if (turn != generation || account?.scope != current.scope) return@launch
             social = overview
             deckAlerts = alerts
-            features = AnkiquestCapabilities.features(current)
-            render()
-            refreshFeatures(current, turn)
-        }
-    }
-
-    /**
-     * Asks the server for its features again when they are stale, without holding up the controls,
-     * which use the ones it last reported meanwhile.
-     */
-    private fun refreshFeatures(
-        current: HomeAccount,
-        turn: Int,
-    ) {
-        lifecycleScope.launch {
-            var known = features
-            boardAttempt { known = AnkiquestCapabilities.current(current) }
-            if (turn != generation || account?.scope != current.scope || known == features) {
-                return@launch
-            }
-            features = known
             render()
         }
     }
@@ -318,19 +294,16 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
             }
             AnkiquestSocial.Relation.FRIENDS -> {
                 views.text(content, getString(R.string.aq_profile_friends, p.display), small = true)
-                if (AnkiquestMessages.FEATURE in features) {
-                    views
-                        .button(content, getString(R.string.aq_profile_message), primary = true) { askMessage(p) }
-                        .isEnabled = !changing
-                }
+                views
+                    .button(content, getString(R.string.aq_profile_message), primary = true) { askMessage(p) }
+                    .isEnabled = !changing
             }
         }
         invites(overview, p)
     }
 
     /**
-     * Invitations waiting for the player shown, then Invite to group: sent by the server where it
-     * can ([AnkiquestSocial.InviteMode.DIRECT]), otherwise the group's link through the share sheet.
+     * Invitations waiting for the player shown, then Invite to group, which the server sends.
      */
     private fun invites(
         overview: AnkiquestSocial.Overview,
@@ -340,8 +313,7 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
             views.text(content, getString(R.string.aq_profile_invited, p.display, group.name), small = true)
         }
 
-        val mode = AnkiquestSocial.InviteMode.of(features)
-        val groups = overview.invitable(p.user, mode)
+        val groups = overview.invitable(p.user)
         if (groups.isEmpty()) {
             return
         }
@@ -351,13 +323,10 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
                 dialog =
                     AnkiquestGroupInvite.pick(this, groups) { group ->
                         // A group picked after the account changed belongs to the old account.
-                        if (!owns(current)) {
+                        if (!owns(current) || AnkiquestServerUpdate.refuse(this, current)) {
                             return@pick
                         }
-                        when (mode) {
-                            AnkiquestSocial.InviteMode.LINK -> AnkiquestGroupInvite.share(this, current, group)
-                            AnkiquestSocial.InviteMode.DIRECT -> invite(current, group, p)
-                        }
+                        invite(current, group, p)
                     }
             }.isEnabled = !changing
     }
@@ -377,6 +346,9 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
     /** Asks for a message to the friend shown and sends it as the account that asked. */
     private fun askMessage(p: AnkiquestBoards.Profile) {
         val opened = account ?: return
+        if (AnkiquestServerUpdate.refuse(this, opened)) {
+            return
+        }
         val field =
             EditText(this).apply {
                 hint = getString(R.string.ankiquest_reply_hint)

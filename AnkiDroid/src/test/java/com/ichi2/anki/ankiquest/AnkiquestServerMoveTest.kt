@@ -42,6 +42,9 @@ class AnkiquestServerMoveTest : RobolectricTest() {
 
     @Volatile private var publicUrl: String? = null
 
+    /** Whether the old address answers; false stands for a device that is offline. */
+    @Volatile private var oldOnline = true
+
     private val prefs get() = AnkiDroidApp.sharedPrefs()
 
     @Before
@@ -59,7 +62,9 @@ class AnkiquestServerMoveTest : RobolectricTest() {
         mainUrl = main.url
         old =
             serve { path, _ ->
-                if (path == "/api/capabilities") {
+                if (!oldOnline) {
+                    503 to "{}"
+                } else if (path == "/api/capabilities") {
                     200 to
                         JSONObject()
                             .put("version", 1)
@@ -185,6 +190,41 @@ class AnkiquestServerMoveTest : RobolectricTest() {
             AnkiquestCapabilities.refresh(before)
             assertEquals(oldUrl, prefs.getString(Ankiquest.PREF_URL, null))
             assertEquals(1234L, prefs.getLong("ankiquestUploadedThrough:${before.notificationAccount}", 0L))
+        }
+
+    @Test
+    fun `a saved account offline once, then refused once, moves on the next connection with its cursors`() =
+        runBlocking {
+            val released = account()
+            remember(released)
+            val saved = prefs.all
+
+            // Quest-24 and quest-25 left this profile at the old address: the first check finds the device offline.
+            oldOnline = false
+            AnkiquestCapabilities.refresh(released)
+            assertEquals(emptyList(), mainRequests.toList())
+            assertEquals(saved, prefs.all.filterKeys { !it.startsWith(AnkiquestCapabilities.PREF_CAPABILITIES) })
+
+            // Back online, but the proof at the main address fails: the account stays as it was.
+            oldOnline = true
+            mainStatus = 503
+            AnkiquestCapabilities.refresh(account())
+            assertEquals(1, mainRequests.size)
+            assertEquals(saved, prefs.all.filterKeys { !it.startsWith(AnkiquestCapabilities.PREF_CAPABILITIES) })
+
+            // The next connection proves the token and moves the account with its upload and inbox cursors.
+            mainStatus = 200
+            AnkiquestCapabilities.refresh(account())
+            val moved = account()
+            assertEquals(mainUrl, moved.server)
+            assertEquals(1234L, prefs.getLong("ankiquestUploadedThrough:${moved.notificationAccount}", 0L))
+            assertEquals(77L, prefs.getLong("ankiquestCompletionCursor:${moved.notificationAccount}", 0L))
+            assertEquals(99L, AnkiquestNotificationHealth.lastSuccessfulSync(prefs))
+            assertFalse(prefs.all.keys.any { it.contains(released.scope) || it.contains(":$oldUrl") })
+
+            // Once moved, the main address is the saved one and no proof is asked again.
+            AnkiquestCapabilities.refresh(moved)
+            assertEquals(2, mainRequests.count { it.first == "/api/devices/cerro" })
         }
 
     @Test

@@ -15,7 +15,6 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -46,17 +45,6 @@ class AnkiquestLeaderboardScopesApiTest : RobolectricTest() {
                 requests.map { it.first },
             )
             assertTrue(requests.all { it.second == "Bearer test-token" })
-        }
-    }
-
-    @Test
-    fun `a false visibility preference still means the server supports scopes`() {
-        withServer(settings = """{"global_leaderboard":false}""") { account, requests ->
-            assertTrue(runBlocking { AnkiquestBoards.hasScopes(account) })
-            assertEquals(listOf("/api/decks/hill"), requests.map { it.first })
-        }
-        withServer(settings = "{}") { account, _ ->
-            assertFalse(runBlocking { AnkiquestBoards.hasScopes(account) })
         }
     }
 

@@ -25,9 +25,6 @@ internal object AnkiquestCountdowns {
     /** The preference holding the list as JSON; the synced setting's Android name. */
     const val PREF_COUNTDOWNS = "ankiquestCountdowns"
 
-    /** Servers that keep the list; an older one refuses an unknown value over 1024 bytes. */
-    const val FEATURE = "countdowns"
-
     const val MAX_EVENTS = 20
     const val MAX_NAME_CHARS = 60
     const val MAX_DECK_CHARS = 200

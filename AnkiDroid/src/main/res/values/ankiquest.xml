@@ -114,7 +114,6 @@
     <string name="ankiquest_widget_settings_groups_loading">Loading your groups…</string>
     <string name="ankiquest_widget_settings_groups_failed">Your groups could not be loaded</string>
     <string name="ankiquest_widget_who_global">Global</string>
-    <string name="ankiquest_widget_global_unavailable">This server has no global leaderboard yet</string>
     <string name="ankiquest_widget_scale_auto">Auto (fits the widget)</string>
     <string name="ankiquest_widget_scale_small">Small</string>
     <string name="ankiquest_widget_scale_medium">Medium</string>

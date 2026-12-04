@@ -106,6 +106,12 @@ class AnkiquestCapabilitiesTest : RobolectricTest() {
             body = """{"version":1,"features":["activity","wins"]}"""
             AnkiquestCapabilities.refresh(account)
             assertEquals(AnkiquestCapabilities.Support.OUTDATED, AnkiquestCapabilities.support(account))
+
+            // Lacking a single required feature is enough, as on a server without settings sync.
+            val features = JSONArray(AnkiquestCapabilities.REQUIRED - "settings_sync")
+            body = JSONObject().put("version", 1).put("features", features).toString()
+            AnkiquestCapabilities.refresh(account)
+            assertEquals(AnkiquestCapabilities.Support.OUTDATED, AnkiquestCapabilities.support(account))
         }
 
     @Test

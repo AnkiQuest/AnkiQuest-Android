@@ -63,37 +63,14 @@ internal object AnkiquestSocial {
                 else -> Relation.NONE
             }
 
-        /**
-         * The groups the player owns that [user] is not in yet: with an invite link to share for
-         * [InviteMode.LINK], and not invited yet for [InviteMode.DIRECT].
-         */
-        fun invitable(
-            user: String,
-            mode: InviteMode = InviteMode.LINK,
-        ): List<Group> =
+        /** The groups the player owns that [user] is neither in nor invited to yet. */
+        fun invitable(user: String): List<Group> =
             groups.filter { group ->
-                val ready =
-                    when (mode) {
-                        InviteMode.LINK -> group.invite != null
-                        InviteMode.DIRECT -> group.invited.none { it.user == user }
-                    }
-                group.owner && ready && group.members.none { it.user == user }
+                group.owner && group.invited.none { it.user == user } && group.members.none { it.user == user }
             }
 
         /** The player's groups that [user] is invited to and has not answered yet. */
         fun invitedTo(user: String): List<Group> = groups.filter { group -> group.owner && group.invited.any { it.user == user } }
-    }
-
-    /** How the player invites someone to a group: the server delivers the invitation, or the player shares the link. */
-    enum class InviteMode {
-        DIRECT,
-        LINK,
-        ;
-
-        companion object {
-            /** [DIRECT] on a server that reports [FEATURE_INVITES], [LINK] on older ones. */
-            fun of(features: Set<String>): InviteMode = if (FEATURE_INVITES in features) DIRECT else LINK
-        }
     }
 
     /** The player's friendship with someone else, and what [Change.Befriend] or [Change.Unfriend] does to it. */
@@ -205,9 +182,6 @@ internal object AnkiquestSocial {
                 }
             }
     }
-
-    /** The capability of servers that invite a player to a group directly (docs/mobile-api.md). */
-    const val FEATURE_INVITES = "group_invites"
 
     /** The server's limits: group names are 1 to 40 characters, usernames at most 32. */
     const val MAX_GROUP_NAME = 40

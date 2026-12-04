@@ -22,14 +22,12 @@ import org.json.JSONObject
 import timber.log.Timber
 
 /**
- * Player preferences kept the same on every device through `/api/settings/{user}`, on servers that
- * list [FEATURE]. The keys and the merge cases are `tests/fixtures/synced_settings.json` in
- * AnkiQuest-Server, shared with the desktop add-on. Each synced preference remembers when it last
- * changed on this phone, and the newer side wins, key by key.
+ * Player preferences kept the same on every device through `/api/settings/{user}`. The keys and
+ * the merge cases are `tests/fixtures/synced_settings.json` in AnkiQuest-Server, shared with the
+ * desktop add-on. Each synced preference remembers when it last changed on this phone, and the
+ * newer side wins, key by key.
  */
 internal object AnkiquestSettingsSync {
-    private const val FEATURE = "settings_sync"
-
     /** This device's switch; never synced. */
     const val PREF_SWITCH = "ankiquestSyncSettings"
 
@@ -76,8 +74,6 @@ internal object AnkiquestSettingsSync {
         val default: Any,
         private val storage: Storage,
         private val range: IntRange? = null,
-        /** The server feature this key needs besides settings sync, if any. */
-        val feature: String? = null,
     ) {
         NOTIFY_RANK("notify_rank", AnkiquestNotifier.PREF_RANK, true, Storage.BOOLEAN),
         STREAK_WARNING_HOURS(
@@ -97,7 +93,6 @@ internal object AnkiquestSettingsSync {
             AnkiquestCountdowns.PREF_COUNTDOWNS,
             AnkiquestCountdowns.Countdowns.EMPTY,
             Storage.COUNTDOWNS,
-            feature = AnkiquestCountdowns.FEATURE,
         ),
         OPTIMIZE_REMINDER(
             "optimize_reminder",
@@ -180,7 +175,7 @@ internal object AnkiquestSettingsSync {
 
     /** What starts a sync. */
     enum class Trigger {
-        /** The app started; asks the server for its features when they are old. */
+        /** The app started. */
         START,
 
         /** The regular poll, after sign-in too; skipped when one ran for this account within [POLL_INTERVAL_MS]. */
@@ -494,14 +489,14 @@ internal object AnkiquestSettingsSync {
             Gate.SWITCHED_OFF -> return ready()
             Gate.ACCOUNT_CHANGED -> return
         }
-        if (!supported(account, trigger) || throttled(account, trigger)) {
+        // An outdated server may not keep settings; the player is told to update it elsewhere.
+        if (AnkiquestCapabilities.support(account) == AnkiquestCapabilities.Support.OUTDATED || throttled(account, trigger)) {
             return
         }
         last = account.scope to TimeManager.time.intTimeMS()
 
         // Merge every key this server keeps against what it has.
-        val features = AnkiquestCapabilities.features(account)
-        val synced = Setting.entries.filter { it.feature == null || it.feature in features }
+        val synced = Setting.entries
         val start = locals(account) ?: return
         val remote = read(account) ?: return
         val merged =
@@ -524,16 +519,6 @@ internal object AnkiquestSettingsSync {
         }
         settle(context, account, start, merged, stamps)
     }
-
-    /** Whether [account]'s server syncs settings; a change does not wait for the server to say so. */
-    private suspend fun supported(
-        account: HomeAccount,
-        trigger: Trigger,
-    ): Boolean =
-        when (trigger) {
-            Trigger.CHANGE -> AnkiquestCapabilities.has(account, FEATURE)
-            Trigger.START, Trigger.POLL -> FEATURE in AnkiquestCapabilities.current(account)
-        }
 
     private fun throttled(
         account: HomeAccount,

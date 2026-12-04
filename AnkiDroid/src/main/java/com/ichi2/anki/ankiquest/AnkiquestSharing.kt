@@ -214,12 +214,11 @@ internal object AnkiquestSharing {
         )
     }
 
-    /** Takes [sent] back from unread recipients; older servers retain their whole-win Undo. */
+    /** Takes [sent] back from the recipients who have not read it yet. */
     suspend fun retract(
         account: HomeAccount,
         sent: Sent,
     ): Int {
-        // Old servers ignore the selector; stale capabilities must never broaden Undo.
         val selector = "?until=${requireNotNull(sent.undoUntil)}"
         return call(account, "DELETE", "api/share/${account.encodedUser}/${sent.win}$selector").optInt("retracted")
     }

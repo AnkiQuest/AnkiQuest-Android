@@ -538,7 +538,6 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 }
             },
         )
-        // Older servers omit the global listing field.
         val global = AnkiquestBoards.GLOBAL_SETTING
         bindServerToggle(
             R.string.ankiquest_show_global_key,
