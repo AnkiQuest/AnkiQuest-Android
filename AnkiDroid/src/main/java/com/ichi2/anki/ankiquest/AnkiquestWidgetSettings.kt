@@ -94,9 +94,6 @@ internal data class AnkiquestWidgetSettings(
 
         private const val KEY = "ankiquestWidgetSettings"
 
-        /** Where widgets saved their period before they had settings. */
-        private const val LEGACY_PERIOD_KEY = "ankiquestWidgetPeriod"
-
         /** The size [AUTO][Scale.AUTO] draws at 1x; larger widgets draw larger, up to [MAX_AUTO_SCALE]. */
         private const val BASE_WIDTH_DP = 280f
         private const val BASE_HEIGHT_DP = 170f
@@ -122,11 +119,10 @@ internal data class AnkiquestWidgetSettings(
                 (options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0).toFloat(),
             )
 
-        /** The settings of widget [widgetId]; a widget from before settings keeps the period it had. */
+        /** The settings of widget [widgetId]. */
         fun of(widgetId: Int): AnkiquestWidgetSettings {
             val prefs = AnkiDroidApp.sharedPrefs()
-            val legacy = prefs.getString("$LEGACY_PERIOD_KEY:$widgetId", null)
-            val stored = prefs.getString("$KEY:$widgetId", null) ?: return AnkiquestWidgetSettings(period = legacy ?: DEFAULT_PERIOD)
+            val stored = prefs.getString("$KEY:$widgetId", null) ?: return AnkiquestWidgetSettings()
             return try {
                 val json = JSONObject(stored)
                 val who = Who.entries.firstOrNull { it.name == json.optString("who") } ?: Who.FRIENDS
@@ -149,7 +145,6 @@ internal data class AnkiquestWidgetSettings(
         ) {
             AnkiDroidApp.sharedPrefs().edit {
                 putString("$KEY:$widgetId", settings.toJson().toString())
-                remove("$LEGACY_PERIOD_KEY:$widgetId")
             }
         }
 
@@ -158,7 +153,6 @@ internal data class AnkiquestWidgetSettings(
             AnkiDroidApp.sharedPrefs().edit {
                 for (id in widgetIds) {
                     remove("$KEY:$id")
-                    remove("$LEGACY_PERIOD_KEY:$id")
                     remove("${AnkiquestWidget.BOARD_KEY}:$id")
                 }
             }
