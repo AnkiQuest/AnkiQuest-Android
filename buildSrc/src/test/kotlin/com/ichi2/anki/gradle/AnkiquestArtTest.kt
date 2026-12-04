@@ -242,7 +242,7 @@ class AnkiquestArtTest {
         val res = dir.resolve("res")
         res.resolve("drawable-nodpi/stale.webp").apply { parentFile.mkdirs() }.writeText("old")
 
-        assertEquals(listOf("aki_face", "bluma_streak"), AnkiquestArt.unpack(zip, res))
+        assertEquals(listOf("aki_face", "bluma_streak"), AnkiquestArt.unpack(zip, res, setOf("aki_face", "bluma_streak")))
         assertEquals(setOf("aki_face.webp", "bluma_streak.webp"), res.resolve("drawable-nodpi").list()!!.toSet())
         assertEquals("aki", res.resolve("drawable-nodpi/aki_face.webp").readText())
         assertEquals(listOf("drawable-nodpi"), res.list()!!.toList())
@@ -252,7 +252,7 @@ class AnkiquestArtTest {
     fun `an entry outside drawable-nodpi fails`() {
         for (name in listOf("../evil.webp", "drawable-nodpi/../x.webp", "run.sh", "drawable-nodpi/sub/a.webp", "drawable-nodpi/Aki.webp")) {
             val zip = dir.resolve("bad.zip").apply { writeBytes(zip(name to "x")) }
-            assertThrows<GradleException>(name) { AnkiquestArt.unpack(zip, dir.resolve("res")) }
+            assertThrows<GradleException>(name) { AnkiquestArt.unpack(zip, dir.resolve("res"), setOf("aki_face")) }
         }
         assertFalse(dir.resolve("evil.webp").exists())
     }
@@ -260,6 +260,15 @@ class AnkiquestArtTest {
     @Test
     fun `a zip without drawables fails`() {
         val zip = dir.resolve("empty.zip").apply { writeBytes(zip("LICENSE-Anki-tan.md" to "licence")) }
-        assertThrows<GradleException> { AnkiquestArt.unpack(zip, dir.resolve("res")) }
+        assertThrows<GradleException> { AnkiquestArt.unpack(zip, dir.resolve("res"), setOf("aki_face")) }
+    }
+
+    @Test
+    fun `only the wanted drawables are unpacked, and a missing one fails`() {
+        val zip = dir.resolve("art.zip").apply { writeBytes(zip("drawable-nodpi/aki_face.webp" to "aki", "drawable-nodpi/aki_sad.webp" to "sad")) }
+        val res = dir.resolve("res")
+        assertEquals(listOf("aki_face"), AnkiquestArt.unpack(zip, res, setOf("aki_face")))
+        assertEquals(listOf("aki_face.webp"), res.resolve("drawable-nodpi").list()!!.toList())
+        assertThrows<GradleException> { AnkiquestArt.unpack(zip, res, setOf("aki_face", "aki_icon")) }
     }
 }

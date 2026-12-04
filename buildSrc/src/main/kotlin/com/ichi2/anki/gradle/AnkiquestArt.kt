@@ -7,7 +7,9 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
@@ -56,17 +58,21 @@ object AnkiquestArt {
     }
 
     /** The pinned `android-drawables.zip` in the text of `ankiquest-art.json`. */
-    fun drawables(pin: String): Asset {
+    fun drawables(pin: String): Asset = assets(pin)[DRAWABLES] ?: throw GradleException("$PIN pins no SHA-256 for $DRAWABLES")
+
+    /** Every asset [pin] (the text of `ankiquest-art.json`) names with a SHA-256, by file name. */
+    fun assets(pin: String): Map<String, Asset> {
         val json = JsonSlurper().parseText(pin) as? Map<*, *> ?: throw GradleException("$PIN is not a JSON object")
         val tag = json["tag"] as? String
         if (tag == null || !TAG.matches(tag)) {
             throw GradleException("$PIN names no art-<N> tag")
         }
-        val sha256 = (json["assets"] as? Map<*, *>)?.get(DRAWABLES) as? String
-        if (sha256 == null || !SHA256.matches(sha256)) {
-            throw GradleException("$PIN pins no SHA-256 for $DRAWABLES")
-        }
-        return Asset(tag, DRAWABLES, sha256)
+        val hashes = (json["assets"] as? Map<*, *>).orEmpty()
+        return hashes.entries
+            .mapNotNull { (name, hash) ->
+                val sha256 = (hash as? String)?.takeIf { SHA256.matches(it) } ?: return@mapNotNull null
+                Asset(tag, name as String, sha256)
+            }.associateBy { it.name }
     }
 
     fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -97,12 +103,14 @@ object AnkiquestArt {
     }
 
     /**
-     * Unpacks the drawables of [zip] into [res]`/drawable-nodpi` and answers their names. An entry
-     * that is neither a flat drawable name nor a licence fails, so nothing lands outside the folder.
+     * Unpacks the drawables of [zip] that [wanted] names into [res]`/drawable-nodpi` and answers their
+     * names; one the zip lacks fails. An entry that is neither a flat drawable name nor a licence
+     * fails too, so nothing lands outside the folder.
      */
     fun unpack(
         zip: File,
         res: File,
+        wanted: Set<String>,
     ): List<String> {
         res.deleteRecursively()
         val folder = res.resolve(NODPI)
@@ -120,12 +128,16 @@ object AnkiquestArt {
                     continue
                 }
                 val name = drawable.groupValues[1]
+                if (name !in wanted) {
+                    continue
+                }
                 folder.resolve("$name.webp").outputStream().use { input.copyTo(it) }
                 names += name
             }
         }
-        if (names.isEmpty()) {
-            throw GradleException("$DRAWABLES has no drawables")
+        val missing = wanted - names.toSet()
+        if (missing.isNotEmpty()) {
+            throw GradleException("$DRAWABLES lacks ${missing.sorted().joinToString()}")
         }
         return names.sorted()
     }
@@ -197,13 +209,20 @@ internal fun downloadRelease(url: URI): ByteArray {
     }
 }
 
-/** Writes the pinned release's companion drawables into [resDir]; see [AnkiquestArt]. */
+/**
+ * Writes the pinned release's launcher icon pictures into [resDir]; see [AnkiquestArt]. Android draws
+ * a launcher icon only from a resource the manifest names; every other picture comes from a pack.
+ */
 @CacheableTask
 abstract class AnkiquestArtTask : DefaultTask() {
     /** `ankiquest-art.json` at the repository root. */
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val pin: RegularFileProperty
+
+    /** The drawables to unpack: the launcher icons' pictures, the only ones compiled into the app. */
+    @get:Input
+    abstract val drawables: SetProperty<String>
 
     /** Downloaded assets by SHA-256, shared between builds. */
     @get:Internal
@@ -217,7 +236,7 @@ abstract class AnkiquestArtTask : DefaultTask() {
     fun unpack() {
         val asset = AnkiquestArt.drawables(pin.get().asFile.readText())
         val zip = AnkiquestArt.fetch(asset, cacheDir.get().asFile)
-        val names = AnkiquestArt.unpack(zip, resDir.get().asFile)
+        val names = AnkiquestArt.unpack(zip, resDir.get().asFile, drawables.get())
         logger.info("${asset.tag}: ${names.size} companion drawables")
     }
 }

@@ -17,8 +17,8 @@ import org.json.JSONObject
 internal object AnkiquestUnlocks {
     private const val PREF_UNLOCKS = "ankiquestUnlocks"
 
-    /** Companions earned at a milestone. */
-    private val EARNED = setOf(Choice.ANKILOPE, Choice.COW, Choice.ANKI_TAN)
+    /** Companions anyone may choose, as the server has them; every other official one is earned. */
+    private val FREE = setOf(Choice.AKI, Choice.NONE)
 
     /** What a milestone counts; [id] is the fixture's and the server's `kind`. */
     enum class Milestone(
@@ -51,7 +51,7 @@ internal object AnkiquestUnlocks {
         val ids: Set<String>,
         val progress: Map<Choice, Progress>,
     ) {
-        /** The unlocked companions this app can show, read from [ids]. */
+        /** The unlocked companions, read from [ids]. */
         val unlocks: Set<Choice> get() = ids.mapNotNullTo(mutableSetOf()) { known(it) }
 
         companion object {
@@ -72,7 +72,7 @@ internal object AnkiquestUnlocks {
                 return Found(ids, progress)
             }
 
-            private fun known(id: String?): Choice? = Choice.entries.firstOrNull { it.id == id }
+            private fun known(id: String?): Choice? = id?.takeIf { PackFormat.validId(it) && it != Choice.NONE.id }?.let(::Choice)
 
             private fun progress(entry: JSONObject?): Progress? {
                 val kind = entry?.opt("kind") as? String ?: return null
@@ -101,16 +101,18 @@ internal object AnkiquestUnlocks {
     }
 
     /**
-     * How the picker offers [choice] to a player whose companion is [current], given the server's
-     * [found] answer (null until it first answers). A chosen companion stays a choice, so a player
-     * who chose Ankilope before milestones keeps it.
+     * How the picker offers [choice], whose pack came from [origin] (null for no companion), to a
+     * player whose companion is [current], given the server's [found] answer (null until it first
+     * answers). Imported companions are free: they are this phone's own. A chosen companion stays a
+     * choice, so a player who chose Ankilope before milestones keeps it.
      */
     fun offer(
         choice: Choice,
+        origin: PackOrigin?,
         found: Found?,
         current: Choice,
     ): Offer {
-        if (choice !in EARNED) {
+        if (choice in FREE || origin == PackOrigin.IMPORTED) {
             return Offer.Free
         }
         if (choice == current || (found != null && choice in found.unlocks)) {
