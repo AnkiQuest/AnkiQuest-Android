@@ -36,7 +36,7 @@ const UPSTREAM_OWNED = [
     "tests_unit.yml",
 ];
 
-// The copied labels workflow is tested in AnkiQuest-Dev.
+// The copied labels workflow is tested in AnkiQuest/Dev.
 const COPIED = ["ankiquest_labels.yml"];
 
 const files = fs

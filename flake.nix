@@ -9,7 +9,7 @@
     # platforms and build tools of gradle/libs.versions.toml and
     # .github/workflows/tests_emulator.yml.
     ankiquest-dev = {
-      url = "github:AnkiQuest/AnkiQuest-Dev";
+      url = "github:AnkiQuest/Dev";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
