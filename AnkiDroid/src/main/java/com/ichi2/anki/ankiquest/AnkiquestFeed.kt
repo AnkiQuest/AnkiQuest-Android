@@ -56,16 +56,16 @@ internal object AnkiquestFeed {
         val invitation: Long? get() = group.takeIf { kind == GROUP_INVITE && actionRequired }
 
         /** A friend's win or deck completion, which can be cheered once. */
-        val cheerable: Boolean get() = sender.isNotEmpty() && (kind == "share" || kind == "completion")
+        val cheerable: Boolean get() = sender.isNotEmpty() && (kind == SHARE || kind == COMPLETION)
 
         /** A row from a person that has no reply yet; challenge news is answered on the goal itself. */
         val answerable: Boolean get() = sender.isNotEmpty() && !replied && challengeId == null
 
         /** The heading: a cheer names what was cheered, everything else its title. */
-        val heading: String get() = if (kind == "reaction" && body.isNotEmpty()) "$title: $body" else title
+        val heading: String get() = if (kind == REACTION && body.isNotEmpty()) "$title: $body" else title
 
         /** The body under the heading; a cheer has already said it there. */
-        val text: String? get() = body.takeIf { it.isNotEmpty() && kind != "reaction" }
+        val text: String? get() = body.takeIf { it.isNotEmpty() && kind != REACTION }
     }
 
     data class Page(
@@ -96,6 +96,10 @@ internal object AnkiquestFeed {
 
     /** A row inviting the player to a group, answered with [AnkiquestSocial.Change.AcceptInvite] or [AnkiquestSocial.Change.DeclineInvite]. */
     const val GROUP_INVITE = "group_invite"
+
+    private const val SHARE = "share"
+    private const val COMPLETION = "completion"
+    private const val REACTION = "reaction"
 
     /** The most ids `POST /api/activity/{user}/read` accepts at once. */
     private const val READ_BATCH = 200
@@ -209,7 +213,7 @@ internal object AnkiquestFeed {
         account: HomeAccount,
         item: Item,
     ): String? {
-        if (item.kind != "share") return null
+        if (item.kind != SHARE) return null
         val url = item.image?.toHttpUrlOrNull() ?: return null
         val server = account.server.toHttpUrlOrNull() ?: return null
         val same = url.scheme == server.scheme && url.host == server.host && url.port == server.port
@@ -261,7 +265,7 @@ internal object AnkiquestFeed {
             image = json.text("image").ifEmpty { null },
             reacted = json.optBoolean("reacted"),
             group = json.positive("group"),
-            note = json.text("note").takeIf { kind == "share" && it.isNotBlank() },
+            note = json.text("note").takeIf { kind == SHARE && it.isNotBlank() },
         )
     }
 
