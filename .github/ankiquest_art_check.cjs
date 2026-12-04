@@ -10,6 +10,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
+const { downloadBytes } = require("./ankiquest_art_download.cjs");
 
 const PIN = "ankiquest-art.json";
 const ASSET = "android-drawables.zip";
@@ -104,21 +105,23 @@ function missing(root, names) {
     return [...used].filter((name) => !names.has(name) && !own.has(name)).sort();
 }
 
-/** Downloads the pinned zip into a temporary file and answers its path. */
-async function download(tag) {
-    const response = await fetch(`${RELEASES}/${tag}/${ASSET}`);
-    if (!response.ok) {
-        throw new Error(`Downloading ${tag}/${ASSET} failed: HTTP ${response.status}`);
+/** Downloads the pinned zip and reads its checked drawable names. */
+async function downloadedNames(tag, sha) {
+    const bytes = await downloadBytes(`${RELEASES}/${tag}/${ASSET}`);
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "ankiquest-art-zip-"));
+    try {
+        const zip = path.join(folder, ASSET);
+        fs.writeFileSync(zip, bytes);
+        return released(zip, sha);
+    } finally {
+        fs.rmSync(folder, { recursive: true, force: true });
     }
-    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ankiquest-art-zip-")), ASSET);
-    fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));
-    return file;
 }
 
 /** Checks `root` against `zip`, or against the pinned release downloaded when no zip is given. */
 async function check(root, zip) {
     const { tag, sha } = pin(root);
-    const names = released(zip || (await download(tag)), sha);
+    const names = zip ? released(zip, sha) : await downloadedNames(tag, sha);
     const problems = [
         ...committed(root).map((file) => `${file}: committed; the build takes it from the pinned release`),
         ...missing(root, names).map((name) => `${name}: used by the app, not in the pinned release`),
