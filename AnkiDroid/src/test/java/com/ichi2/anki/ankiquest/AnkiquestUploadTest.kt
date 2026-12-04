@@ -712,6 +712,27 @@ class AnkiquestUploadTest : RobolectricTest() {
         assertTrue(AnkiquestCompletionPolicy.silentUpload(initialSyncDone, fullBatch = false, onlyTest = false))
     }
 
+    @Test
+    fun `a settings move that carries the device-wide mark gives it to its one owner`() =
+        runBlocking {
+            // A device that has not uploaded since the mark became per account moves it to the new install.
+            val uploaded = col.db.queryLongScalar("select max(id) from revlog")
+            val carried =
+                mapOf(
+                    PREF_LEGACY_MARK to uploaded,
+                    PREF_LEGACY_RECENT to "$uploaded",
+                    "ankiquestInitialSyncDone:$url/cerro" to true,
+                )
+            val exclusions = AnkiquestMovePayload.Exclusions.of(targetContext)
+            val moved = AnkiquestMovePayload.decode(AnkiquestMovePayload.encode(carried, exclusions))
+            AnkiquestMovePayload.apply(AnkiDroidApp.sharedPrefs(), (moved as AnkiquestMovePayload.Decoded.Read).settings, exclusions)
+
+            Ankiquest.deckNotificationSettings()
+
+            assertEquals(0, reviewUpload().getJSONArray("reviews").length(), "reviews uploaded before the move are not sent again")
+            assertEquals(uploaded, AnkiDroidApp.sharedPrefs().getLong("$PREF_LEGACY_MARK:$url/cerro", 0))
+        }
+
     private fun configureAccount(
         user: String,
         token: String,

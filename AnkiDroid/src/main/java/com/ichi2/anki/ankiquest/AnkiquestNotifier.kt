@@ -37,7 +37,7 @@ object AnkiquestNotifier {
 
     private const val CHANNEL = "ankiquest"
 
-    /** Keep nudges independently configurable, including channels saved by older versions. */
+    /** Nudges have a channel of their own, so they can be turned off on their own. */
     private const val NUDGE_CHANNEL = "ankiquestNudges"
     private val BUZZ = longArrayOf(0, 250, 150, 250)
     private const val PREF_ORDER = "ankiquestLastOrder"
