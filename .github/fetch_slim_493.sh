@@ -3,8 +3,8 @@
 set -euo pipefail
 
 repo=AnkiQuest/AnkiQuest-Android
-run=47357605145
-commit=2bb06f8173cfbae3edc7d856cfa60b29c58187c8
+run=47381837570
+commit=57d8c92080eef187d14280809f024d7272046234
 certificate=b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d
 dest="$RUNNER_TEMP/apks"
 mkdir -p "$dest"
