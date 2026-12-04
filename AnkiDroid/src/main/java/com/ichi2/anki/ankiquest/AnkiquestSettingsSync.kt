@@ -746,7 +746,9 @@ internal object AnkiquestSettingsSync {
                     return@mapNotNull null
                 }
                 val value = setting.decode(number(record.get("value")))
-                if (!setting.usable(value)) return@mapNotNull null
+                if (!setting.usable(value)) {
+                    return@mapNotNull null
+                }
                 setting to Local(value, at)
             }.toMap()
     }
@@ -785,7 +787,8 @@ private sealed interface DonationPrompt {
     companion object {
         fun parse(raw: Any?): DonationPrompt? {
             val json = raw as? JSONObject ?: return null
-            return when (json.opt("kind")) {
+            val kind = json.opt("kind") as? String ?: return null
+            return when (kind) {
                 "unasked" -> Unasked.takeIf { json.length() == 1 }
                 "never_ask" -> NeverAsk.takeIf { json.length() == 1 }
                 "ask_later" -> {
