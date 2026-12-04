@@ -67,6 +67,9 @@ internal object AnkiquestSettingsSync {
 
         /** The optimize reminder's state kept as JSON text; synced as a JSON object. */
         OPTIMIZE_REMINDER,
+
+        /** The account's choice of when to ask about donating study data. */
+        DONATION_PROMPT,
     }
 
     /** The synced keys this app has, with the preferences that hold them. */
@@ -105,6 +108,7 @@ internal object AnkiquestSettingsSync {
             AnkiquestOptimizeReminder.State.On,
             Storage.OPTIMIZE_REMINDER,
         ),
+        DONATION_PROMPT("donation_prompt", "ankiquestDonationPrompt", DonationPrompt.Unasked, Storage.DONATION_PROMPT),
         ;
 
         /** Whether this app can use [value] for this setting. */
@@ -114,6 +118,7 @@ internal object AnkiquestSettingsSync {
                 Storage.NUMBER_TEXT -> value is Int && range?.contains(value) != false
                 Storage.COUNTDOWNS -> value is AnkiquestCountdowns.Countdowns
                 Storage.OPTIMIZE_REMINDER -> value is AnkiquestOptimizeReminder.State
+                Storage.DONATION_PROMPT -> value is DonationPrompt
             }
 
         /** [raw] from JSON as this app keeps it; a value it cannot use stays as it is, so [usable] refuses it. */
@@ -121,6 +126,7 @@ internal object AnkiquestSettingsSync {
             when (storage) {
                 Storage.COUNTDOWNS -> AnkiquestCountdowns.parse(raw) ?: raw
                 Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.parse(raw) ?: raw
+                Storage.DONATION_PROMPT -> DonationPrompt.parse(raw) ?: raw
                 Storage.BOOLEAN, Storage.NUMBER_TEXT -> raw
             }
 
@@ -129,6 +135,7 @@ internal object AnkiquestSettingsSync {
             when (storage) {
                 Storage.COUNTDOWNS -> (value as AnkiquestCountdowns.Countdowns).toJson()
                 Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.encode(value as AnkiquestOptimizeReminder.State)
+                Storage.DONATION_PROMPT -> (value as DonationPrompt).toJson()
                 Storage.BOOLEAN, Storage.NUMBER_TEXT -> value
             }
 
@@ -141,6 +148,7 @@ internal object AnkiquestSettingsSync {
                         Storage.NUMBER_TEXT -> prefs.getString(pref, null)?.toIntOrNull() ?: default
                         Storage.COUNTDOWNS -> AnkiquestCountdowns.read(prefs)
                         Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.state(prefs)
+                        Storage.DONATION_PROMPT -> DonationPrompt.parse(json(prefs, pref)) ?: default
                     }
                 } catch (_: ClassCastException) {
                     default
@@ -155,17 +163,15 @@ internal object AnkiquestSettingsSync {
             when (storage) {
                 Storage.BOOLEAN -> editor.putBoolean(pref, value as Boolean)
                 Storage.NUMBER_TEXT -> editor.putString(pref, value.toString())
-                Storage.COUNTDOWNS, Storage.OPTIMIZE_REMINDER -> editor.putString(pref, encode(value).toString())
+                Storage.COUNTDOWNS, Storage.OPTIMIZE_REMINDER, Storage.DONATION_PROMPT -> editor.putString(pref, encode(value).toString())
             }
         }
     }
 
     /**
-     * Synced settings that belong to the account, not the phone: countdowns name the player's own
-     * exams and decks, and the optimize reminder's snooze or dismissal holds when the player last
-     * optimized.
+     * Countdown names, reminder dismissals and donation prompt choices belong to the account.
      */
-    private val PRIVATE = listOf(Setting.COUNTDOWNS, Setting.OPTIMIZE_REMINDER)
+    private val PRIVATE = listOf(Setting.COUNTDOWNS, Setting.OPTIMIZE_REMINDER, Setting.DONATION_PROMPT)
 
     /** The offer to add countdowns made while signed out to the account just signed into. */
     enum class Offer {
@@ -739,7 +745,9 @@ internal object AnkiquestSettingsSync {
                 if (at < 0 || !record.has("value")) {
                     return@mapNotNull null
                 }
-                setting to Local(setting.decode(number(record.get("value"))), at)
+                val value = setting.decode(number(record.get("value")))
+                if (!setting.usable(value)) return@mapNotNull null
+                setting to Local(value, at)
             }.toMap()
     }
 
@@ -754,5 +762,39 @@ internal object AnkiquestSettingsSync {
             result.put(setting.key, JSONObject().put("value", setting.encode(local.value)).put("at", local.changedAt))
         }
         return result.toString()
+    }
+}
+
+/** Server `DonationPrompt`, the account's preference for when to ask about donating study data. */
+private sealed interface DonationPrompt {
+    data object Unasked : DonationPrompt
+
+    data object NeverAsk : DonationPrompt
+
+    data class AskLater(
+        val untilMs: Long,
+    ) : DonationPrompt
+
+    fun toJson(): JSONObject =
+        when (this) {
+            Unasked -> JSONObject().put("kind", "unasked")
+            NeverAsk -> JSONObject().put("kind", "never_ask")
+            is AskLater -> JSONObject().put("kind", "ask_later").put("until_ms", untilMs)
+        }
+
+    companion object {
+        fun parse(raw: Any?): DonationPrompt? {
+            val json = raw as? JSONObject ?: return null
+            return when (json.opt("kind")) {
+                "unasked" -> Unasked.takeIf { json.length() == 1 }
+                "never_ask" -> NeverAsk.takeIf { json.length() == 1 }
+                "ask_later" -> {
+                    val until = json.opt("until_ms")
+                    val milliseconds = (until as? Long) ?: (until as? Int)?.toLong() ?: return null
+                    AskLater(milliseconds).takeIf { json.length() == 2 && milliseconds >= 0 }
+                }
+                else -> null
+            }
+        }
     }
 }
