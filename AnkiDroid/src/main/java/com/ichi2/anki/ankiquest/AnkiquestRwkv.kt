@@ -371,8 +371,8 @@ internal object AnkiquestRwkv {
                         scope.launch { failed(prefs, observed) }
                     }
                     RwkvWatch.TIMED_OUT -> {
-                        // Still replaying, not dead: the next start may try again.
-                        Timber.w("RWKV: not ready after %d polls; stopped waiting", RWKV_POLLS)
+                        // The backend stopped advancing. The next start may try again.
+                        Timber.w("RWKV: no further replay progress for %d polls", RWKV_POLLS)
                         prefs.edit { putBoolean(PREF_LOADING, false) }
                     }
                 }

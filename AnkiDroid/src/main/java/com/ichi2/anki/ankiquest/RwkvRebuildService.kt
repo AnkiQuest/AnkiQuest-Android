@@ -19,9 +19,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.ichi2.anki.NotificationChannel
 import com.ichi2.anki.R
 import com.ichi2.anki.notifications.NotificationId
+import kotlinx.coroutines.flow.StateFlow
 import timber.log.Timber
 import java.text.NumberFormat
 
@@ -48,7 +51,7 @@ class RwkvRebuildService : Service() {
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
         ServiceCompat.startForeground(this, NotificationId.RWKV_REBUILD, notification(this, done, total), type)
 
-        // The CPU stays awake for the replay; the watch gives up long before the limit
+        // The wake lock stays bounded even while the backend reports progress.
         if (wakeLock == null) {
             wakeLock =
                 getSystemService(PowerManager::class.java)
@@ -135,33 +138,52 @@ class RwkvRebuildService : Service() {
 /** Runs [RwkvRebuildService] for the watch, and shows the progress where the app may post notifications. */
 internal class AndroidRwkvRebuildHost(
     private val context: Context,
+    private val appState: StateFlow<Lifecycle.State> = ProcessLifecycleOwner.get().lifecycle.currentStateFlow,
 ) : RwkvRebuildHost {
     private val manager = NotificationManagerCompat.from(context)
 
     /** The percentage shown: the notification changes once per percent, far below Android's rate limit. */
     private var shown = -1
 
+    /** After a refusal, retry once when the app becomes visible. The first attempt may use a background exemption. */
+    private var visibleAtLastDeniedPoll: Boolean? = null
+
+    private fun start(effect: RwkvRebuildEffect.Start): Boolean {
+        val visible = appState.value.isAtLeast(Lifecycle.State.STARTED)
+        val previouslyVisible = visibleAtLastDeniedPoll
+        if (previouslyVisible != null) {
+            visibleAtLastDeniedPoll = visible
+            if (previouslyVisible || !visible) return false
+        }
+        if (!RwkvRebuildService.start(context, effect.done, effect.total)) {
+            visibleAtLastDeniedPoll = visible
+            return false
+        }
+        visibleAtLastDeniedPoll = null
+        shown = RwkvRebuildService.percent(effect.done, effect.total)
+        return true
+    }
+
     @SuppressLint("MissingPermission") // checked in canNotify
-    override fun apply(effect: RwkvRebuildEffect) {
+    override fun apply(effect: RwkvRebuildEffect): Boolean {
         when (effect) {
-            is RwkvRebuildEffect.Start -> {
-                shown = RwkvRebuildService.percent(effect.done, effect.total)
-                RwkvRebuildService.start(context, effect.done, effect.total)
-            }
+            is RwkvRebuildEffect.Start -> return start(effect)
             is RwkvRebuildEffect.Update -> {
                 val percent = RwkvRebuildService.percent(effect.done, effect.total)
-                if (percent != shown && canNotify()) {
+                if (shown >= 0 && percent != shown && canNotify()) {
                     shown = percent
                     manager.notify(NotificationId.RWKV_REBUILD, RwkvRebuildService.notification(context, effect.done, effect.total))
                 }
             }
             RwkvRebuildEffect.Stop -> {
                 shown = -1
+                visibleAtLastDeniedPoll = null
                 RwkvRebuildService.stop(context)
                 manager.cancel(NotificationId.RWKV_REBUILD)
             }
             RwkvRebuildEffect.None -> Unit
         }
+        return true
     }
 
     /** As the app's other notifications: Android 13+ needs the permission, and notifications must be on. */

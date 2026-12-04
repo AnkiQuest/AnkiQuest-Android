@@ -32,9 +32,7 @@ class AnkiquestRwkvRebuildTest {
     private class RecordingHost : RwkvRebuildHost {
         val effects = mutableListOf<RwkvRebuildEffect>()
 
-        override fun apply(effect: RwkvRebuildEffect) {
-            effects.add(effect)
-        }
+        override fun apply(effect: RwkvRebuildEffect): Boolean = effects.add(effect)
     }
 
     @Test
@@ -106,6 +104,32 @@ class AnkiquestRwkvRebuildTest {
             val engine = ScriptedEngine(RwkvProgress.Replaying(1, long))
             assertEquals(RwkvWatch.TIMED_OUT, engine.awaitRunning(host, polls = 3))
             assertEquals(listOf(RwkvRebuildEffect.Start(1, long), RwkvRebuildEffect.Stop), host.effects)
+        }
+
+    @Test
+    fun `a replay making progress for more than ten minutes stays protected until it finishes`() =
+        runTest {
+            val host = RecordingHost()
+            val history = List(RWKV_POLLS) { done -> RwkvProgress.Replaying(done.toLong(), RWKV_POLLS.toLong()) }
+            val engine = ScriptedEngine(*(history + RwkvProgress.Running).toTypedArray())
+            assertEquals(RwkvWatch.RUNNING, engine.awaitRunning(host))
+            assertEquals(RwkvRebuildEffect.Stop, host.effects.last())
+            assertEquals(1, host.effects.count { it == RwkvRebuildEffect.Stop })
+        }
+
+    @Test
+    fun `returning to the same review count does not extend a stalled replay`() =
+        runTest {
+            val host = RecordingHost()
+            val engine =
+                ScriptedEngine(
+                    RwkvProgress.Replaying(2, long),
+                    RwkvProgress.Replaying(1, long),
+                    RwkvProgress.Replaying(2, long),
+                    RwkvProgress.Running,
+                )
+            assertEquals(RwkvWatch.TIMED_OUT, engine.awaitRunning(host, polls = 3))
+            assertEquals(RwkvRebuildEffect.Stop, host.effects.last())
         }
 
     @Test

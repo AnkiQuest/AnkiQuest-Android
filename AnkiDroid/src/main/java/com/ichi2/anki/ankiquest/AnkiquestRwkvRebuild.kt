@@ -67,9 +67,9 @@ internal sealed interface RwkvRebuildEffect {
     data object None : RwkvRebuildEffect
 }
 
-/** Carries out [RwkvRebuildEffect]s; a seam so the watch is testable without Android. */
+/** Carries out [RwkvRebuildEffect]s. A refused start leaves the watch idle so it can try again. */
 internal fun interface RwkvRebuildHost {
-    fun apply(effect: RwkvRebuildEffect)
+    fun apply(effect: RwkvRebuildEffect): Boolean
 }
 
 /** How [awaitRunning] ended. */
@@ -79,7 +79,7 @@ internal enum class RwkvWatch {
     TIMED_OUT,
 }
 
-/** How often, and how many times, [awaitRunning] asks whether the replay is done; 10 minutes covers a large history on a slow phone. */
+/** Poll twice a second and give a replay ten minutes to advance. */
 private const val POLL_MS = 500L
 internal const val RWKV_POLLS = 1200
 
@@ -99,15 +99,17 @@ internal suspend fun RwkvEngine.awaitRunning(
     // Every change goes through here, so the service follows the state
     fun move(next: RwkvRebuild) {
         val effect = rebuild.effect(next)
-        rebuild = next
-        if (effect != RwkvRebuildEffect.None) {
-            host.apply(effect)
+        if (effect != RwkvRebuildEffect.None && host.apply(effect)) {
+            rebuild = next
         }
     }
 
     try {
         var idle = 0
-        repeat(polls) {
+        var highestDone = -1L
+        var pollsLeft = polls
+        while (pollsLeft > 0) {
+            pollsLeft--
             delay(POLL_MS)
             val progress =
                 try {
@@ -121,7 +123,13 @@ internal suspend fun RwkvEngine.awaitRunning(
             move(rebuild.next(progress))
             when (progress) {
                 RwkvProgress.Running -> return RwkvWatch.RUNNING
-                is RwkvProgress.Replaying -> idle = 0
+                is RwkvProgress.Replaying -> {
+                    idle = 0
+                    if (progress.done > highestDone) {
+                        if (highestDone >= 0) pollsLeft = polls
+                        highestDone = progress.done
+                    }
+                }
                 RwkvProgress.Unavailable -> {
                     if (++idle >= IDLE_POLLS) {
                         return RwkvWatch.FAILED
