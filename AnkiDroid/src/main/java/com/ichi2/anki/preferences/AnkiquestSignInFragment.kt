@@ -476,7 +476,11 @@ class AnkiquestSignInFragment : SettingsFragment() {
         }
     }
 
-    /** Opens the server's sign-in with [provider] in the browser; false when its server is outdated. */
+    /**
+     * Opens the server's sign-in with [provider] in the browser. False when its server is outdated,
+     * or when the fragment or the signed-in account changed while the address loaded: the address
+     * belongs to the account that asked for it.
+     */
     private suspend fun openBrowser(
         account: HomeAccount,
         provider: String,
@@ -486,6 +490,9 @@ class AnkiquestSignInFragment : SettingsFragment() {
             return false
         }
         val url = AnkiquestAccountSettings.browser(account, provider, purpose).toUri()
+        if (!isAdded || current()?.scope != account.scope) {
+            return false
+        }
         try {
             CustomTabsIntent.Builder().build().launchUrl(requireContext(), url)
         } catch (_: ActivityNotFoundException) {

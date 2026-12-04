@@ -71,6 +71,7 @@ internal object AnkiquestCapabilities {
 
     private data class Reply(
         val features: Set<String>,
+        val mainAddress: String?,
         val apiVersion: Int?,
     )
 
@@ -104,7 +105,12 @@ internal object AnkiquestCapabilities {
         return refresh(account)
     }
 
-    /** Asks [account]'s server for its features; when it cannot be reached, answers the ones it last reported. */
+    /**
+     * Asks [account]'s server for its features; when it cannot be reached, answers the ones it last
+     * reported. When the server names a main address other than the saved one, the account moves
+     * there once its token works there ([AnkiquestServerMove]). Quest-24 and quest-25 left accounts
+     * at an old address when they were offline or the proof failed; this retries on every refresh.
+     */
     suspend fun refresh(account: HomeAccount): Set<String> =
         withContext(Dispatchers.IO) {
             val reply =
@@ -117,6 +123,7 @@ internal object AnkiquestCapabilities {
                     return@withContext features(account)
                 }
             store(account, reply)
+            AnkiquestServerMove.consider(account, reply.mainAddress)
             reply.features
         }
 
@@ -133,7 +140,7 @@ internal object AnkiquestCapabilities {
         return (0 until features.length()).mapNotNull { features.opt(it) as? String }.filter { it.isNotEmpty() }.toSet()
     }
 
-    /** The features and the API version [account]'s server reports. */
+    /** The features, the main address ([AnkiquestServerMove.mainAddress]) and the API version [account]'s server reports. */
     private fun fetch(account: HomeAccount): Reply {
         val request = AnkiquestApi.request(account.url("api/capabilities"), "", account.language).build()
         return try {
@@ -144,10 +151,10 @@ internal object AnkiquestCapabilities {
                     } catch (_: JSONException) {
                         JSONObject()
                     }
-                Reply(parse(answer), version(answer))
+                Reply(parse(answer), AnkiquestServerMove.mainAddress(answer), version(answer))
             }
         } catch (e: AnkiquestHttpException) {
-            if (e.code == 404) Reply(emptySet(), null) else throw e
+            if (e.code == 404) Reply(emptySet(), null, null) else throw e
         }
     }
 

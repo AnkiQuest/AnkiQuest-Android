@@ -194,6 +194,11 @@ class AnkiquestApiContractTest : RobolectricTest() {
     }
 
     @Test
+    fun `capabilities name an https main address for accounts saved at an old one`() {
+        assertEquals("https://anki.example.test", AnkiquestServerMove.mainAddress(JSONObject(example("capabilities"))))
+    }
+
+    @Test
     fun `the current server reports every feature the app requires`() {
         val features = AnkiquestCapabilities.parse(example("capabilities"))
         assertEquals(emptySet<String>(), AnkiquestCapabilities.REQUIRED - features)

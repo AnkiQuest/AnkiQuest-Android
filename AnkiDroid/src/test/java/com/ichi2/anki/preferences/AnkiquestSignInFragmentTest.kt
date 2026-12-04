@@ -33,6 +33,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -171,6 +172,38 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
         val opened = assertNotNull(shadowOf(controller.get()).nextStartedActivity)
         assertEquals(Intent.ACTION_VIEW, opened.action)
         assertEquals(ticket.toUri(), opened.data)
+    }
+
+    @Test
+    fun `a sign-in address that arrives after the account changed is not opened`() {
+        val address = CompletableDeferred<String>()
+        coEvery { AnkiquestAccountSettings.browser(any(), "google", Purpose.LINK) } coAnswers { address.await() }
+        val (controller, fragment) = open()
+        fragment.provider("google").performClick()
+        idle()
+
+        AnkiDroidApp.sharedPrefs().edit { putString(Ankiquest.PREF_USER, "bo") }
+        address.complete(ticket)
+        idle()
+
+        assertNull(shadowOf(controller.get()).nextStartedActivity, "the address belongs to the account that asked for it")
+        assertTrue(fragment.provider("google").isEnabled, "the next action can run")
+    }
+
+    @Test
+    fun `leaving while the sign-in address loads opens nothing`() {
+        val address = CompletableDeferred<String>()
+        coEvery { AnkiquestAccountSettings.browser(any(), "google", Purpose.LINK) } coAnswers { address.await() }
+        val (controller, fragment) = open()
+        fragment.provider("google").performClick()
+        idle()
+
+        controller.pause().stop().destroy()
+        address.complete(ticket)
+        idle()
+
+        assertNull(shadowOf(controller.get()).nextStartedActivity)
+        assertFalse(fragment.isAdded)
     }
 
     @Test
