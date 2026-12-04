@@ -161,9 +161,15 @@ class AnkiquestMoodTest : RobolectricTest() {
         val base = 400 * day
         val utc = java.time.ZoneOffset.UTC
         val ids = listOf(base + 9 * HOUR, base + day + 7 * HOUR, base + 3 * day + 6 * HOUR)
+        for (id in ids) {
+            col.db.execute(
+                "insert into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) values (?, 1, -1, 3, 1, 1, 2500, 1000, 1)",
+                id,
+            )
+        }
         val now = base + 3 * day + 12 * HOUR
-        assertEquals(listOf("09:00", "07:00"), AnkiquestNight.firstReviews(ids, now, 0, 4, 14, utc))
-        assertEquals(listOf("07:00"), AnkiquestNight.firstReviews(ids, now, 0, 4, 1, utc))
+        assertEquals(listOf("09:00", "07:00"), AnkiquestNight.firstReviews(col, now, 4, 14, utc))
+        assertEquals(listOf("07:00"), AnkiquestNight.firstReviews(col, now, 4, 1, utc))
 
         // Kept and read back with the local time and how yesterday ended.
         val prefs = targetContext.sharedPrefs()

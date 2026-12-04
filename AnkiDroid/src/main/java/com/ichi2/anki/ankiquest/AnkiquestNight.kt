@@ -8,10 +8,11 @@ import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.ankiquest.AnkiquestMood.Night
 import com.ichi2.anki.ankiquest.AnkiquestMood.Yesterday
+import com.ichi2.anki.libanki.Collection
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.TimeZone
 
 /**
  * The night rule's inputs from the collection ([AnkiquestMood.Night]): the study day's rollover hour
@@ -23,15 +24,9 @@ internal object AnkiquestNight {
     private const val PREF_ROLLOVER = "ankiquestNightRollover"
     private const val PREF_FIRST_REVIEWS = "ankiquestNightFirstReviews"
     private const val SEPARATOR = ","
-    private const val HOUR_MS = 3_600_000L
-    private const val MINUTE_MS = 60_000L
-
-    /** How far back the first reviews are read; more than the rule's 14 studied days. */
-    private const val WINDOW_MS = 60 * DAY_MS
-
-    /** The first review of each study day, the day counted from the rollover in local time. */
-    private const val FIRST_REVIEWS_SQL =
-        "select min(id) from revlog where id > ? and ease > 0 and type < 4 group by (id - ?) / $DAY_MS order by 1"
+    private const val REVIEWS = "select id from revlog where ease > 0 and type < 4"
+    private const val LAST_BEFORE = "$REVIEWS and id < ? order by id desc limit 1"
+    private const val FIRST_BETWEEN = "$REVIEWS and id between ? and ? order by id limit 1"
 
     private val clock = DateTimeFormatter.ofPattern("HH:mm")
 
@@ -64,21 +59,44 @@ internal object AnkiquestNight {
             .toLocalTime()
             .format(clock)
 
-    /**
-     * The local times of the first review on each of the last [days] studied days before today,
-     * oldest first, from each study day's first review id ([firstIds], ascending).
-     */
+    /** The last [days] studied days before today, oldest first, even when there are long gaps. */
     fun firstReviews(
-        firstIds: List<Long>,
+        col: Collection,
         now: Long,
-        offsetWestMinutes: Int,
         rolloverHour: Int,
         days: Int = AnkiquestMood.RECENT_DAYS,
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<String> {
-        val shift = offsetWestMinutes * MINUTE_MS + rolloverHour * HOUR_MS
-        val todayStarts = Math.floorDiv(now - shift, DAY_MS) * DAY_MS + shift
-        return firstIds.filter { it < todayStarts }.takeLast(days).map { localTime(it, zone) }
+        val rollover = LocalTime.MIDNIGHT.plusHours(rolloverHour.toLong())
+        var before = studyDayStart(now, rollover, zone)
+        val times = mutableListOf<String>()
+        while (times.size < days) {
+            // Both lookups use the revlog's timestamp index and skip days without study.
+            val last = col.db.queryLongList(LAST_BEFORE, before).firstOrNull() ?: break
+            before = studyDayStart(last, rollover, zone)
+            val first = col.db.queryLongScalar(FIRST_BETWEEN, before, last)
+            times += localTime(first, zone)
+        }
+        return times.asReversed()
+    }
+
+    /** Resolve each day's rollover in its own local offset, including clock changes. */
+    private fun studyDayStart(
+        at: Long,
+        rollover: LocalTime,
+        zone: ZoneId,
+    ): Long {
+        var date = Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+        while (true) {
+            val start =
+                date
+                    .atTime(rollover)
+                    .atZone(zone)
+                    .toInstant()
+                    .toEpochMilli()
+            if (start <= at) return start
+            date = date.minusDays(1)
+        }
     }
 
     /** Keeps the night rule's inputs for the widget and the icon. */
@@ -95,19 +113,11 @@ internal object AnkiquestNight {
 
     /** Reads the rollover and the first reviews from the collection and keeps them. */
     suspend fun refresh(now: Long) {
-        val offsetWest = -TimeZone.getDefault().getOffset(now) / MINUTE_MS.toInt()
-        val (rollover, ids) =
+        val (rollover, times) =
             CollectionManager.withCol {
                 val rollover = AnkiquestDecks.rollover(this)
-                val shift = offsetWest * MINUTE_MS + rollover * HOUR_MS
-                val ids = mutableListOf<Long>()
-                db.query(FIRST_REVIEWS_SQL, now - WINDOW_MS, shift).use { cursor ->
-                    while (cursor.moveToNext()) {
-                        ids += cursor.getLong(0)
-                    }
-                }
-                rollover to ids
+                rollover to firstReviews(this, now, rollover)
             }
-        remember(rollover, firstReviews(ids, now, offsetWest, rollover))
+        remember(rollover, times)
     }
 }
