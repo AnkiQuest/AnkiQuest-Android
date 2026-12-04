@@ -11,6 +11,11 @@ on:
         required: true
         default: 1
         type: number
+      verify_slim_release:
+        description: Verify the signed slim APK from the companion-pack review
+        required: false
+        default: false
+        type: boolean
   pull_request:
   push:
     branches:
@@ -33,10 +38,50 @@ env:
   GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=7 -Dorg.gradle.internal.repository.initial.backoff=2000
 
 jobs:
+  verify_slim_release:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_slim_release
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the signed APKs from the reviewed build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/AnkiQuest/AnkiQuest-Android/actions/runs/47109475657 --jq .head_sha)" = '338768850b53a8068d534902b22b46f32bff9a02'
+          gh run download 47109475657 -R AnkiQuest/AnkiQuest-Android -n ankiquest -D "$RUNNER_TEMP/apks"
+          cd "$RUNNER_TEMP/apks"
+          echo '2d0e5b14b15b973bfbbd0f25547f8ba9695a6ef25af35e52e6993d7e20380c69  AnkiQuest-slim.apk' | sha256sum --check
+
+      - name: Enable the runner's emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the slim APK and compare every downloaded file
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-snapshot-save -no-boot-anim -gpu swiftshader_indirect
+          script: bash .github/verify_slim_493.sh
+
   # 'false' when every changed file is documentation. The globs leave out the app's assets:
   # AnkiDroid/src/main/assets/ankiquest/release-notes.md ships in the APK and a unit test reads it.
   # The same list is in every ankiquest_*.yml that skips documentation (.github/tests/docs-only.test.cjs).
   changes:
+    if: github.event_name != 'workflow_dispatch' || !inputs.verify_slim_release
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
