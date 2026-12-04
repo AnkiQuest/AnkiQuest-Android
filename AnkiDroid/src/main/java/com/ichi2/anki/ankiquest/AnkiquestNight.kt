@@ -94,7 +94,9 @@ internal object AnkiquestNight {
                     .atZone(zone)
                     .toInstant()
                     .toEpochMilli()
-            if (start <= at) return start
+            if (start <= at) {
+                return start
+            }
             date = date.minusDays(1)
         }
     }
