@@ -18,7 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.job
@@ -93,13 +92,6 @@ internal object AnkiquestRwkv {
 
     /** App-private, not backed up: the files come back by importing them again. */
     private const val MODEL_DIR = "rwkv"
-
-    /** How often, and how many times, [watch] asks whether the replay is done; 10 minutes covers a large history on a slow phone. */
-    private const val POLL_MS = 500L
-    private const val POLLS = 1200
-
-    /** Polls without a replay under way after which [watch] stops: the build did not start, or failed. */
-    private const val IDLE_POLLS = 60
 
     private val engine: RwkvEngine = BackendRwkvEngine
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -365,7 +357,8 @@ internal object AnkiquestRwkv {
     private fun watch(prefs: SharedPreferences) {
         watcher =
             scope.launch {
-                when (awaitRunning()) {
+                // A long replay keeps the app alive in RwkvRebuildService until the watch ends
+                when (engine.awaitRunning(AndroidRwkvRebuildHost(AnkiDroidApp.instance))) {
                     RwkvWatch.RUNNING -> {
                         Timber.i("RWKV: model state installed")
                         prefs.edit { putBoolean(PREF_LOADING, false) }
@@ -379,45 +372,11 @@ internal object AnkiquestRwkv {
                     }
                     RwkvWatch.TIMED_OUT -> {
                         // Still replaying, not dead: the next start may try again.
-                        Timber.w("RWKV: not ready after %d polls; stopped waiting", POLLS)
+                        Timber.w("RWKV: not ready after %d polls; stopped waiting", RWKV_POLLS)
                         prefs.edit { putBoolean(PREF_LOADING, false) }
                     }
                 }
             }
-    }
-
-    /** How [awaitRunning] ended. */
-    private enum class RwkvWatch {
-        RUNNING,
-        FAILED,
-        TIMED_OUT,
-    }
-
-    /** Polls until the model state is installed; no replay for [IDLE_POLLS] polls, or an error from the backend, is a failure. */
-    private suspend fun awaitRunning(): RwkvWatch {
-        var idle = 0
-        repeat(POLLS) {
-            delay(POLL_MS)
-            val progress =
-                try {
-                    engine.progress()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Timber.w(e, "RWKV: the backend failed while replaying")
-                    return RwkvWatch.FAILED
-                }
-            when (progress) {
-                RwkvProgress.Running -> return RwkvWatch.RUNNING
-                is RwkvProgress.Replaying -> idle = 0
-                RwkvProgress.Unavailable -> {
-                    if (++idle >= IDLE_POLLS) {
-                        return RwkvWatch.FAILED
-                    }
-                }
-            }
-        }
-        return RwkvWatch.TIMED_OUT
     }
 
     /** The settings row's summary for [state]. */
