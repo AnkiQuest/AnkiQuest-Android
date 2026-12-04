@@ -158,6 +158,11 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
                     assertFalse(setting.usable(true), row.toString())
                     assertFalse(setting.usable(setting.decode(JSONArray("[1]"))), row.toString())
                 }
+                "optimize_reminder" -> {
+                    assertEquals(null, setting.feature, row.toString())
+                    assertFalse(setting.usable(true), row.toString())
+                    assertFalse(setting.usable(setting.decode(JSONObject("""{"kind":"later"}"""))), row.toString())
+                }
                 else -> error("unknown type in $row")
             }
         }
@@ -550,6 +555,70 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
             assertEquals(SPANISH, AnkiquestCountdowns.read(prefs()))
         }
 
+    /**
+     * The first account chooses [chosen] and syncs it, then another account with nothing on the
+     * server signs in and syncs. Returns the settings that account's requests sent.
+     */
+    private suspend fun chooseThenSwitch(chosen: AnkiquestOptimizeReminder.State): List<JSONObject> {
+        AnkiquestSettingsSync.switchOwner(prefs())
+        AnkiquestOptimizeReminder.remember(chosen, prefs())
+        assertTrue(AnkiquestSettingsSync.note(Setting.OPTIMIZE_REMINDER))
+        AnkiquestSettingsSync.sync(targetContext, Trigger.START)
+        assertEquals(entry(AnkiquestOptimizeReminder.encode(chosen), NOW).toString(), stored.getJSONObject("optimize_reminder").toString())
+
+        // The next account is empty on the server.
+        stored
+            .keys()
+            .asSequence()
+            .toList()
+            .forEach { stored.remove(it) }
+        val before = server.requests.size
+        prefs().edit(commit = true) {
+            putString(Ankiquest.PREF_USER, "another-player")
+            putString(Ankiquest.PREF_TOKEN, "another-token")
+        }
+        AnkiquestSettingsSync.sync(targetContext, Trigger.START)
+        // The settings requests; capabilities need no token.
+        val requests = server.requests.drop(before).filter { it.path.startsWith("/api/settings/") }
+        assertTrue(requests.isNotEmpty(), "the next account synced")
+        assertTrue(requests.all { it.authorization?.contains("another-token") == true }, "with the next account's token")
+        return requests.filter { it.method == "PUT" }.map { JSONObject(it.body).getJSONObject("settings") }
+    }
+
+    /** Checks that nothing of [chosen] went to the next account and that it starts from the default. */
+    private suspend fun assertNotSentToTheNextAccount(chosen: AnkiquestOptimizeReminder.State) {
+        val sentToNext = chooseThenSwitch(chosen)
+        assertTrue(sentToNext.none { it.has("optimize_reminder") }, "$chosen and its time must not go out with another token")
+        assertEquals(AnkiquestOptimizeReminder.State.On, AnkiquestOptimizeReminder.state(prefs()))
+        assertEquals(0L, records().getJSONObject("optimize_reminder").getLong("at"))
+    }
+
+    @Test
+    fun `the optimize reminder's dismissal is not sent to the next account`() =
+        runBlocking { assertNotSentToTheNextAccount(AnkiquestOptimizeReminder.State.Dismissed(OPTIMIZED)) }
+
+    @Test
+    fun `the optimize reminder's snooze is not sent to the next account`() =
+        runBlocking {
+            val week = AnkiquestOptimizeReminder.SNOOZE_DAYS * AnkiquestOptimizeReminder.DAY_MS
+            assertNotSentToTheNextAccount(AnkiquestOptimizeReminder.State.Snoozed(NOW + week))
+        }
+
+    @Test
+    fun `signing back in restores the account's optimize reminder`() =
+        runBlocking {
+            val chosen = AnkiquestOptimizeReminder.State.Dismissed(OPTIMIZED)
+            chooseThenSwitch(chosen)
+
+            prefs().edit(commit = true) {
+                putString(Ankiquest.PREF_USER, "cerro")
+                putString(Ankiquest.PREF_TOKEN, "refreshed-token")
+            }
+            AnkiquestSettingsSync.switchOwner(prefs())
+            assertEquals(chosen, AnkiquestOptimizeReminder.state(prefs()))
+            assertEquals(NOW, records().getJSONObject("optimize_reminder").getLong("at"))
+        }
+
     @Test
     fun `signing in does not publish the signed-out list`() =
         runBlocking {
@@ -730,6 +799,7 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
                 listOf(AnkiquestCountdowns.Countdown("Spanish exam", java.time.LocalDate.of(2026, 11, 25), "Spanish::A1")),
             )
         const val NOW = 1_793_183_400_000L
+        const val OPTIMIZED = 1_786_334_400_000L
         const val WAIT_MS = 5_000L
         const val FIXTURE = "ankiquest/synced_settings.json"
     }

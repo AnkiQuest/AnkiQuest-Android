@@ -157,15 +157,24 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
             }
         }
 
-    /** The weekly order and how this player moved since [previous], as judged by `/api/rank/<user>`. */
-    suspend fun rank(previous: List<String>): JSONObject =
+    /**
+     * The weekly order and how this player moved since [previous], as judged by `/api/rank/<user>`.
+     * [week] is the competition week [previous] was answered in, so the server ignores a change
+     * across the weekly reset; null when no order was seen yet.
+     */
+    suspend fun rank(
+        previous: List<String>,
+        week: Long?,
+    ): JSONObject =
         withContext(Dispatchers.IO) {
             val account = configured()
+            val body = JSONObject().put("previous", JSONArray(previous))
+            week?.let { body.put("week", it) }
             AnkiquestApi.json(
                 account,
                 AnkiquestApi
                     .request(account, "api/rank/${account.encodedUser}")
-                    .post(AnkiquestApi.body(JSONObject().put("previous", JSONArray(previous))))
+                    .post(AnkiquestApi.body(body))
                     .build(),
             )
         }
@@ -946,7 +955,8 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
     internal fun easeResendKey(account: String) = "$PREF_EASE_RESEND:$account"
 
     /**
-     * Gives the upload mark that older versions kept for every account to the [account] it belongs to.
+     * Gives the device-wide upload mark to the [account] it belongs to. A device that has not uploaded
+     * since the mark became per account still has it, and a settings move to a new install carries it.
      *
      * It is only known to be [account]'s when no other account has completed an upload on this device.
      * Otherwise [account] starts afresh: its first upload is then silent, and the server keeps one copy

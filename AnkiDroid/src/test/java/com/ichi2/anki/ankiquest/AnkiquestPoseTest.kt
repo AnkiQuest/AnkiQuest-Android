@@ -28,10 +28,9 @@ class AnkiquestPoseTest {
         // Each extension falls back to the fixture's pose, and so does each picture a mood shows.
         val extensions = fixture.getJSONObject("extensions")
         val pictures = fixture.getJSONObject("pictures")
-        val moodPictures = AnkiquestPose.entries.map { it.id }.filter { pictures.has(it) }
         val expected =
             extensions.keys().asSequence().associateWith { extensions.getString(it) } +
-                moodPictures.associateWith { pictures.getString(it) }
+                listOf("freeze", "freeze_used").associateWith { pictures.getString(it) }
         val actual =
             AnkiquestPose.entries
                 .mapNotNull { pose ->

@@ -33,9 +33,8 @@ internal enum class AnkiquestPose(
     DEAD("dead", NEGLECTED),
     LEECH_DEFEATED("leech_defeated", HAPPY),
     WINNER("winner", HAPPY),
-
-    // Pictures a mood shows (companion_poses.json `pictures`); they fall back like extensions.
     FREEZE("freeze", FROZEN),
+    FREEZE_USED("freeze_used", FROZEN),
     ;
 
     /** This pose, then each fallback in turn, ending at a core pose. */
