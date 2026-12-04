@@ -37,6 +37,8 @@ class AnkiquestRwkvRebuildDeviceTest {
 
             fun notice() = manager.activeNotifications.firstOrNull { it.id == NotificationId.RWKV_REBUILD }?.notification
 
+            fun foregroundNotice() = notice()?.takeIf { it.flags and Notification.FLAG_FOREGROUND_SERVICE != 0 }
+
             suspend fun waitUntil(condition: () -> Boolean) =
                 withTimeout(20.seconds) {
                     while (!condition()) delay(100.milliseconds)
@@ -45,10 +47,10 @@ class AnkiquestRwkvRebuildDeviceTest {
             try {
                 ActivityScenario.launch<PreferencesActivity>(PreferencesActivity.getIntent(context)).use { activity ->
                     host.apply(RwkvRebuildEffect.Start(0, 1000))
-                    waitUntil { notice()?.flags?.and(Notification.FLAG_FOREGROUND_SERVICE) == Notification.FLAG_FOREGROUND_SERVICE }
+                    waitUntil { foregroundNotice() != null }
                     activity.moveToState(Lifecycle.State.CREATED)
                     host.apply(RwkvRebuildEffect.Update(250, 1000))
-                    waitUntil { notice()?.extras?.getInt(Notification.EXTRA_PROGRESS) == 25 }
+                    waitUntil { foregroundNotice()?.extras?.getInt(Notification.EXTRA_PROGRESS) == 25 }
                 }
             } finally {
                 host.apply(RwkvRebuildEffect.Stop)

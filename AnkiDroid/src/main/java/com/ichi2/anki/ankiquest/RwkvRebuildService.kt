@@ -50,6 +50,7 @@ class RwkvRebuildService : Service() {
         val total = intent?.getLongExtra(EXTRA_TOTAL, 0) ?: 0
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
         ServiceCompat.startForeground(this, NotificationId.RWKV_REBUILD, notification(this, done, total), type)
+        RebuildNotification.setForeground(true)
 
         // The wake lock stays bounded even while the backend reports progress.
         if (wakeLock == null) {
@@ -62,6 +63,7 @@ class RwkvRebuildService : Service() {
     }
 
     override fun onDestroy() {
+        RebuildNotification.setForeground(false)
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
         super.onDestroy()
@@ -72,6 +74,7 @@ class RwkvRebuildService : Service() {
         startId: Int,
         fgsType: Int,
     ) {
+        RebuildNotification.setForeground(false)
         stopSelf()
     }
 
@@ -135,6 +138,28 @@ class RwkvRebuildService : Service() {
     }
 }
 
+/** Serializes progress posts with the service callbacks, including Android ending the service at its quota. */
+private object RebuildNotification {
+    private var foreground = false
+
+    @Synchronized
+    fun setForeground(active: Boolean) {
+        foreground = active
+    }
+
+    @Synchronized
+    @SuppressLint("MissingPermission") // AndroidRwkvRebuildHost checks canNotify before sending an update.
+    fun update(
+        context: Context,
+        done: Long,
+        total: Long,
+    ): Boolean {
+        if (!foreground) return false
+        NotificationManagerCompat.from(context).notify(NotificationId.RWKV_REBUILD, RwkvRebuildService.notification(context, done, total))
+        return true
+    }
+}
+
 /** Runs [RwkvRebuildService] for the watch, and shows the progress where the app may post notifications. */
 internal class AndroidRwkvRebuildHost(
     private val context: Context,
@@ -164,15 +189,13 @@ internal class AndroidRwkvRebuildHost(
         return true
     }
 
-    @SuppressLint("MissingPermission") // checked in canNotify
     override fun apply(effect: RwkvRebuildEffect): Boolean {
         when (effect) {
             is RwkvRebuildEffect.Start -> return start(effect)
             is RwkvRebuildEffect.Update -> {
                 val percent = RwkvRebuildService.percent(effect.done, effect.total)
-                if (shown >= 0 && percent != shown && canNotify()) {
+                if (shown >= 0 && percent != shown && canNotify() && RebuildNotification.update(context, effect.done, effect.total)) {
                     shown = percent
-                    manager.notify(NotificationId.RWKV_REBUILD, RwkvRebuildService.notification(context, effect.done, effect.total))
                 }
             }
             RwkvRebuildEffect.Stop -> {
