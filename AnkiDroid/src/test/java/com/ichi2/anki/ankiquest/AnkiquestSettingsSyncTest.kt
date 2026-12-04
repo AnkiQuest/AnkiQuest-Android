@@ -559,7 +559,7 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
      * The first account chooses [chosen] and syncs it, then another account with nothing on the
      * server signs in and syncs. Returns the settings that account's requests sent.
      */
-    private suspend fun chooseThenSwitch(chosen: AnkiquestOptimizeReminder.State): List<JSONObject> {
+    private suspend fun chooseThenSwitch(chosen: AnkiquestOptimizeRule.State): List<JSONObject> {
         AnkiquestSettingsSync.switchOwner(prefs())
         AnkiquestOptimizeReminder.remember(chosen, prefs())
         assertTrue(AnkiquestSettingsSync.note(Setting.OPTIMIZE_REMINDER))
@@ -586,28 +586,27 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
     }
 
     /** Checks that nothing of [chosen] went to the next account and that it starts from the default. */
-    private suspend fun assertNotSentToTheNextAccount(chosen: AnkiquestOptimizeReminder.State) {
+    private suspend fun assertNotSentToTheNextAccount(chosen: AnkiquestOptimizeRule.State) {
         val sentToNext = chooseThenSwitch(chosen)
         assertTrue(sentToNext.none { it.has("optimize_reminder") }, "$chosen and its time must not go out with another token")
-        assertEquals(AnkiquestOptimizeReminder.State.On, AnkiquestOptimizeReminder.state(prefs()))
+        assertEquals(AnkiquestOptimizeRule.State.On, AnkiquestOptimizeReminder.state(prefs()))
         assertEquals(0L, records().getJSONObject("optimize_reminder").getLong("at"))
     }
 
     @Test
     fun `the optimize reminder's dismissal is not sent to the next account`() =
-        runBlocking { assertNotSentToTheNextAccount(AnkiquestOptimizeReminder.State.Dismissed(OPTIMIZED)) }
+        runBlocking { assertNotSentToTheNextAccount(AnkiquestOptimizeRule.State.Dismissed(OPTIMIZED)) }
 
     @Test
     fun `the optimize reminder's snooze is not sent to the next account`() =
         runBlocking {
-            val week = AnkiquestOptimizeReminder.SNOOZE_DAYS * AnkiquestOptimizeReminder.DAY_MS
-            assertNotSentToTheNextAccount(AnkiquestOptimizeReminder.State.Snoozed(NOW + week))
+            assertNotSentToTheNextAccount(AnkiquestOptimizeRule.State.Snoozed(NOW + WEEK_MS))
         }
 
     @Test
     fun `signing back in restores the account's optimize reminder`() =
         runBlocking {
-            val chosen = AnkiquestOptimizeReminder.State.Dismissed(OPTIMIZED)
+            val chosen = AnkiquestOptimizeRule.State.Dismissed(OPTIMIZED)
             chooseThenSwitch(chosen)
 
             prefs().edit(commit = true) {
@@ -800,6 +799,7 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
             )
         const val NOW = 1_793_183_400_000L
         const val OPTIMIZED = 1_786_334_400_000L
+        const val WEEK_MS = 604_800_000L
         const val WAIT_MS = 5_000L
         const val FIXTURE = "ankiquest/synced_settings.json"
     }
