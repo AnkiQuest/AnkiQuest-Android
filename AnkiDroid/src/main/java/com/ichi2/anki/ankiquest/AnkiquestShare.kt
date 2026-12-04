@@ -113,14 +113,14 @@ internal object AnkiquestShare {
     }
 
     /**
-     * Aki's pose for the picture of a Share button's [share] intent. Buttons without a kind, such as
-     * a climb to [place] or one posted by an older version, use what they carry.
+     * Aki's pose for the picture of a Share button's [share] intent. The button for a climb to [place]
+     * carries no kind and shows the place.
      */
     fun art(
         share: Intent,
         place: Int?,
     ): AnkiquestPose {
-        val kind = share.getStringExtra(EXTRA_KIND) ?: if (place == null) KIND_CELEBRATION else KIND_WEEKLY_RECAP
+        val kind = share.getStringExtra(EXTRA_KIND) ?: KIND_WEEKLY_RECAP
         return AnkiquestArt.forNotice(kind, share.getStringExtra(EXTRA_TOPIC) ?: place?.let { "place:$it" })
     }
 
