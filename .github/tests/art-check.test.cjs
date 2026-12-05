@@ -55,6 +55,28 @@ test("an app that commits no companion picture and uses only released ones passe
     assert.deepEqual(await art.check(app, zip), { tag: "art-11", count: 4, problems: [] });
 });
 
+test("the art checker renews an expired release redirect and checks the fetched zip", async t => {
+    const { app, zip } = fixture(t, {}, ["aki_face"]);
+    const url = "https://github.com/AnkiQuest/AnkiQuest-Art/releases/download/art-11/android-drawables.zip";
+    const requests = [];
+    t.mock.method(globalThis, "fetch", async request => {
+        requests.push(new URL(request));
+        if (!requests.at(-1).searchParams.has("refresh")) {
+            return { ok: false, status: 618 };
+        }
+        return new Response(fs.readFileSync(zip));
+    });
+    assert.deepEqual(await art.check(app), { tag: "art-11", count: 1, problems: [] });
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0].href, url);
+    assert.ok(requests[1].searchParams.get("refresh"));
+    requests[1].search = "";
+    assert.equal(requests[1].href, url);
+
+    fs.appendFileSync(zip, "changed");
+    await assert.rejects(art.check(app), /does not have the pinned SHA-256/);
+});
+
 test("a committed companion picture fails, even one the release has", async t => {
     const { app, zip } = fixture(
         t,
@@ -145,4 +167,21 @@ test("the app build unpacks the pinned drawables into generated resources", () =
     assert.match(build, /variant\.sources\.res\?\.addGeneratedSourceDirectory\(art, AnkiquestArtTask::resDir\)/);
     assert.match(build, /gradleProperty\("ankiquestArtCache"\)/);
     assert.match(build, /environmentVariable\("ANKIQUEST_ART_CACHE"\)/);
+});
+
+test("the zip comes from the repository the pin names, AnkiQuest-Art when it names none", t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "aq-art-repository-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const write = fields => fs.writeFileSync(path.join(root, "ankiquest-art.json"),
+        JSON.stringify({ tag: "art-24", assets: { "android-drawables.zip": "a".repeat(64) }, ...fields }));
+    const release = "releases/download/art-24/android-drawables.zip";
+
+    write({});
+    assert.equal(art.pin(root).url, `https://github.com/AnkiQuest/AnkiQuest-Art/${release}`);
+    write({ repository: "AnkiQuest/ankiquest.github.io" });
+    assert.equal(art.pin(root).url, `https://github.com/AnkiQuest/ankiquest.github.io/${release}`);
+    for (const repository of ["Other/repo", "AnkiQuest/", "AnkiQuest/../x", "AnkiQuest/a?b", 1]) {
+        write({ repository });
+        assert.throws(() => art.pin(root), /invalid repository/, String(repository));
+    }
 });
