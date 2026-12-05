@@ -217,8 +217,8 @@ jobs:
       - name: Set up Codecov
         id: codecov
         # Flake runs repeat the same tests. Only the first iteration uploads coverage.
-        # Runs hosted outside upstream opt in with their own Codecov token.
-        if: matrix.iteration == 1 && (github.repository == 'ankidroid/Anki-Android' || env.CODECOV_TOKEN != '')
+        # Uploads only with a Codecov token.
+        if: matrix.iteration == 1 && env.CODECOV_TOKEN != ''
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           # The pinned Codecov CLI's native parser does not support Python 3.15.
