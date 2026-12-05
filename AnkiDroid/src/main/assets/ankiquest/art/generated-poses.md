@@ -6,8 +6,9 @@ this directory.
 
 Android uses pictures from the release pinned in ankiquest-art.json.
 The manifest in that release names each master and identifies its source,
-licence and credit. AnkiQuest-Art keeps the generation records.
-[AnkiQuest-Art releases](https://github.com/AnkiQuest/AnkiQuest-Art/releases)
+licence and credit. The art/ folder of AnkiQuest.github.io keeps the
+masters and the generation records.
+[Art releases](https://github.com/AnkiQuest/ankiquest.github.io/releases)
 
 Aki, Ankilope and Bluma are original AnkiQuest characters. Their pictures
-use the AnkiQuest-Art licence.
+use the Art licence (art/LICENSE in AnkiQuest.github.io).
