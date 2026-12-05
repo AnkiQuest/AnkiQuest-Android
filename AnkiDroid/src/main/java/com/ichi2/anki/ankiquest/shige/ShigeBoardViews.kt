@@ -8,7 +8,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.text.TextUtils
 import android.view.Gravity
@@ -19,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TableLayout
 import android.widget.TableRow
 import android.widget.TextView
+import androidx.core.graphics.drawable.toDrawable
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.ichi2.anki.R
@@ -331,7 +331,7 @@ private fun picture(
         } ?: return null
     val height = (heightDp * context.resources.displayMetrics.density).toInt()
     val width = height * bitmap.width / maxOf(1, bitmap.height)
-    return BitmapDrawable(context.resources, bitmap).apply { setBounds(0, 0, width, height) }
+    return bitmap.toDrawable(context.resources).apply { setBounds(0, 0, width, height) }
 }
 
 /** The streak as days only, for narrow screens: "🌳 40d". */
