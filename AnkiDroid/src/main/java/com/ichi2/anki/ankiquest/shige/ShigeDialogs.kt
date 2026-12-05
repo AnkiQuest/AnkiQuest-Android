@@ -44,7 +44,7 @@ private fun DeckPicker.showLeaderboardSignIn() {
     val username = EditText(this).apply { hint = getString(R.string.aq_shige_username_hint) }
     val password =
         EditText(this).apply {
-            hint = getString(R.string.aq_shige_password_hint)
+            hint = getString(R.string.ankiquest_password_title)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
     val form =
@@ -59,7 +59,7 @@ private fun DeckPicker.showLeaderboardSignIn() {
         .setTitle(R.string.aq_shige_title)
         .setMessage(R.string.aq_shige_sign_in_message)
         .setView(form)
-        .setPositiveButton(R.string.aq_shige_sign_in) { _, _ ->
+        .setPositiveButton(R.string.ankiquest_sign_in_submit) { _, _ ->
             launchCatchingTask {
                 withProgress(getString(R.string.aq_shige_signing_in)) {
                     ShigeLeaderboard.signIn(username.text.toString().trim(), password.text.toString())
@@ -102,7 +102,7 @@ private fun DeckPicker.showBoard(board: ShigeLeaderboard.Board) {
                 // dialogs are about four fifths of the screen wide; the list scrolls inside
                 addView(boardList(context, board, maxWidth = metrics.widthPixels * 3 / 4, maxHeight = metrics.heightPixels * 3 / 5))
             },
-        ).setPositiveButton(R.string.aq_shige_refresh) { _, _ -> refreshLeaderboard() }
+        ).setPositiveButton(R.string.ankiquest_widget_refresh) { _, _ -> refreshLeaderboard() }
         .setNegativeButton(android.R.string.cancel, null)
         .setNeutralButton(R.string.aq_shige_options) { _, _ -> showLeaderboardOptions() }
         .show()
@@ -118,7 +118,7 @@ private fun DeckPicker.showLeaderboardOptions() {
             getString(R.string.aq_shige_focus, onOff(ShigeLeaderboard.focusOnUser)),
             getString(R.string.aq_shige_medals, onOff(ShigeLeaderboard.showMedals)),
             getString(R.string.aq_shige_upload, onOff(ShigeLeaderboard.uploadAfterReviews)),
-            getString(R.string.aq_shige_sign_out),
+            getString(R.string.ankiquest_device_sign_out),
         )
     AlertDialog
         .Builder(this)

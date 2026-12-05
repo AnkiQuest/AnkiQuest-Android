@@ -77,6 +77,7 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
                         R.string.ankiquest_rwkv_models_key,
                         R.string.ankiquest_rwkv_guide_key,
                         R.string.ankiquest_optimize_reminder_key,
+                        R.string.aq_shige_key,
                         R.string.ankiquest_update_channel_key,
                         R.string.ankiquest_check_updates_key,
                         R.string.ankiquest_debug_info_key,

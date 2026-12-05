@@ -44,17 +44,17 @@ import java.time.LocalDateTime
  * of ShigeDialogs.kt.
  */
 object ShigeLeaderboard {
-    private const val KEY_USERNAME = "username"
-    private const val KEY_TOKEN = "authToken"
-    private const val KEY_COUNTRY = "country"
-    private const val KEY_GROUPS = "groups"
-    private const val KEY_GROUP = "group"
-    private const val KEY_NEW_DAY = "newDayHour"
-    private const val KEY_UPDATED = "updatedMillis"
-    private const val KEY_MAX_USERS = "maxUsers"
-    private const val KEY_FOCUS_ON_USER = "focusOnUser"
-    private const val KEY_SHOW_MEDALS = "showMedals"
-    private const val KEY_UPLOAD_AFTER_REVIEWS = "uploadAfterReviews"
+    private const val PREF_USERNAME = "username"
+    private const val PREF_TOKEN = "authToken"
+    private const val PREF_COUNTRY = "country"
+    private const val PREF_GROUPS = "groups"
+    private const val PREF_GROUP = "group"
+    private const val PREF_NEW_DAY = "newDayHour"
+    private const val PREF_UPDATED = "updatedMillis"
+    private const val PREF_MAX_USERS = "maxUsers"
+    private const val PREF_FOCUS_ON_USER = "focusOnUser"
+    private const val PREF_SHOW_MEDALS = "showMedals"
+    private const val PREF_UPLOAD_AFTER_REVIEWS = "uploadAfterReviews"
 
     /** The add-on's default "new day" hour. */
     private const val DEFAULT_NEW_DAY_HOUR = 4
@@ -154,40 +154,40 @@ object ShigeLeaderboard {
         get() = context.sharedPrefs().getBoolean(context.getString(R.string.aq_shige_key), false)
 
     val isSignedIn: Boolean
-        get() = !prefs.getString(KEY_TOKEN, null).isNullOrEmpty()
+        get() = !prefs.getString(PREF_TOKEN, null).isNullOrEmpty()
 
-    val username: String get() = prefs.getString(KEY_USERNAME, "") ?: ""
+    val username: String get() = prefs.getString(PREF_USERNAME, "") ?: ""
 
     val groups: List<String>
-        get() = JSONArray(prefs.getString(KEY_GROUPS, "[]")).let { array -> List(array.length()) { array.getString(it) } }
+        get() = JSONArray(prefs.getString(PREF_GROUPS, "[]")).let { array -> List(array.length()) { array.getString(it) } }
 
     var group: String
-        get() = prefs.getString(KEY_GROUP, null) ?: groups.firstOrNull() ?: ""
-        set(value) = prefs.edit { putString(KEY_GROUP, value) }
+        get() = prefs.getString(PREF_GROUP, null) ?: groups.firstOrNull() ?: ""
+        set(value) = prefs.edit { putString(PREF_GROUP, value) }
 
     // --- options, as in the add-on's ShigeLeaderboard > Config (same defaults) ---
 
     /** "Maximum number of users on the home screen ShigeLeaderboard". */
     var maxUsers: Int
-        get() = prefs.getInt(KEY_MAX_USERS, DEFAULT_MAX_USERS).coerceIn(1, MAX_HOME_USERS)
-        set(value) = prefs.edit { putInt(KEY_MAX_USERS, value.coerceIn(1, MAX_HOME_USERS)) }
+        get() = prefs.getInt(PREF_MAX_USERS, DEFAULT_MAX_USERS).coerceIn(1, MAX_HOME_USERS)
+        set(value) = prefs.edit { putInt(PREF_MAX_USERS, value.coerceIn(1, MAX_HOME_USERS)) }
 
     /** "Focus on user": the home-screen board shows the rows around the user, not the top. */
     var focusOnUser: Boolean
-        get() = prefs.getBoolean(KEY_FOCUS_ON_USER, true)
-        set(value) = prefs.edit { putBoolean(KEY_FOCUS_ON_USER, value) }
+        get() = prefs.getBoolean(PREF_FOCUS_ON_USER, true)
+        set(value) = prefs.edit { putBoolean(PREF_FOCUS_ON_USER, value) }
 
     /** "Show league medals next to username". */
     var showMedals: Boolean
-        get() = prefs.getBoolean(KEY_SHOW_MEDALS, true)
-        set(value) = prefs.edit { putBoolean(KEY_SHOW_MEDALS, value) }
+        get() = prefs.getBoolean(PREF_SHOW_MEDALS, true)
+        set(value) = prefs.edit { putBoolean(PREF_SHOW_MEDALS, value) }
 
     /** "Sync when deck is finished": upload when the user leaves the reviewer. */
     var uploadAfterReviews: Boolean
-        get() = prefs.getBoolean(KEY_UPLOAD_AFTER_REVIEWS, true)
-        set(value) = prefs.edit { putBoolean(KEY_UPLOAD_AFTER_REVIEWS, value) }
+        get() = prefs.getBoolean(PREF_UPLOAD_AFTER_REVIEWS, true)
+        set(value) = prefs.edit { putBoolean(PREF_UPLOAD_AFTER_REVIEWS, value) }
 
-    private val newDayHour: Int get() = prefs.getInt(KEY_NEW_DAY, DEFAULT_NEW_DAY_HOUR)
+    private val newDayHour: Int get() = prefs.getInt(PREF_NEW_DAY, DEFAULT_NEW_DAY_HOUR)
 
     /** Signs in with the leaderboard account and loads its country and groups. */
     suspend fun signIn(
@@ -199,11 +199,11 @@ object ShigeLeaderboard {
         // country, groups, league, history, status
         val info = JSONArray(ShigeServer.post("getUserinfo/", mapOf("username" to username)))
         prefs.edit {
-            putString(KEY_USERNAME, username)
-            putString(KEY_TOKEN, token)
-            putString(KEY_COUNTRY, info.optString(0))
-            putString(KEY_GROUPS, (info.optJSONArray(1) ?: JSONArray()).toString())
-            remove(KEY_GROUP)
+            putString(PREF_USERNAME, username)
+            putString(PREF_TOKEN, token)
+            putString(PREF_COUNTRY, info.optString(0))
+            putString(PREF_GROUPS, (info.optJSONArray(1) ?: JSONArray()).toString())
+            remove(PREF_GROUP)
         }
         memo = null
     }
@@ -211,7 +211,7 @@ object ShigeLeaderboard {
     /** Forgets the account and the board; the options stay. */
     fun signOut() {
         prefs.edit {
-            for (key in listOf(KEY_USERNAME, KEY_TOKEN, KEY_COUNTRY, KEY_GROUPS, KEY_GROUP, KEY_UPDATED)) {
+            for (key in listOf(PREF_USERNAME, PREF_TOKEN, PREF_COUNTRY, PREF_GROUPS, PREF_GROUP, PREF_UPDATED)) {
                 remove(key)
             }
         }
@@ -234,9 +234,9 @@ object ShigeLeaderboard {
                     "time" to decimal(stats.minutes),
                     "syncDate" to timestamp(LocalDateTime.now()),
                     "month" to stats.month.toString(),
-                    "country" to (prefs.getString(KEY_COUNTRY, "") ?: "").replace(" ", ""),
+                    "country" to (prefs.getString(PREF_COUNTRY, "") ?: "").replace(" ", ""),
                     "retention" to decimal(stats.retention),
-                    "authToken" to (prefs.getString(KEY_TOKEN, "") ?: ""),
+                    "authToken" to (prefs.getString(PREF_TOKEN, "") ?: ""),
                     "version" to ShigeServer.ADDON_VERSION,
                     "updateLeague" to if (stats.league != null) "True" else "False",
                     "sortby" to "Cards",
@@ -250,7 +250,7 @@ object ShigeLeaderboard {
             val reply = ShigeServer.post("sync/", form)
             JSONArray(reply) // refuse to cache anything that is not the board
             cacheFile.writeText(reply)
-            prefs.edit { putLong(KEY_UPDATED, System.currentTimeMillis()) }
+            prefs.edit { putLong(PREF_UPDATED, System.currentTimeMillis()) }
         }
         return checkNotNull(board())
     }
@@ -320,7 +320,7 @@ object ShigeLeaderboard {
     suspend fun board(): Board? =
         withContext(Dispatchers.Default) {
             val dayStart = dayStart(LocalDateTime.now(), newDayHour)
-            val key = listOf(group, username, cacheFile.lastModified(), prefs.getLong(KEY_UPDATED, 0), dayStart).joinToString("|")
+            val key = listOf(group, username, cacheFile.lastModified(), prefs.getLong(PREF_UPDATED, 0), dayStart).joinToString("|")
             memo?.takeIf { it.first == key }?.let { return@withContext it.second }
             readBoard(dayStart)?.also { memo = key to it }
         }
@@ -412,6 +412,6 @@ object ShigeLeaderboard {
         val rows =
             (active.sortedByDescending { it.reviews } + idle.sortedByDescending { it.first }.map { it.second })
                 .mapIndexed { index, row -> row.copy(rank = index + 1) }
-        return Board(group, rows, prefs.getLong(KEY_UPDATED, 0))
+        return Board(group, rows, prefs.getLong(PREF_UPDATED, 0))
     }
 }

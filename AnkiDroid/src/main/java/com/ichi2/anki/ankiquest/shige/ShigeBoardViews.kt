@@ -243,8 +243,8 @@ private fun cells(
     if (row == null) {
         return listOfNotNull(
             text(context.getString(R.string.aq_shige_rank)),
-            text(context.getString(R.string.aq_shige_username), align = Align.START),
-            text(context.getString(if (level < 2) R.string.aq_shige_reviews_today else R.string.aq_shige_reviews)),
+            text(context.getString(R.string.ankiquest_sign_in_user), align = Align.START),
+            text(context.getString(if (level < 2) R.string.aq_profile_reviews_today else R.string.aq_challenges_kind_reviews)),
             text(context.getString(if (level < 2) R.string.aq_shige_minutes_today else R.string.aq_shige_time)).takeIf { showTime },
             text(context.getString(R.string.aq_shige_streak)),
             text(context.getString(R.string.aq_shige_past_31_days)).takeIf { showMonth },

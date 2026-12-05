@@ -3,13 +3,10 @@
 <!-- Shige's Leaderboard, ported from kuma3's Anki app (Pedrubik2000/kuma3-anki-app). -->
 <resources>
     <string name="aq_shige_key" translatable="false">ankiquestShigeLeaderboard</string>
-    <string name="aq_shige_title" translatable="false">Shige\'s Leaderboard</string>
+    <string name="aq_shige_title" maxLength="28" translatable="false">Shige\'s Leaderboard</string>
     <string name="aq_shige_on">on</string>
     <string name="aq_shige_off">off</string>
     <string name="aq_shige_rank">Rank</string>
-    <string name="aq_shige_username">Username</string>
-    <string name="aq_shige_reviews_today">Reviews today</string>
-    <string name="aq_shige_reviews">Reviews</string>
     <string name="aq_shige_minutes_today">Minutes today</string>
     <string name="aq_shige_time">Time</string>
     <string name="aq_shige_streak">Streak</string>
@@ -19,19 +16,15 @@
     <string name="aq_shige_country">Country</string>
     <string name="aq_shige_loading">Leaderboard…</string>
     <string name="aq_shige_username_hint">Leaderboard username</string>
-    <string name="aq_shige_password_hint">Password</string>
     <string name="aq_shige_sign_in_message">Sign in with your Anki Leaderboard account. Your review counts are then uploaded to its server after each sync and when you leave the reviewer.</string>
-    <string name="aq_shige_sign_in">Sign in</string>
     <string name="aq_shige_signing_in">Signing in…</string>
     <string name="aq_shige_group_to_show">Group to show</string>
-    <string name="aq_shige_refresh">Refresh</string>
     <string name="aq_shige_options">Options</string>
     <string name="aq_shige_change_group">Change group</string>
     <string name="aq_shige_users_home">Users on the home screen: %d</string>
     <string name="aq_shige_focus">Focus on me: %s</string>
     <string name="aq_shige_medals">League medals next to names: %s</string>
     <string name="aq_shige_upload">Upload when leaving reviews: %s</string>
-    <string name="aq_shige_sign_out">Sign out</string>
     <string name="aq_shige_signed_in_as">Signed in as %s</string>
     <string name="aq_shige_users_home_title">Users on the home screen</string>
     <string name="aq_shige_users_home_message">How many rows the board below the decks shows (1 to %d).</string>
