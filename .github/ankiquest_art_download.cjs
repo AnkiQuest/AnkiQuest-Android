@@ -13,6 +13,26 @@ const EXPIRED_REDIRECT = 618;
 const LAST_SERVER_ERROR = 599;
 const RETRY_STATUSES = new Set([EXPIRED_REDIRECT, constants.HTTP_STATUS_REQUEST_TIMEOUT, constants.HTTP_STATUS_TOO_MANY_REQUESTS]);
 
+// The repository of a pin that names none: AnkiQuest-Art published every release before the pin
+// named its repository.
+const DEFAULT_REPOSITORY = "AnkiQuest/AnkiQuest-Art";
+// AnkiQuest/<name>, so the pin can't point a download anywhere else.
+const REPOSITORY = /^AnkiQuest\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+
+/** The repository that published the release `pin` (the parsed ankiquest-art.json) names. */
+function releaseRepository(pin) {
+    const repository = pin.repository ?? DEFAULT_REPOSITORY;
+    if (typeof repository !== "string" || !REPOSITORY.test(repository)) {
+        throw new Error(`ankiquest-art.json names an invalid repository ${repository}`);
+    }
+    return repository;
+}
+
+/** The download URL of asset `name` of the release `pin` names. */
+function releaseUrl(pin, name) {
+    return `https://github.com/${releaseRepository(pin)}/releases/download/${pin.tag}/${name}`;
+}
+
 // A wrong pin fails at once. Transient errors have one retry across all callers.
 async function downloadBytes(url) {
     let requestUrl = url;
@@ -56,4 +76,4 @@ if (require.main === module) {
         });
 }
 
-module.exports = { downloadBytes };
+module.exports = { downloadBytes, releaseRepository, releaseUrl };
