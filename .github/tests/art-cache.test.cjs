@@ -56,7 +56,7 @@ test("a cache miss renews an expired redirect and caches only the pinned bytes",
         .split("\n    - name:")[0].split("      run: |\n")[1].replace(/^ {8}/gm, "")
         .replace("https://github.com", `http://127.0.0.1:${server.address().port}`);
     const run = sha => promisify(execFile)("bash", ["-ec", download], {
-        cwd: root, env: { ...process.env, TAG: "art-11", SHA: sha },
+        cwd: root, env: { ...process.env, REPOSITORY: "AnkiQuest/AnkiQuest-Art", TAG: "art-11", SHA: sha },
     });
     await run(hash);
     assert.deepEqual(fs.readFileSync(path.join(root, ".ankiquest-art-cache", hash)), bytes);

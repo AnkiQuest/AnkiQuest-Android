@@ -230,9 +230,11 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
                 .put("streak_state", profile.optString("streak_state"))
                 .put("day_ends_at", profile.optLong("day_ends_at"))
                 .put("goal_reached", profile.optJSONObject("goal")?.optBoolean("reached") == true)
-                // The launcher and widget need the same day's history when redrawn from cache.
+                // The launcher and widget need the same day's history when redrawn from cache, and
+                // how yesterday ended for the night rule.
                 .put("frozen_days", AnkiquestMood.frozenRun(profile.optJSONArray("heatmap")))
-                .put("days_away", AnkiquestMood.awayRun(profile.optJSONArray("heatmap")))
+                .put("days_away", AnkiquestMood.awayRun(profile))
+                .put("yesterday", AnkiquestMood.yesterday(profile.optJSONArray("heatmap")).name.lowercase())
                 .put("freezes_enabled", profile.optBoolean("freezes_enabled"))
                 .put("stored_freezes", profile.optInt("stored_freezes"))
                 .put(
