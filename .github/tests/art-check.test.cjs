@@ -168,3 +168,20 @@ test("the app build unpacks the pinned drawables into generated resources", () =
     assert.match(build, /gradleProperty\("ankiquestArtCache"\)/);
     assert.match(build, /environmentVariable\("ANKIQUEST_ART_CACHE"\)/);
 });
+
+test("the zip comes from the repository the pin names, AnkiQuest-Art when it names none", t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "aq-art-repository-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const write = fields => fs.writeFileSync(path.join(root, "ankiquest-art.json"),
+        JSON.stringify({ tag: "art-24", assets: { "android-drawables.zip": "a".repeat(64) }, ...fields }));
+    const release = "releases/download/art-24/android-drawables.zip";
+
+    write({});
+    assert.equal(art.pin(root).url, `https://github.com/AnkiQuest/AnkiQuest-Art/${release}`);
+    write({ repository: "AnkiQuest/ankiquest.github.io" });
+    assert.equal(art.pin(root).url, `https://github.com/AnkiQuest/ankiquest.github.io/${release}`);
+    for (const repository of ["Other/repo", "AnkiQuest/", "AnkiQuest/../x", "AnkiQuest/a?b", 1]) {
+        write({ repository });
+        assert.throws(() => art.pin(root), /invalid repository/, String(repository));
+    }
+});

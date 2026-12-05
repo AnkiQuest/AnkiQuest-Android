@@ -41,7 +41,7 @@ class AnkiquestArtTest {
         return bytes.toByteArray()
     }
 
-    private fun asset(bytes: ByteArray) = AnkiquestArt.Asset("art-11", AnkiquestArt.DRAWABLES, AnkiquestArt.sha256(bytes))
+    private fun asset(bytes: ByteArray) = AnkiquestArt.Asset(AnkiquestArt.DEFAULT_REPOSITORY, "art-11", AnkiquestArt.DRAWABLES, AnkiquestArt.sha256(bytes))
 
     private val release =
         zip(
@@ -55,8 +55,21 @@ class AnkiquestArtTest {
     fun `the pin names the tag and the zip's hash`() {
         val sha = "a".repeat(64)
         val asset = AnkiquestArt.drawables("""{"tag": "art-11", "assets": {"android-drawables.zip": "$sha"}}""")
-        assertEquals(AnkiquestArt.Asset("art-11", "android-drawables.zip", sha), asset)
+        assertEquals(AnkiquestArt.Asset("AnkiQuest/AnkiQuest-Art", "art-11", "android-drawables.zip", sha), asset)
         assertEquals("https://github.com/AnkiQuest/AnkiQuest-Art/releases/download/art-11/android-drawables.zip", asset.url.toString())
+    }
+
+    @Test
+    fun `the release comes from the repository the pin names`() {
+        val sha = "a".repeat(64)
+        val pin = { repository: String ->
+            """{"repository": $repository, "tag": "art-24", "assets": {"android-drawables.zip": "$sha"}}"""
+        }
+        val moved = AnkiquestArt.drawables(pin("\"AnkiQuest/ankiquest.github.io\""))
+        assertEquals("https://github.com/AnkiQuest/ankiquest.github.io/releases/download/art-24/android-drawables.zip", moved.url.toString())
+        for (repository in listOf("\"Other/repo\"", "\"AnkiQuest/\"", "\"AnkiQuest/../x\"", "\"AnkiQuest/a?b\"", "1")) {
+            assertThrows<GradleException> { AnkiquestArt.drawables(pin(repository)) }
+        }
     }
 
     @Test
