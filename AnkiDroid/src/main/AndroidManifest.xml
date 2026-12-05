@@ -508,6 +508,11 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+        <!-- Keeps the app running while the backend replays the review history for RWKV -->
+        <service
+            android:name="com.ichi2.anki.ankiquest.RwkvRebuildService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
             android:enabled="false"
