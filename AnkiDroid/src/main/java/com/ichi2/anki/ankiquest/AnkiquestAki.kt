@@ -59,7 +59,8 @@ internal object AnkiquestAki {
         // The pose only uses facts from the profile for today's study day.
         val current = profile?.takeIf { day != null && it.optLong("day_ends_at") > now }
         val reached = if (current?.optJSONObject("goal")?.optBoolean("reached") == true) Goal.REACHED else Goal.OPEN
-        val mood = AnkiquestMood.today(day, AnkiquestMood.history(current, now), reached)
+        val night = AnkiquestNight.inputs(AnkiquestMood.yesterday(profile, now), now)
+        val mood = AnkiquestMood.today(day, AnkiquestMood.history(current, now).copy(night = night), reached)
         return Card(mood, day?.streak ?: 0, message(mood, local, day))
     }
 

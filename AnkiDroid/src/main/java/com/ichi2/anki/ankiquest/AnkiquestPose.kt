@@ -6,7 +6,7 @@ package com.ichi2.anki.ankiquest
  * A companion pose, named as in the pinned AnkiQuest-Art release's `poses.json` (see
  * [AnkiquestPoseTest]). Core poses have no [fallback]: every companion has them. An extension a
  * companion has no art for shows its [fallback], which is a core pose or another extension that
- * leads to one.
+ * leads to one. A picture a mood shows, such as [FREEZE], falls back the same way.
  */
 internal enum class AnkiquestPose(
     val id: String,
