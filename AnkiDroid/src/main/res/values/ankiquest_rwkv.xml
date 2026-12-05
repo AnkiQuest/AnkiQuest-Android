@@ -70,4 +70,8 @@
         <item quantity="one">%1$d of %2$d card (%3$s) below its desired retention</item>
         <item quantity="other">%1$d of %2$d cards (%3$s) below their desired retention</item>
     </plurals>
+    <!-- The notification while the backend replays the review history: %1$d the percentage done -->
+    <string name="ankiquest_rwkv_rebuild_title">Preparing RWKV: %1$d%%</string>
+    <!-- %1$s reviews replayed, %2$s reviews in all -->
+    <string name="ankiquest_rwkv_rebuild_text">Replaying %1$s of %2$s reviews. The standard order applies until it\'s done.</string>
 </resources>
