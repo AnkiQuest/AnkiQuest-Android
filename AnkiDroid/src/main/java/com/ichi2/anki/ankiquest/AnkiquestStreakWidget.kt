@@ -307,9 +307,11 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
             val goalState = if (profile?.optBoolean("goal_reached") == true) AnkiquestMood.Goal.REACHED else AnkiquestMood.Goal.OPEN
             // Until the server answers for a new day, a counted day carries into it: the streak waits.
             val today = day ?: carriedDay(own, row, now)
-            // The debug menu's overrides change only the player's own widget.
+            // The night rule and the debug menu's overrides change only the player's own widget.
+            val night = if (own) AnkiquestNight.inputs(AnkiquestMood.yesterday(AnkiquestIcon.lastKnown(), now), now) else null
             val debug = if (own) AnkiquestDebug.current() else AnkiquestDebug.Overrides.NONE
-            val mood = AnkiquestMood.today(today, AnkiquestMood.history(profile, now), goalState, debug)
+            val history = AnkiquestMood.history(profile, now).copy(night = night)
+            val mood = AnkiquestMood.today(today, history, goalState, debug)
 
             // Aki shows the mood when chosen; otherwise only the flame does.
             val companionVisible = AnkiquestCompanion.visible()
@@ -354,7 +356,7 @@ class AnkiquestStreakWidget : AppWidgetProvider() {
                         .coerceAtLeast(1)
                 views.setViewPadding(R.id.ankiquest_streak_progress, edge, edge, edge, edge)
             }
-            val milestone = setStreakTier(views, language, AnkiquestMood.flame(mood), streak, size, number, style)
+            val milestone = setStreakTier(views, language, AnkiquestMood.flame(mood, streak ?: 0), streak, size, number, style)
             if (ringed(size)) {
                 val badge = if (companionVisible || progress != null) View.VISIBLE else View.GONE
                 views.setViewVisibility(R.id.ankiquest_streak_badge, badge)
