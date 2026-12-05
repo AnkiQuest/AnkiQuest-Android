@@ -196,6 +196,9 @@ class AnkiquestAkiTest : RobolectricTest() {
             val today = case.getJSONObject("today")
             val expected = case.getJSONObject("expected")
             val profile = homeProfile(today, now) ?: continue
+            if (sleepsAtNight(today, expected)) {
+                continue
+            }
             val card = AnkiquestAki.mood(null, profile, now)
             assertEquals(enumValueOf<AnkiquestMood.Mood>(expected.getString("mood").uppercase()), card.mood, name)
             assertEquals(akiMoodArt(expected), targetContext.resources.getResourceEntryName(card.image), name)
@@ -215,7 +218,11 @@ class AnkiquestAkiTest : RobolectricTest() {
         val now = 0L
         var checked = 0
         for (case in fixtures.getJSONArray("moods").objects()) {
-            val profile = homeProfile(case.getJSONObject("today"), now) ?: continue
+            val today = case.getJSONObject("today")
+            val profile = homeProfile(today, now) ?: continue
+            if (sleepsAtNight(today, case.getJSONObject("expected"))) {
+                continue
+            }
             val card = AnkiquestAki.mood(null, profile, now)
             val expected = ankilopeMoodPoses.getValue(card.mood)
             assertEquals(expected, AnkiquestCompanion.resource(card.image), case.getString("name"))
@@ -225,8 +232,18 @@ class AnkiquestAkiTest : RobolectricTest() {
     }
 
     /**
-     * A server profile that the Home card judges as the fixture's [today], or null for an unknown
-     * day: Home learns the goal and frozen days from the same profile, so it has neither then.
+     * Whether the fixture case is asleep by the night rule: asleep with a streak. Home reads the
+     * night rule's inputs from the collection ([AnkiquestNight]); AnkiquestMoodTest checks those cases.
+     */
+    private fun sleepsAtNight(
+        today: JSONObject,
+        expected: JSONObject,
+    ): Boolean = expected.getString("mood") == "asleep" && today.getInt("streak") > 0
+
+    /**
+     * A server profile that the Home card judges at [now] as the fixture's [today], or null for an
+     * unknown day: Home learns the goal, frozen days, days away and freezes from the same profile,
+     * so it has none of them then.
      */
     private fun homeProfile(
         today: JSONObject,
@@ -240,16 +257,17 @@ class AnkiquestAkiTest : RobolectricTest() {
         // A short day is pending on the server, with reviews short of the minimum.
         val serverState = if (state == "short") "pending" else state
         val frozen = today.getInt("frozen_days")
+        val away = today.getInt("days_away")
         val heatmap = JSONArray()
         heatmap.put(JSONObject().put("state", "met"))
         repeat(frozen) { heatmap.put(JSONObject().put("frozen", true)) }
-        repeat(today.getInt("days_away")) { heatmap.put(JSONObject().put("state", "none")) }
+        repeat(away) { heatmap.put(JSONObject().put("state", "none")) }
         heatmap.put(JSONObject())
-        val end = if (today.isNull("day_left_ms")) Long.MAX_VALUE else now + today.getLong("day_left_ms")
+        val endsAt = if (today.isNull("day_left_ms")) Long.MAX_VALUE else now + today.getLong("day_left_ms")
         return JSONObject()
             .put("streak_state", serverState)
             .put("streak", today.getInt("streak"))
-            .put("day_ends_at", end)
+            .put("day_ends_at", endsAt)
             .put("freezes_enabled", true)
             .put("stored_freezes", today.getInt("freezes"))
             .put(
