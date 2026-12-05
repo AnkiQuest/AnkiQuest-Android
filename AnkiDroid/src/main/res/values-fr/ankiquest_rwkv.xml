@@ -56,4 +56,6 @@
         <item quantity="many">%1$d cartes sur %2$d (%3$s) sous leur rétention souhaitée</item>
         <item quantity="other">%1$d cartes sur %2$d (%3$s) sous leur rétention souhaitée</item>
     </plurals>
+    <string name="ankiquest_rwkv_rebuild_title">Préparation de RWKV : %1$d %%</string>
+    <string name="ankiquest_rwkv_rebuild_text">%1$s révisions rejouées sur %2$s. L\'ordre standard s\'applique jusqu\'à la fin.</string>
 </resources>
