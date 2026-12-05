@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # The README banner (docs/graphics/logos/banner_readme.png) and the social preview, drawn by
-# AnkiQuest-Dev's shared ankiquest-banner from docs/graphics/banner.toml: the five screens
+# AnkiQuest/Dev's shared ankiquest-banner from docs/graphics/banner.toml: the five screens
 # AnkiquestBannerScreenshots records and the duo master of the pinned AnkiQuest-Art release.
 #
 # A pull request touching them or their inputs fails unless the committed images have the drawn
@@ -104,7 +104,7 @@ jobs:
     needs: record
     permissions:
       contents: read
-    uses: AnkiQuest/AnkiQuest-Dev/.github/workflows/banner.yml@master
+    uses: AnkiQuest/Dev/.github/workflows/banner.yml@master
     with:
       screens-artifact: banner-screens
       screens-path: AnkiDroid/build/outputs/roborazzi/AnkiquestBannerScreenshots
@@ -175,6 +175,6 @@ jobs:
             exit 0
           fi
 
-          body="The README banner and social preview drawn from $SOURCE by AnkiQuest-Dev's ankiquest-banner ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID))."
+          body="The README banner and social preview drawn from $SOURCE by AnkiQuest/Dev's ankiquest-banner ([run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID))."
           gh pr create --repo "$GITHUB_REPOSITORY" --base "$BASE" --head "$branch" \
             --title "README banner for $SOURCE" --body "$body"

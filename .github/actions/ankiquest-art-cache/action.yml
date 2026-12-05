@@ -21,8 +21,10 @@ runs:
       run: |
         node -e "
           const pin = require('./ankiquest-art.json');
+          const { releaseRepository } = require('./.github/ankiquest_art_download.cjs');
           const sha = pin.assets['android-drawables.zip'];
           if (!/^art-[1-9][0-9]*$/.test(pin.tag) || !/^[0-9a-f]{64}$/.test(sha)) { process.exit(1); }
+          console.log('repository=' + releaseRepository(pin));
           console.log('tag=' + pin.tag);
           console.log('sha=' + sha);
         " >> "$GITHUB_OUTPUT"
@@ -38,12 +40,13 @@ runs:
       if: steps.restore.outputs.cache-hit != 'true'
       shell: bash
       env:
+        REPOSITORY: ${{ steps.pin.outputs.repository }}
         TAG: ${{ steps.pin.outputs.tag }}
         SHA: ${{ steps.pin.outputs.sha }}
       run: |
         mkdir -p .ankiquest-art-cache
-        curl -fsSL --retry 3 -o .ankiquest-art-cache/download \
-          "https://github.com/AnkiQuest/AnkiQuest-Art/releases/download/$TAG/android-drawables.zip"
+        node .github/ankiquest_art_download.cjs \
+          "https://github.com/$REPOSITORY/releases/download/$TAG/android-drawables.zip" .ankiquest-art-cache/download
         node -e "
           const fs = require('fs');
           const hash = require('crypto').createHash('sha256').update(fs.readFileSync('.ankiquest-art-cache/download')).digest('hex');

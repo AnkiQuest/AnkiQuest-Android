@@ -6,7 +6,7 @@ import org.gradle.api.GradleException
 import org.gradle.api.Project
 
 // Upstream AnkiDroid's backend group. AnkiQuest-Android builds only on org.ankiquest's backend
-// artifacts, published from AnkiQuest-Android-Backend.
+// artifacts, published from AnkiQuest/Anki-Android-Backend.
 private const val UPSTREAM_BACKEND_GROUP = "io.github.david-allison"
 
 /**

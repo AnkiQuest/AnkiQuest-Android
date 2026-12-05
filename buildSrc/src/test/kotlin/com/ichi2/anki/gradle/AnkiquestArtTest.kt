@@ -2,15 +2,24 @@
 
 package com.ichi2.anki.gradle
 
+import com.sun.net.httpserver.HttpServer
 import org.gradle.api.GradleException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.URI
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -32,7 +41,7 @@ class AnkiquestArtTest {
         return bytes.toByteArray()
     }
 
-    private fun asset(bytes: ByteArray) = AnkiquestArt.Asset("art-11", AnkiquestArt.DRAWABLES, AnkiquestArt.sha256(bytes))
+    private fun asset(bytes: ByteArray) = AnkiquestArt.Asset(AnkiquestArt.DEFAULT_REPOSITORY, "art-11", AnkiquestArt.DRAWABLES, AnkiquestArt.sha256(bytes))
 
     private val release =
         zip(
@@ -46,8 +55,21 @@ class AnkiquestArtTest {
     fun `the pin names the tag and the zip's hash`() {
         val sha = "a".repeat(64)
         val asset = AnkiquestArt.drawables("""{"tag": "art-11", "assets": {"android-drawables.zip": "$sha"}}""")
-        assertEquals(AnkiquestArt.Asset("art-11", "android-drawables.zip", sha), asset)
+        assertEquals(AnkiquestArt.Asset("AnkiQuest/AnkiQuest-Art", "art-11", "android-drawables.zip", sha), asset)
         assertEquals("https://github.com/AnkiQuest/AnkiQuest-Art/releases/download/art-11/android-drawables.zip", asset.url.toString())
+    }
+
+    @Test
+    fun `the release comes from the repository the pin names`() {
+        val sha = "a".repeat(64)
+        val pin = { repository: String ->
+            """{"repository": $repository, "tag": "art-24", "assets": {"android-drawables.zip": "$sha"}}"""
+        }
+        val moved = AnkiquestArt.drawables(pin("\"AnkiQuest/ankiquest.github.io\""))
+        assertEquals("https://github.com/AnkiQuest/ankiquest.github.io/releases/download/art-24/android-drawables.zip", moved.url.toString())
+        for (repository in listOf("\"Other/repo\"", "\"AnkiQuest/\"", "\"AnkiQuest/../x\"", "\"AnkiQuest/a?b\"", "1")) {
+            assertThrows<GradleException> { AnkiquestArt.drawables(pin(repository)) }
+        }
     }
 
     @Test
@@ -97,6 +119,134 @@ class AnkiquestArtTest {
         cache.resolve(pinned.sha256).writeText("damaged")
         val file = AnkiquestArt.fetch(pinned, cache) { release }
         assertTrue(file.readBytes().contentEquals(release))
+    }
+
+    // GitHub redirects the stable release URL to a short-lived URL for the actual bytes.
+    private fun withReleaseServer(
+        status: Int,
+        refreshWorks: Boolean,
+        onRequest: () -> Unit = {},
+        verify: (URI, List<URI>) -> Unit,
+    ) {
+        val requests = CopyOnWriteArrayList<URI>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.use {
+                val uri = it.requestURI
+                onRequest()
+                requests.add(uri)
+                if (uri.path == "/missing") {
+                    it.sendResponseHeaders(404, -1)
+                } else if (uri.path == "/release") {
+                    val parameters = uri.rawQuery.orEmpty().split('&')
+                    val refreshed = parameters.any { query -> query.startsWith("refresh=") && query != "refresh=old" }
+                    val target = if (refreshWorks && refreshed) "/fresh" else "/expired"
+                    it.responseHeaders.add("Location", target)
+                    it.sendResponseHeaders(302, -1)
+                } else if (uri.path == "/fresh" || (uri.path == "/transient" && requests.size > 1)) {
+                    it.sendResponseHeaders(200, release.size.toLong())
+                    it.responseBody.write(release)
+                } else {
+                    it.sendResponseHeaders(status, -1)
+                }
+            }
+        }
+        server.start()
+        try {
+            verify(URI("http://127.0.0.1:${server.address.port}/release"), requests)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `an expired redirect is renewed from the pinned release and cached by hash`() {
+        withReleaseServer(618, refreshWorks = true) { url, requests ->
+            val pinned = asset(release)
+            val file = AnkiquestArt.fetch(pinned, dir) { downloadRelease(url) }
+            assertEquals(pinned.sha256, file.name)
+            assertTrue(file.readBytes().contentEquals(release))
+            assertEquals(listOf("/release", "/expired", "/release", "/fresh"), requests.map { it.path })
+            assertNull(requests.first().rawQuery)
+            assertTrue(requests[2].rawQuery.isNotBlank())
+        }
+    }
+
+    @Test
+    fun `renewing the redirect preserves the release query and replaces its refresh parameter`() {
+        withReleaseServer(618, refreshWorks = true) { url, requests ->
+            val queried = URI("$url?name=a%26b&refresh=old")
+            assertTrue(downloadRelease(queried).contentEquals(release))
+            assertEquals(listOf("/release", "/expired", "/release", "/fresh"), requests.map { it.path })
+            assertEquals("name=a%26b&refresh=old", requests.first().rawQuery)
+            assertTrue(requests[2].rawQuery.matches(Regex("name=a%26b&refresh=[0-9a-f-]+")))
+        }
+    }
+
+    @Test
+    fun `a missing release fails without following a redirect`() {
+        withReleaseServer(618, refreshWorks = true) { url, requests ->
+            val missing = url.resolve("/missing")
+            val failure = assertThrows<IOException> { downloadRelease(missing) }
+            assertTrue(failure.message.orEmpty().contains("HTTP 404"))
+            assertEquals(listOf("/missing"), requests.map { it.path })
+        }
+    }
+
+    @Test
+    fun `a timeout rate limit or server error is retried once at the original URL`() {
+        for (status in listOf(408, 429, 503)) {
+            val requestTimes = CopyOnWriteArrayList<Long>()
+            withReleaseServer(status, refreshWorks = false, onRequest = { requestTimes.add(System.nanoTime()) }) { url, requests ->
+                val source = url.resolve("/transient?asset=poses")
+                assertTrue(downloadRelease(source).contentEquals(release))
+                assertEquals(listOf("/transient?asset=poses", "/transient?asset=poses"), requests.map { it.toString() })
+                assertTrue(TimeUnit.NANOSECONDS.toMillis(requestTimes[1] - requestTimes[0]) >= 900, "HTTP $status was retried too soon")
+            }
+        }
+    }
+
+    @Test
+    fun `an interrupted response body is downloaded again`() {
+        // Close in the middle of a chunk so the real HTTP client fails while reading the body.
+        ServerSocket().use { server ->
+            server.bind(InetSocketAddress("127.0.0.1", 0))
+            val paths =
+                CompletableFuture.supplyAsync {
+                    (1..2).map { attempt ->
+                        server.accept().use { socket ->
+                            val reader = socket.getInputStream().bufferedReader()
+                            val path = reader.readLine().split(' ')[1]
+                            while (reader.readLine().isNotEmpty()) {
+                                // Read the request headers before closing the connection.
+                            }
+                            val out = socket.getOutputStream()
+                            if (attempt == 1) {
+                                out.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n10\r\na".toByteArray())
+                            } else {
+                                out.write("HTTP/1.1 200 OK\r\nContent-Length: ${release.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                                out.write(release)
+                            }
+                            path
+                        }
+                    }
+                }
+            val url = URI("http://127.0.0.1:${server.localPort}/release")
+            assertTrue(downloadRelease(url).contentEquals(release))
+            assertEquals(listOf("/release", "/release"), paths.get())
+        }
+    }
+
+    @Test
+    fun `a missing release or a second failure stops the download`() {
+        for ((status, attempts) in listOf(404 to 1, 408 to 2, 429 to 2, 503 to 2, 618 to 2)) {
+            withReleaseServer(status, refreshWorks = false) { url, requests ->
+                val pinned = asset(release)
+                assertThrows<IOException> { AnkiquestArt.fetch(pinned, dir) { downloadRelease(url) } }
+                assertEquals(attempts, requests.count { it.path == "/release" })
+                assertFalse(dir.resolve(pinned.sha256).exists())
+            }
+        }
     }
 
     @Test
