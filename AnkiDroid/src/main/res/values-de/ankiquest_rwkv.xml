@@ -54,4 +54,6 @@
         <item quantity="one">%1$d von %2$d Karte (%3$s) unter ihrer gewünschten Merkquote</item>
         <item quantity="other">%1$d von %2$d Karten (%3$s) unter ihrer gewünschten Merkquote</item>
     </plurals>
+    <string name="ankiquest_rwkv_rebuild_title">RWKV wird vorbereitet: %1$d %%</string>
+    <string name="ankiquest_rwkv_rebuild_text">%1$s von %2$s Wiederholungen nachgespielt. Bis dahin gilt die normale Reihenfolge.</string>
 </resources>

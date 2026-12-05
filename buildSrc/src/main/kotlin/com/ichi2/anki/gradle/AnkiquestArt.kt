@@ -24,9 +24,10 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 
 /**
- * The companion pictures of the AnkiQuest-Art release that `ankiquest-art.json` pins. No picture of
- * a companion is committed: every build takes the release's `android-drawables.zip`, checks it
- * against the pinned SHA-256 and unpacks its drawables into generated resources.
+ * The companion pictures of the Art release that `ankiquest-art.json` pins. No picture of a
+ * companion is committed: every build takes the release's `android-drawables.zip`, checks it
+ * against the pinned SHA-256 and unpacks its drawables into generated resources. The release comes
+ * from the repository the pin names; a pin from before it named one means AnkiQuest-Art.
  *
  * Assets are cached by SHA-256 in a folder (one file per asset, named by its hash), so a build works
  * offline after the first one. The F-Droid recipe and CI fill that folder before building.
@@ -36,7 +37,11 @@ object AnkiquestArt {
     const val DRAWABLES = "android-drawables.zip"
     const val NODPI = "drawable-nodpi"
 
-    private const val RELEASES = "https://github.com/AnkiQuest/AnkiQuest-Art/releases/download"
+    /** The repository of a pin that names none: AnkiQuest-Art published every release before. */
+    const val DEFAULT_REPOSITORY = "AnkiQuest/AnkiQuest-Art"
+
+    /** `AnkiQuest/<name>`, so the pin can't point a download anywhere else. */
+    private val REPOSITORY = Regex("AnkiQuest/[A-Za-z0-9_-][A-Za-z0-9._-]*")
     private val TAG = Regex("art-[1-9][0-9]*")
     private val SHA256 = Regex("[0-9a-f]{64}")
 
@@ -46,13 +51,14 @@ object AnkiquestArt {
     /** Other entries the zip may have: its folder and the licence files, which the app does not read. */
     private val OTHER = Regex("$NODPI/|LICENSE-[A-Za-z-]+\\.md")
 
-    /** One pinned asset: release [tag], file [name], its [sha256]. */
+    /** One pinned asset: release [tag] of [repository], file [name], its [sha256]. */
     data class Asset(
+        val repository: String,
         val tag: String,
         val name: String,
         val sha256: String,
     ) {
-        val url: URI get() = URI("$RELEASES/$tag/$name")
+        val url: URI get() = URI("https://github.com/$repository/releases/download/$tag/$name")
     }
 
     /** The pinned `android-drawables.zip` in the text of `ankiquest-art.json`. */
@@ -62,11 +68,15 @@ object AnkiquestArt {
         if (tag == null || !TAG.matches(tag)) {
             throw GradleException("$PIN names no art-<N> tag")
         }
+        val repository = json["repository"] ?: DEFAULT_REPOSITORY
+        if (repository !is String || !REPOSITORY.matches(repository)) {
+            throw GradleException("$PIN names an invalid repository $repository")
+        }
         val sha256 = (json["assets"] as? Map<*, *>)?.get(DRAWABLES) as? String
         if (sha256 == null || !SHA256.matches(sha256)) {
             throw GradleException("$PIN pins no SHA-256 for $DRAWABLES")
         }
-        return Asset(tag, DRAWABLES, sha256)
+        return Asset(repository, tag, DRAWABLES, sha256)
     }
 
     fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
