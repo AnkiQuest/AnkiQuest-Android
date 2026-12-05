@@ -24,7 +24,7 @@ class AnkiquestPoseTest {
         assertEquals(expectedCore, AnkiquestPose.entries.filter { it.chain().count() == 1 }.map { it.id })
         assertEquals(expectedCore, AnkiquestPose.entries.filter { it.group == AnkiquestPose.Group.CORE }.map { it.id })
 
-        // Each extension falls back to the fixture's pose.
+        // Each extension falls back to the fixture's pose, and so does each picture a mood shows.
         val extensions = fixture.getJSONObject("extensions")
         val pictures = fixture.getJSONObject("pictures")
         val expected =

@@ -300,6 +300,45 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
         }
     }
 
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `after a counted day the companion sleeps until the usual first study time`() {
+        // The night rule: yesterday counted, the streak waits, and it is before the usual time
+        // (08:00 without history), so the widget's companion is asleep; after it, sad.
+        val prefs = targetContext.sharedPrefs()
+        prefs.edit {
+            putString(Ankiquest.PREF_URL, "https://study.example.test")
+            putString(Ankiquest.PREF_USER, "hill")
+            putString(Ankiquest.PREF_TOKEN, "test-token")
+        }
+        val morning =
+            java.time.ZonedDateTime
+                .now(java.time.ZoneId.systemDefault())
+                .withHour(6)
+                .withMinute(0)
+                .withSecond(0)
+                .withNano(0)
+                .toInstant()
+                .toEpochMilli()
+        val ended = morning - 2 * 3_600_000
+        val row = me(12, "studied", 30, 20, 10).put("day_ends_at", ended)
+        val profile =
+            JSONObject()
+                .put("streak", 12)
+                .put("streak_state", "studied")
+                .put("day_ends_at", ended)
+        AnkiquestIcon.update(targetContext, profile, morning, prefs)
+        AnkiquestNight.remember(4, emptyList(), prefs)
+
+        val widget = { now: Long ->
+            AnkiquestStreakWidget
+                .views(targetContext, JSONArray().put(row), "hill", AnkiquestStreakWidget.Size.MEDIUM, now)
+                .apply(targetContext, FrameLayout(targetContext))
+        }
+        assertPose(widget(morning), AnkiquestMood.pose(AnkiquestMood.Mood.ASLEEP, 12), "before the usual time")
+        assertPose(widget(morning + 3 * 3_600_000), AnkiquestMood.pose(AnkiquestMood.Mood.SAD, 12), "after it")
+    }
+
     /** The companion [widget] shows is [pose]. */
     private fun assertPose(
         widget: View,

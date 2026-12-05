@@ -24,6 +24,7 @@ import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.time.TimeManager
 import io.mockk.mockkObject
 import io.mockk.verify
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -125,11 +126,104 @@ class AnkiquestMoodTest : RobolectricTest() {
                     daysAway = today.getInt("days_away"),
                     freezes = today.getInt("freezes"),
                     dayLeftMs = if (today.isNull("day_left_ms")) null else today.getLong("day_left_ms"),
+                    night = night(case.getJSONObject("night")),
                 )
             val mood = AnkiquestMood.of(state, today.getInt("reviews"), stage, streak, history, goal)
             assertEquals(named<Mood>(expected.getString("mood")), mood, name)
             assertEquals(expected.getString("pose"), AnkiquestMood.pose(mood, streak).id, name)
         }
+    }
+
+    /** A shared case's night rule inputs. */
+    private fun night(night: JSONObject): AnkiquestMood.Night =
+        AnkiquestMood.Night(
+            night.getString("now"),
+            night.getInt("rollover_hour"),
+            night.getJSONArray("first_reviews").strings(),
+            named(night.getString("yesterday")),
+        )
+
+    @Test
+    fun `every shared usual first study time matches`() {
+        val rule = fixtures.getJSONObject("night")
+        assertEquals(AnkiquestMood.DEFAULT_USUAL, rule.getString("default_usual"))
+        assertEquals(AnkiquestMood.RECENT_DAYS, rule.getInt("recent_days"))
+        assertEquals(AnkiquestMood.MIN_DAYS, rule.getInt("min_days"))
+        assertEquals(named<AnkiquestMood.Flame>(rule.getString("flame")), AnkiquestMood.flame(Mood.ASLEEP, 12))
+        assertEquals(AnkiquestMood.Flame.NONE, AnkiquestMood.flame(Mood.ASLEEP, 0))
+        for (case in rule.getJSONArray("usual_cases").objects()) {
+            val rollover = case.getInt("rollover_hour")
+            assertEquals(
+                AnkiquestMood.afterRollover(case.getString("expected"), rollover),
+                AnkiquestMood.usualFirstStudy(case.getJSONArray("first_reviews").strings(), rollover),
+                case.getString("name"),
+            )
+        }
+    }
+
+    @Test
+    fun `every shared away run matches`() {
+        for (case in cases("away_run")) {
+            val studied = if (case.getBoolean("studied")) AnkiquestMood.Studied.EVER else AnkiquestMood.Studied.NEVER
+            assertEquals(case.getInt("expected"), AnkiquestMood.awayRun(case.optJSONArray("heatmap"), studied), case.getString("name"))
+        }
+    }
+
+    @Test
+    fun `studied is lifetime reviews above zero`() {
+        assertEquals(AnkiquestMood.Studied.NEVER, AnkiquestMood.Studied.of(null))
+        assertEquals(AnkiquestMood.Studied.NEVER, AnkiquestMood.Studied.of(JSONObject()))
+        assertEquals(AnkiquestMood.Studied.NEVER, AnkiquestMood.Studied.of(JSONObject("{\"lifetime\":{\"reviews\":0}}")))
+        assertEquals(AnkiquestMood.Studied.EVER, AnkiquestMood.Studied.of(JSONObject("{\"lifetime\":{\"reviews\":1}}")))
+    }
+
+    @Test
+    fun `the heatmap says how yesterday ended`() {
+        val today = JSONObject().put("frozen", false).put("state", "none")
+        val cell = { frozen: Boolean, state: String -> JSONObject().put("frozen", frozen).put("state", state) }
+        assertEquals(AnkiquestMood.Yesterday.UNKNOWN, AnkiquestMood.yesterday(null as JSONArray?))
+        assertEquals(AnkiquestMood.Yesterday.UNKNOWN, AnkiquestMood.yesterday(JSONArray().put(today)))
+        assertEquals(AnkiquestMood.Yesterday.COUNTED, AnkiquestMood.yesterday(JSONArray().put(cell(false, "met")).put(today)))
+        assertEquals(AnkiquestMood.Yesterday.PROTECTED, AnkiquestMood.yesterday(JSONArray().put(cell(true, "frozen")).put(today)))
+        assertEquals(AnkiquestMood.Yesterday.MISSED, AnkiquestMood.yesterday(JSONArray().put(cell(false, "short")).put(today)))
+
+        // A profile for today reads its heatmap; once its day has ended, its own verdict is yesterday's.
+        val now = 1_800_000_000_000L
+        val heatmap = JSONArray().put(cell(false, "met")).put(today)
+        val current = JSONObject().put("day_ends_at", now + HOUR).put("streak_state", "pending").put("heatmap", heatmap)
+        assertEquals(AnkiquestMood.Yesterday.COUNTED, AnkiquestMood.yesterday(current, now))
+        val ended = JSONObject().put("day_ends_at", now - HOUR)
+        assertEquals(AnkiquestMood.Yesterday.COUNTED, AnkiquestMood.yesterday(ended.put("streak_state", "studied"), now))
+        assertEquals(AnkiquestMood.Yesterday.PROTECTED, AnkiquestMood.yesterday(ended.put("streak_state", "protected"), now))
+        assertEquals(AnkiquestMood.Yesterday.MISSED, AnkiquestMood.yesterday(ended.put("streak_state", "pending"), now))
+        assertEquals(AnkiquestMood.Yesterday.UNKNOWN, AnkiquestMood.yesterday(ended, now + 2 * DAY))
+        assertEquals(AnkiquestMood.Yesterday.UNKNOWN, AnkiquestMood.yesterday(null, now))
+    }
+
+    @Test
+    fun `the first reviews of earlier study days are kept for the night rule`() {
+        // Study days start at the rollover (4 h, UTC here): a review at 03:00 belongs to the day before.
+        val day = 86_400_000L
+        val base = 400 * day
+        val utc = java.time.ZoneOffset.UTC
+        val ids = listOf(base + 9 * HOUR, base + day + 7 * HOUR, base + 3 * day + 6 * HOUR)
+        for (id in ids) {
+            col.db.execute(
+                "insert into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) values (?, 1, -1, 3, 1, 1, 2500, 1000, 1)",
+                id,
+            )
+        }
+        val now = base + 3 * day + 12 * HOUR
+        assertEquals(listOf("09:00", "07:00"), AnkiquestNight.firstReviews(col, now, 4, 14, utc))
+        assertEquals(listOf("07:00"), AnkiquestNight.firstReviews(col, now, 4, 1, utc))
+
+        // Kept and read back with the local time and how yesterday ended.
+        val prefs = targetContext.sharedPrefs()
+        assertNull(AnkiquestNight.inputs(AnkiquestMood.Yesterday.COUNTED, now, prefs))
+        AnkiquestNight.remember(4, listOf("09:00", "07:00"), prefs)
+        val night = assertNotNull(AnkiquestNight.inputs(AnkiquestMood.Yesterday.COUNTED, now, prefs))
+        assertEquals(listOf("09:00", "07:00"), night.firstReviews)
+        assertEquals(4, night.rolloverHour)
     }
 
     @Test
@@ -161,13 +255,6 @@ class AnkiquestMoodTest : RobolectricTest() {
     fun `every shared frozen run matches`() {
         for (case in cases("frozen_run")) {
             assertEquals(case.getInt("expected"), AnkiquestMood.frozenRun(case.optJSONArray("heatmap")), case.getString("name"))
-        }
-    }
-
-    @Test
-    fun `every shared days-away run matches`() {
-        for (case in cases("away_run")) {
-            assertEquals(case.getInt("expected"), AnkiquestMood.awayRun(case.optJSONArray("heatmap")), case.getString("name"))
         }
     }
 
@@ -288,5 +375,6 @@ class AnkiquestMoodTest : RobolectricTest() {
         const val AA_LARGE = 3.0
         const val OPAQUE = 0xFF000000.toInt()
         const val HOUR = 3_600_000L
+        const val DAY = 86_400_000L
     }
 }
