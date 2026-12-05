@@ -27,6 +27,9 @@ import com.ichi2.anki.R
 import com.ichi2.anki.android.input.Shortcut
 import com.ichi2.anki.android.input.shortcut
 import com.ichi2.anki.ankiquest.heatmap.ReviewHeatmapFooter
+import com.ichi2.anki.ankiquest.shige.ShigeFooter
+import com.ichi2.anki.ankiquest.shige.ShigeLeaderboard
+import com.ichi2.anki.ankiquest.shige.showLeaderboard
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.snackbar.showSnackbar
@@ -37,17 +40,24 @@ import timber.log.Timber
 
 /** AnkiQuest behaviour of [DeckPicker], kept here so the upstream activity only carries one-line calls. */
 object AnkiquestDeckPickerHooks {
-    /** The deck list's adapter: [deckAdapter]'s rows, then the review heatmap. */
+    /** The deck list's adapter: [deckAdapter]'s rows, the review heatmap, then Shige's Leaderboard. */
     fun deckListAdapter(
         activity: DeckPicker,
         deckAdapter: DeckAdapter,
-    ): RecyclerView.Adapter<*> = ReviewHeatmapFooter.attach(activity, deckAdapter)
+    ): RecyclerView.Adapter<*> =
+        ReviewHeatmapFooter.attach(activity, deckAdapter).apply {
+            addAdapter(ShigeFooter(activity))
+        }
 
-    /** Replaces the AnkiQuest menu entry with Browse when the bottom navigation already leads to AnkiQuest. */
+    /**
+     * Replaces the AnkiQuest menu entry with Browse when the bottom navigation already leads to
+     * AnkiQuest, and shows Shige's Leaderboard while its setting is on.
+     */
     fun decorateMenu(
         activity: DeckPicker,
         menu: Menu,
     ) {
+        menu.findItem(R.id.action_shige_leaderboard)?.isVisible = ShigeLeaderboard.enabled
         if (AnkiquestNavigation.enabled() && !activity.fragmented) {
             menu.findItem(R.id.action_ankiquest)?.apply {
                 setTitle(CommonString.browse_cards)
@@ -57,13 +67,19 @@ object AnkiquestDeckPickerHooks {
         }
     }
 
-    /** @return true if [item] was the AnkiQuest menu entry. */
+    /** @return true if [item] was an AnkiQuest menu entry. */
     fun onOptionsItemSelected(
         activity: DeckPicker,
         item: MenuItem,
         openCardBrowser: () -> Unit,
     ): Boolean {
-        if (item.itemId != R.id.action_ankiquest) return false
+        if (item.itemId == R.id.action_shige_leaderboard) {
+            showLeaderboard(activity)
+            return true
+        }
+        if (item.itemId != R.id.action_ankiquest) {
+            return false
+        }
         if (AnkiquestNavigation.enabled() && !activity.fragmented) {
             openCardBrowser()
         } else {
@@ -83,6 +99,8 @@ object AnkiquestDeckPickerHooks {
         resultCode: Int,
         openReviewer: () -> Unit,
     ): Boolean {
+        // Shige's Leaderboard uploads whenever the reviewer is left, as the add-on's "Sync when deck is finished"
+        ShigeLeaderboard.uploadAfterReviews(activity)
         val ended = resultCode == AbstractFlashcardViewer.RESULT_DEFAULT || resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS
         if (!AnkiquestNavigation.enabled() || !ended) {
             if (ended) activity.launchCatchingTask { AnkiquestDeckShare.offer(activity) }

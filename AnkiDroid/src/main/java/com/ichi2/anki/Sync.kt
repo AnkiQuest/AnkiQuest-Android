@@ -14,6 +14,7 @@ import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.CollectionManager.withColExclusive
 import com.ichi2.anki.ankiquest.Ankiquest
+import com.ichi2.anki.ankiquest.shige.ShigeLeaderboard
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.dialogs.SyncErrorDialog
 import com.ichi2.anki.observability.ChangeManager.notifySubscribersAllValuesChanged
@@ -141,6 +142,7 @@ fun DeckPicker.handleNewSync(
             refreshState()
             // Reviews synced in from elsewhere can have ids below AnkiQuest's upload mark.
             Ankiquest.onCollectionSynced()
+            ShigeLeaderboard.uploadAfterSync(deckPicker)
         } finally {
             setLastSyncTimeToNow()
         }
