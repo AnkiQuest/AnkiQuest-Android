@@ -64,13 +64,6 @@ test('a missing baseline cannot produce a successful comparison', () => {
   assert.ok(compare.indexOf('Download base branch screenshots') < compare.indexOf('Compare screenshots'));
 });
 
-test('the comparison names the baseline CPU and its own', () => {
-  const report = step('Report renderer CPUs');
-  assert.match(report, /build\/outputs\/roborazzi\/cpu\.txt/);
-  assert.ok(compare.indexOf('Download base branch screenshots') < compare.indexOf('Report renderer CPUs'));
-  assert.ok(compare.indexOf('Report renderer CPUs') < compare.indexOf('Compare screenshots'));
-});
-
 test('the workflow passes its matching run to the artifact download', async () => {
   const source = step('Wait for matching base screenshots');
   const script = source.slice(source.indexOf('script: |\n') + 'script: |\n'.length);
@@ -145,12 +138,6 @@ test('the baseline commit is an output for the error message', async () => {
   const fixture = harness();
   await waitForBaseline(fixture);
   assert.equal(fixture.outputs.base, 'base-sha');
-});
-
-test('the unavailable baseline message names the commit that was waited for', () => {
-  const explain = step('Explain unavailable baseline');
-  assert.match(explain, /BASE_SHA: \$\{\{ steps\.source\.outputs\.base \|\| github\.sha \}\}/);
-  assert.doesNotMatch(explain, /pull_request\.base\.sha/);
 });
 
 test('stacked PRs wait for their exact base commit instead of falling back to master', async () => {

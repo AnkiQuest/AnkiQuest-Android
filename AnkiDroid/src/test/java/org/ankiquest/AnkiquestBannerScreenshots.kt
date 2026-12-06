@@ -54,7 +54,7 @@ import java.time.temporal.ChronoUnit
  * Phone screens for the README banner (`docs/graphics/logos/banner_readme.png`), drawn from sample
  * decks and players only. Skipped unless `-PreadmeBanner` is given, so the screenshot workflows
  * ignore it. `docs/graphics/banner.toml` holds the command that records these and the banner's
- * other inputs for AnkiQuest-Dev's `ankiquest-banner`; `.github/workflows/ankiquest_banner.yml`
+ * other inputs for AnkiQuest/Dev's `ankiquest-banner`; `.github/workflows/ankiquest_banner.yml`
  * records and checks them for pull requests and each release.
  */
 class AnkiquestBannerScreenshots : ScreenshotTest() {

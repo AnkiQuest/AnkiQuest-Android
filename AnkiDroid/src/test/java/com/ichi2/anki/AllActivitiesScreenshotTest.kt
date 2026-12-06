@@ -142,12 +142,6 @@ class AllActivitiesScreenshotTest : ScreenshotTest() {
                     NoteEditorActivity::class.java,
                     // NoteTypeFieldEditorScreenshotTest
                     NoteTypeFieldEditor::class.java,
-                    // AnkiquestMeScreenshotTest covers the sections these legacy entry points now open.
-                    org.ankiquest.AnkiquestRecordsActivity::class.java,
-                    org.ankiquest.AnkiquestHistoryActivity::class.java,
-                    // Friends/Feed screenshot tests cover the sections these legacy entry points now open.
-                    org.ankiquest.AnkiquestFeedActivity::class.java,
-                    org.ankiquest.AnkiquestLeaderboardActivity::class.java,
                 )
             return ActivityList
                 .allActivitiesAndIntents()

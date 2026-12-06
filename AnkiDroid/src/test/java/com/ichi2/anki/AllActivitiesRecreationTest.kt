@@ -20,11 +20,7 @@ import com.ichi2.testutils.grantWritePermissions
 import com.ichi2.testutils.skipTest
 import com.ichi2.widget.cardanalysis.CardAnalysisWidgetConfig
 import com.ichi2.widget.deckpicker.DeckPickerWidgetConfig
-import org.ankiquest.AnkiquestFeedActivity
 import org.ankiquest.AnkiquestGalleryActivity
-import org.ankiquest.AnkiquestHistoryActivity
-import org.ankiquest.AnkiquestLeaderboardActivity
-import org.ankiquest.AnkiquestRecordsActivity
 import org.ankiquest.AnkiquestShareActivity
 import org.ankiquest.AnkiquestWidgetConfig
 import org.hamcrest.MatcherAssert.assertThat
@@ -162,15 +158,9 @@ class AllActivitiesRecreationTest : RobolectricTest() {
         /**
          * Activities which finish on the way up given what this test provides: an empty
          * collection, no card to review, no notetype, no widget id and no signed-in account.
-         * Compatibility redirects finish after opening the replacement screen.
          */
         private val finishesDuringStartup =
             listOf(
-                // These legacy links redirect immediately to sections within Friends or Me.
-                AnkiquestFeedActivity::class.java,
-                AnkiquestHistoryActivity::class.java,
-                AnkiquestLeaderboardActivity::class.java,
-                AnkiquestRecordsActivity::class.java,
                 AnkiquestShareActivity::class.java,
                 AnkiquestGalleryActivity::class.java,
                 AnkiquestWidgetConfig::class.java,

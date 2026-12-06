@@ -54,14 +54,10 @@ import org.ankiquest.AnkiquestChallengesActivity
 import org.ankiquest.AnkiquestChangelogActivity
 import org.ankiquest.AnkiquestConquestActivity
 import org.ankiquest.AnkiquestCountdownsActivity
-import org.ankiquest.AnkiquestFeedActivity
 import org.ankiquest.AnkiquestFriendsActivity
 import org.ankiquest.AnkiquestGalleryActivity
-import org.ankiquest.AnkiquestHistoryActivity
 import org.ankiquest.AnkiquestHomeActivity
-import org.ankiquest.AnkiquestLeaderboardActivity
 import org.ankiquest.AnkiquestProfileActivity
-import org.ankiquest.AnkiquestRecordsActivity
 import org.ankiquest.AnkiquestShare
 import org.ankiquest.AnkiquestShareActivity
 import org.ankiquest.AnkiquestWidgetConfig
@@ -142,11 +138,8 @@ object ActivityList {
             get(CardAnalysisWidgetConfig::class.java) { intentForWidgetConfig() },
             get(AccountActivity::class.java, normalIntent = { AccountActivity.getIntent(targetContext) }),
             get(AnkiquestHomeActivity::class.java),
-            get(AnkiquestFeedActivity::class.java),
             get(AnkiquestFriendsActivity::class.java),
             get(AnkiquestChallengesActivity::class.java),
-            get(AnkiquestRecordsActivity::class.java),
-            get(AnkiquestHistoryActivity::class.java),
             get(AnkiquestGalleryActivity::class.java),
             get(AnkiquestShareActivity::class.java) {
                 Intent(it, AnkiquestShareActivity::class.java)
@@ -154,7 +147,6 @@ object ActivityList {
                     .putExtra(AnkiquestShare.EXTRA_PLACE, 1)
             },
             get(AnkiquestWidgetConfig::class.java) { intentForWidgetConfig() },
-            get(AnkiquestLeaderboardActivity::class.java),
             get(AnkiquestProfileActivity::class.java),
             get(AnkiquestCalendarActivity::class.java),
             get(AnkiquestConquestActivity::class.java) { AnkiquestConquestActivity.intent(it, "hill", 1_793_097_000_000L) },

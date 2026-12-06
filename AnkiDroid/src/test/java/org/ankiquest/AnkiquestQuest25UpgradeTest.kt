@@ -82,13 +82,9 @@ class AnkiquestQuest25UpgradeTest : RobolectricTest() {
             listOf(
                 "AnkiquestHomeActivity",
                 "AnkiquestFriendsActivity",
-                "AnkiquestFeedActivity",
                 "AnkiquestChallengesActivity",
-                "AnkiquestRecordsActivity",
-                "AnkiquestHistoryActivity",
                 "AnkiquestGalleryActivity",
                 "AnkiquestShareActivity",
-                "AnkiquestLeaderboardActivity",
                 "AnkiquestProfileActivity",
                 "AnkiquestCalendarActivity",
                 "AnkiquestConquestActivity",

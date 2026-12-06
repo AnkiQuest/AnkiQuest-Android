@@ -170,6 +170,21 @@ class AnkiquestServerGoalTest : RobolectricTest() {
         }
 
     @Test
+    fun `a goal carried by a settings move reaches the server on the first sync, once`() =
+        runBlocking {
+            // A device that has not fetched its goal since goals moved to the server moves it to the new install.
+            val carried = mapOf(AnkiquestDailyGoal.PREF_MODE to "cards", AnkiquestDailyGoal.PREF_CARDS to 80)
+            val exclusions = AnkiquestMovePayload.Exclusions.of(targetContext)
+            val moved = AnkiquestMovePayload.decode(AnkiquestMovePayload.encode(carried, exclusions))
+            AnkiquestMovePayload.apply(prefs, (moved as AnkiquestMovePayload.Decoded.Read).settings, exclusions)
+
+            assertEquals(Choice(Mode.CARDS, 80), AnkiquestDailyGoal.fetch(account()).choice)
+            assertEquals(80, puts("/api/goal/hill").single().third!!.getInt("value"))
+            AnkiquestDailyGoal.fetch(account())
+            assertEquals(1, puts("/api/goal/hill").size, "sent once")
+        }
+
+    @Test
     fun `a goal set on another client is never overwritten`() =
         runBlocking {
             prefs.edit { putString(AnkiquestDailyGoal.PREF_MODE, "backlog") }

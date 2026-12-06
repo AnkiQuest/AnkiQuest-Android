@@ -158,6 +158,11 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
                     assertFalse(setting.usable(true), row.toString())
                     assertFalse(setting.usable(setting.decode(JSONArray("[1]"))), row.toString())
                 }
+                "optimize_reminder", "donation_prompt" -> {
+                    assertEquals(null, setting.feature, row.toString())
+                    assertFalse(setting.usable(true), row.toString())
+                    assertFalse(setting.usable(setting.decode(JSONObject("""{"kind":"later"}"""))), row.toString())
+                }
                 else -> error("unknown type in $row")
             }
         }
@@ -177,6 +182,26 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
         assertEquals(switch.getString("title"), targetContext.getString(R.string.ankiquest_sync_settings_title))
         assertEquals(switch.getString("summary"), targetContext.getString(R.string.ankiquest_sync_settings_summary))
         assertEquals(switch.getBoolean("default"), AnkiquestSettingsSync.enabled(prefs()))
+    }
+
+    @Test
+    fun `only the prompt timing can sync across devices`() {
+        val setting = Setting.DONATION_PROMPT
+        val invalid =
+            listOf(
+                JSONObject().put("kind", "enrolled").put("disclosure", 1),
+                JSONObject().put("kind", "unasked").put("consent", true),
+                JSONObject().put("kind", "ask_later").put("until_ms", false),
+                JSONObject().put("kind", "ask_later").put("until_ms", -1),
+            )
+        for (value in invalid) {
+            assertFalse(setting.usable(setting.decode(value)), value.toString())
+        }
+        for (until in listOf(0L, Long.MAX_VALUE)) {
+            val stored = setting.decode(JSONObject().put("kind", "ask_later").put("until_ms", until))
+            prefs().edit(commit = true) { setting.write(this, stored) }
+            assertEquals(stored, setting.read(prefs()))
+        }
     }
 
     @Test
@@ -495,6 +520,33 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
 
     private fun signedOut() = AnkiquestSettingsSync.signedOut(Setting.COUNTDOWNS, prefs())
 
+    @Test
+    fun `the donation prompt follows the signed in account`() {
+        AnkiquestSettingsSync.switchOwner(prefs())
+        val setting = Setting.DONATION_PROMPT
+        val never = setting.decode(JSONObject().put("kind", "never_ask"))
+        prefs().edit(commit = true) { setting.write(this, never) }
+        AnkiquestSettingsSync.note(setting)
+
+        signIn("second")
+        assertEquals(setting.default, setting.read(prefs()))
+        assertEquals(0L, records().getJSONObject(setting.key).getLong("at"))
+        signIn("cerro")
+        assertEquals(never, setting.read(prefs()))
+        assertEquals(NOW, records().getJSONObject(setting.key).getLong("at"))
+    }
+
+    @Test
+    fun `a stored enrollment cannot be replayed as a synced prompt`() {
+        val corrupt = """{"donation_prompt":{"value":{"kind":"enrolled","disclosure":1},"at":5}}"""
+        prefs().edit(commit = true) {
+            putString(AnkiquestSettingsSync.PREF_CHANGED, corrupt)
+            putBoolean(AnkiquestNotifier.PREF_RANK, false)
+        }
+        AnkiquestSettingsSync.note(Setting.NOTIFY_RANK)
+        assertFalse(records().has(Setting.DONATION_PROMPT.key))
+    }
+
     /** Signed out with [DRIVING], then signed in to a server that keeps [SPANISH]. */
     private fun signInWithSignedOutList() {
         features = """["settings_sync","countdowns"]"""
@@ -548,6 +600,70 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
             }
             AnkiquestSettingsSync.sync(targetContext, Trigger.START)
             assertEquals(SPANISH, AnkiquestCountdowns.read(prefs()))
+        }
+
+    /**
+     * The first account chooses [chosen] and syncs it, then another account with nothing on the
+     * server signs in and syncs. Returns the settings that account's requests sent.
+     */
+    private suspend fun chooseThenSwitch(chosen: AnkiquestOptimizeReminder.State): List<JSONObject> {
+        AnkiquestSettingsSync.switchOwner(prefs())
+        AnkiquestOptimizeReminder.remember(chosen, prefs())
+        assertTrue(AnkiquestSettingsSync.note(Setting.OPTIMIZE_REMINDER))
+        AnkiquestSettingsSync.sync(targetContext, Trigger.START)
+        assertEquals(entry(AnkiquestOptimizeReminder.encode(chosen), NOW).toString(), stored.getJSONObject("optimize_reminder").toString())
+
+        // The next account is empty on the server.
+        stored
+            .keys()
+            .asSequence()
+            .toList()
+            .forEach { stored.remove(it) }
+        val before = server.requests.size
+        prefs().edit(commit = true) {
+            putString(Ankiquest.PREF_USER, "another-player")
+            putString(Ankiquest.PREF_TOKEN, "another-token")
+        }
+        AnkiquestSettingsSync.sync(targetContext, Trigger.START)
+        // The settings requests; capabilities need no token.
+        val requests = server.requests.drop(before).filter { it.path.startsWith("/api/settings/") }
+        assertTrue(requests.isNotEmpty(), "the next account synced")
+        assertTrue(requests.all { it.authorization?.contains("another-token") == true }, "with the next account's token")
+        return requests.filter { it.method == "PUT" }.map { JSONObject(it.body).getJSONObject("settings") }
+    }
+
+    /** Checks that nothing of [chosen] went to the next account and that it starts from the default. */
+    private suspend fun assertNotSentToTheNextAccount(chosen: AnkiquestOptimizeReminder.State) {
+        val sentToNext = chooseThenSwitch(chosen)
+        assertTrue(sentToNext.none { it.has("optimize_reminder") }, "$chosen and its time must not go out with another token")
+        assertEquals(AnkiquestOptimizeReminder.State.On, AnkiquestOptimizeReminder.state(prefs()))
+        assertEquals(0L, records().getJSONObject("optimize_reminder").getLong("at"))
+    }
+
+    @Test
+    fun `the optimize reminder's dismissal is not sent to the next account`() =
+        runBlocking { assertNotSentToTheNextAccount(AnkiquestOptimizeReminder.State.Dismissed(OPTIMIZED)) }
+
+    @Test
+    fun `the optimize reminder's snooze is not sent to the next account`() =
+        runBlocking {
+            val week = AnkiquestOptimizeReminder.SNOOZE_DAYS * AnkiquestOptimizeReminder.DAY_MS
+            assertNotSentToTheNextAccount(AnkiquestOptimizeReminder.State.Snoozed(NOW + week))
+        }
+
+    @Test
+    fun `signing back in restores the account's optimize reminder`() =
+        runBlocking {
+            val chosen = AnkiquestOptimizeReminder.State.Dismissed(OPTIMIZED)
+            chooseThenSwitch(chosen)
+
+            prefs().edit(commit = true) {
+                putString(Ankiquest.PREF_USER, "cerro")
+                putString(Ankiquest.PREF_TOKEN, "refreshed-token")
+            }
+            AnkiquestSettingsSync.switchOwner(prefs())
+            assertEquals(chosen, AnkiquestOptimizeReminder.state(prefs()))
+            assertEquals(NOW, records().getJSONObject("optimize_reminder").getLong("at"))
         }
 
     @Test
@@ -730,6 +846,7 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
                 listOf(AnkiquestCountdowns.Countdown("Spanish exam", java.time.LocalDate.of(2026, 11, 25), "Spanish::A1")),
             )
         const val NOW = 1_793_183_400_000L
+        const val OPTIMIZED = 1_786_334_400_000L
         const val WAIT_MS = 5_000L
         const val FIXTURE = "ankiquest/synced_settings.json"
     }

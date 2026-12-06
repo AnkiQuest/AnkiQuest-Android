@@ -28,9 +28,9 @@ const KEEP_END = "ankiquest-packages: keep-end";
 const QUEST25_SHIMS = `AnkiDroid/src/main/java/${OLD_DIRECTORY}/AnkiquestQuest25.kt`;
 const ALLOWED_NAMES = new Set([
     ...[
-        "AnkiquestHomeActivity", "AnkiquestFriendsActivity", "AnkiquestFeedActivity", "AnkiquestChallengesActivity",
-        "AnkiquestRecordsActivity", "AnkiquestHistoryActivity", "AnkiquestGalleryActivity", "AnkiquestShareActivity",
-        "AnkiquestLeaderboardActivity", "AnkiquestProfileActivity", "AnkiquestCalendarActivity", "AnkiquestConquestActivity",
+        "AnkiquestHomeActivity", "AnkiquestFriendsActivity", "AnkiquestChallengesActivity",
+        "AnkiquestGalleryActivity", "AnkiquestShareActivity",
+        "AnkiquestProfileActivity", "AnkiquestCalendarActivity", "AnkiquestConquestActivity",
         "AnkiquestChangelogActivity", "AnkiquestCountdownsActivity", "AnkiquestWidgetConfig", "AnkiquestLauncher",
         "AnkiquestReplyReceiver", "AnkiquestWidget", "AnkiquestWidgetRefreshReceiver", "AnkiquestTransparentWidget",
         "AnkiquestStreakWidget", "AnkiquestClearStreakWidget",

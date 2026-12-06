@@ -23,13 +23,9 @@ const QUEST25 = {
     activities: [
         "AnkiquestHomeActivity",
         "AnkiquestFriendsActivity",
-        "AnkiquestFeedActivity",
         "AnkiquestChallengesActivity",
-        "AnkiquestRecordsActivity",
-        "AnkiquestHistoryActivity",
         "AnkiquestGalleryActivity",
         "AnkiquestShareActivity",
-        "AnkiquestLeaderboardActivity",
         "AnkiquestProfileActivity",
         "AnkiquestCalendarActivity",
         "AnkiquestConquestActivity",
@@ -37,6 +33,13 @@ const QUEST25 = {
         "AnkiquestCountdownsActivity",
         "AnkiquestWidgetConfig",
         "AnkiquestLauncher",
+    ],
+    // Declared by quest-25, removed since: they only opened notifications quest-22 posted.
+    retiredActivities: [
+        "AnkiquestFeedActivity",
+        "AnkiquestRecordsActivity",
+        "AnkiquestHistoryActivity",
+        "AnkiquestLeaderboardActivity",
     ],
     receivers: [
         "AnkiquestReplyReceiver",
@@ -96,7 +99,7 @@ test("the names match the quest-25 tag, where the checkout has it", (t) => {
             .map((element) => element.name.slice(OLD.length + 1))
             .sort();
     assert.deepEqual(names(["receiver"]), [...QUEST25.receivers].sort());
-    assert.deepEqual(names(["activity", "activity-alias"]), [...QUEST25.activities, ...QUEST25.launcherAliases].sort());
+    assert.deepEqual(names(["activity", "activity-alias"]), [...QUEST25.activities, ...QUEST25.retiredActivities, ...QUEST25.launcherAliases].sort());
 });
 
 test("quest-25's widget providers and receivers are still declared under their names", () => {
@@ -117,6 +120,15 @@ test("quest-25's activities resolve through aliases of the same name", () => {
         assert.ok(alias, name);
         assert.equal(alias.target, `${NEW}.${name}`, name);
         assert.ok(declared("activity", `${NEW}.${name}`, list), `${name} is the alias's target`);
+    }
+});
+
+test("quest-25's retired activities are declared under neither name", () => {
+    for (const name of QUEST25.retiredActivities) {
+        for (const kind of ["activity", "activity-alias"]) {
+            assert.ok(!declared(kind, `${OLD}.${name}`), name);
+            assert.ok(!declared(kind, `${NEW}.${name}`), name);
+        }
     }
 });
 

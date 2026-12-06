@@ -368,23 +368,8 @@
             android:exported="false"
             />
         <activity
-            android:name="org.ankiquest.AnkiquestFeedActivity"
-            android:label="@string/aq_home_activity"
-            android:exported="false"
-            />
-        <activity
             android:name="org.ankiquest.AnkiquestChallengesActivity"
             android:label="@string/aq_challenges_title"
-            android:exported="false"
-            />
-        <activity
-            android:name="org.ankiquest.AnkiquestRecordsActivity"
-            android:label="@string/aq_records_title"
-            android:exported="false"
-            />
-        <activity
-            android:name="org.ankiquest.AnkiquestHistoryActivity"
-            android:label="@string/aq_history_title"
             android:exported="false"
             />
         <activity
@@ -400,11 +385,6 @@
             android:exported="false"
             />
 
-        <activity
-            android:name="org.ankiquest.AnkiquestLeaderboardActivity"
-            android:label="@string/ankiquest_dashboard_title"
-            android:exported="false"
-            />
         <activity
             android:name="org.ankiquest.AnkiquestProfileActivity"
             android:label="@string/aq_profile_title"
@@ -528,6 +508,11 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
+        <!-- Keeps the app running while the backend replays the review history for RWKV -->
+        <service
+            android:name="org.ankiquest.RwkvRebuildService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
             android:enabled="false"
@@ -634,21 +619,9 @@
             android:exported="false"
             android:targetActivity="org.ankiquest.AnkiquestFriendsActivity" />
         <activity-alias
-            android:name="com.ichi2.anki.ankiquest.AnkiquestFeedActivity"
-            android:exported="false"
-            android:targetActivity="org.ankiquest.AnkiquestFeedActivity" />
-        <activity-alias
             android:name="com.ichi2.anki.ankiquest.AnkiquestChallengesActivity"
             android:exported="false"
             android:targetActivity="org.ankiquest.AnkiquestChallengesActivity" />
-        <activity-alias
-            android:name="com.ichi2.anki.ankiquest.AnkiquestRecordsActivity"
-            android:exported="false"
-            android:targetActivity="org.ankiquest.AnkiquestRecordsActivity" />
-        <activity-alias
-            android:name="com.ichi2.anki.ankiquest.AnkiquestHistoryActivity"
-            android:exported="false"
-            android:targetActivity="org.ankiquest.AnkiquestHistoryActivity" />
         <activity-alias
             android:name="com.ichi2.anki.ankiquest.AnkiquestGalleryActivity"
             android:exported="false"
@@ -657,10 +630,6 @@
             android:name="com.ichi2.anki.ankiquest.AnkiquestShareActivity"
             android:exported="false"
             android:targetActivity="org.ankiquest.AnkiquestShareActivity" />
-        <activity-alias
-            android:name="com.ichi2.anki.ankiquest.AnkiquestLeaderboardActivity"
-            android:exported="false"
-            android:targetActivity="org.ankiquest.AnkiquestLeaderboardActivity" />
         <activity-alias
             android:name="com.ichi2.anki.ankiquest.AnkiquestProfileActivity"
             android:exported="false"

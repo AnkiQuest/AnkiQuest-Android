@@ -71,6 +71,7 @@ import org.ankiquest.AnkiquestHomeData
 import org.ankiquest.AnkiquestIcon
 import org.ankiquest.AnkiquestNotificationHealth
 import org.ankiquest.AnkiquestNotifier
+import org.ankiquest.AnkiquestOptimizeReminder
 import org.ankiquest.AnkiquestPoll
 import org.ankiquest.AnkiquestRwkv
 import org.ankiquest.AnkiquestSettingsSync
@@ -623,6 +624,21 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             true
         }
         bindRwkv()
+        bindOptimizeReminder()
+    }
+
+    /** The switch is the reminder's off state; turning it on keeps a snooze or dismissal. */
+    private fun bindOptimizeReminder() {
+        val reminder = requirePreference<SwitchPreferenceCompat>(R.string.ankiquest_optimize_reminder_key)
+        reminder.isChecked = AnkiquestOptimizeReminder.state() != AnkiquestOptimizeReminder.State.Off
+        reminder.setOnPreferenceChangeListener { _, enabled ->
+            val event = if (enabled == true) AnkiquestOptimizeReminder.Event.TURN_ON else AnkiquestOptimizeReminder.Event.TURN_OFF
+            launchCatchingTask {
+                AnkiquestOptimizeReminder.record(event)
+                reminder.isChecked = AnkiquestOptimizeReminder.state() != AnkiquestOptimizeReminder.State.Off
+            }
+            false
+        }
     }
 
     /**

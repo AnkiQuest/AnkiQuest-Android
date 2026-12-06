@@ -21,6 +21,18 @@ internal object AnkiquestMood {
     private const val MINUTE_MS = 60_000L
     private const val PERCENT = 100L
 
+    /** The server's day verdicts (`streak_state`) a kept profile names. */
+    private const val STATE_STUDIED = "studied"
+    private const val STATE_UNVERIFIED = "unverified"
+    private const val STATE_PROTECTED = "protected"
+
+    /** The night rule's usual first study time: from the last [RECENT_DAYS] studied days, [DEFAULT_USUAL] with fewer than [MIN_DAYS]. */
+    const val DEFAULT_USUAL = "08:00"
+    const val RECENT_DAYS = 14
+    const val MIN_DAYS = 3
+    private const val DAY_MINUTES = 24 * 60
+    private const val HOUR_MINUTES = 60
+
     /** The streak lengths the widget and pictures count down to. */
     private val milestones = listOf(7, 30, 100, 365)
 
@@ -29,7 +41,7 @@ internal object AnkiquestMood {
         /** Nothing is known about today. */
         UNKNOWN,
 
-        /** No streak to lose. */
+        /** No streak to lose; or, at night, a comfortable companion asleep until the player wakes ([Night]). */
         ASLEEP,
 
         /** A streak and no study yet today. */
@@ -75,15 +87,56 @@ internal object AnkiquestMood {
         ICY,
     }
 
+    /** How the study day before today ended, as `night` in streak_moods.json names it. */
+    enum class Yesterday {
+        /** Studied, or the goal reached. */
+        COUNTED,
+
+        /** Kept by a freeze. */
+        PROTECTED,
+        MISSED,
+        UNKNOWN,
+    }
+
+    /**
+     * The night rule's inputs: the local time [now] (HH:MM), the study day's [rolloverHour], the
+     * local times of the first review on recent studied days ([firstReviews], oldest first) and how
+     * [yesterday] ended.
+     */
+    data class Night(
+        val now: String,
+        val rolloverHour: Int,
+        val firstReviews: List<String>,
+        val yesterday: Yesterday,
+    ) {
+        /** Whether [now] is from the rollover up to, not including, the usual first study time. */
+        fun window(): Boolean = afterRollover(now, rolloverHour) < usualFirstStudy(firstReviews, rolloverHour)
+    }
+
     /** Whether today's daily goal is reached. */
     enum class Goal { OPEN, REACHED }
 
-    /** The streak history and freeze supply for the day whose mood is being shown. */
+    /** Whether the player has ever studied: the profile's `lifetime.reviews > 0` (streak_moods.json `away_run`). */
+    enum class Studied {
+        NEVER,
+        EVER,
+        ;
+
+        companion object {
+            fun of(profile: JSONObject?): Studied = if ((profile?.optJSONObject("lifetime")?.optLong("reviews") ?: 0) > 0) EVER else NEVER
+        }
+    }
+
+    /**
+     * The streak history and freeze supply for the day whose mood is being shown, and the night
+     * rule's inputs ([night], null outside it).
+     */
     data class History(
         val frozenDays: Int = 0,
         val daysAway: Int = 0,
         val freezes: Int = 0,
         val dayLeftMs: Long? = null,
+        val night: Night? = null,
     )
 
     /** Read the full profile or the account's remembered summary while its study day is current. */
@@ -95,7 +148,7 @@ internal object AnkiquestMood {
         val heatmap = profile.optJSONArray("heatmap")
         return History(
             frozenDays = profile.optInt("frozen_days", frozenRun(heatmap)),
-            daysAway = profile.optInt("days_away", awayRun(heatmap)),
+            daysAway = profile.optInt("days_away", awayRun(heatmap, Studied.of(profile))),
             freezes = if (profile.optBoolean("freezes_enabled")) profile.optInt("stored_freezes") else 0,
             dayLeftMs = end - now,
         )
@@ -231,6 +284,11 @@ internal object AnkiquestMood {
                 else -> minOf(stage, Stage.QUARTER)
             }
 
+        // At night a comfortable companion sleeps until the player's usual first study time.
+        if (sleeps(state, streak, history.night)) {
+            return Mood.ASLEEP
+        }
+
         // Today's protection and yesterday's frozen run show different pictures at the first stage.
         if (history.frozenDays > 0 || state == State.PROTECTED) {
             return when (progress) {
@@ -258,6 +316,42 @@ internal object AnkiquestMood {
             Stage.HALF -> Mood.HOPEFUL
             Stage.THREE_QUARTERS -> Mood.ALMOST
         }
+    }
+
+    /** Whether the night rule puts a comfortable companion to sleep: no review yet, in the window, the streak alive and yesterday counted. */
+    private fun sleeps(
+        state: State,
+        streak: Int,
+        night: Night?,
+    ): Boolean {
+        if (night == null || state != State.PENDING) {
+            return false
+        }
+        return streak > 0 && night.yesterday == Yesterday.COUNTED && night.window()
+    }
+
+    /** Minutes after the study day's rollover for a local `HH:MM` [time]. */
+    fun afterRollover(
+        time: String,
+        rolloverHour: Int,
+    ): Int {
+        val (hours, minutes) = time.split(":").map(String::toInt)
+        return Math.floorMod(hours * HOUR_MINUTES + minutes - rolloverHour * HOUR_MINUTES, DAY_MINUTES)
+    }
+
+    /**
+     * The usual first study time in minutes after rollover: the median (lower middle for an even
+     * count) of the last [RECENT_DAYS] [firstReviews], [DEFAULT_USUAL] with fewer than [MIN_DAYS].
+     */
+    fun usualFirstStudy(
+        firstReviews: List<String>,
+        rolloverHour: Int,
+    ): Int {
+        val recent = firstReviews.takeLast(RECENT_DAYS).map { afterRollover(it, rolloverHour) }.sorted()
+        if (recent.size < MIN_DAYS) {
+            return afterRollover(DEFAULT_USUAL, rolloverHour)
+        }
+        return recent[(recent.size - 1) / 2]
     }
 
     private fun away(
@@ -352,17 +446,55 @@ internal object AnkiquestMood {
         return context.getString(text)
     }
 
-    private fun ownMood(
+    /**
+     * The signed-in player's mood for [day]: the kept profile ([AnkiquestIcon.lastKnown]) brings the
+     * goal and history while its day is the one judged, and how yesterday ended for the night rule
+     * also once its day has ended. The night rule's other inputs come from [AnkiquestNight].
+     */
+    fun ownMood(
         day: AnkiquestDay.Verdict?,
         now: Long,
-        debug: AnkiquestDebug.Overrides,
+        debug: AnkiquestDebug.Overrides = AnkiquestDebug.current(),
     ): Mood {
         // The last profile's goal and frozen days only count while its day is the one judged.
+        val kept = AnkiquestIcon.lastKnown()
         val endsAt = AnkiquestDay.last()?.dayEndsAt?.takeIf { it > now }
-        val last = AnkiquestIcon.lastKnown()?.takeIf { endsAt != null && it.optLong("day_ends_at") == endsAt }
+        val last = kept?.takeIf { endsAt != null && it.optLong("day_ends_at") == endsAt }
         val goal = if (last?.optBoolean("goal_reached") == true) Goal.REACHED else Goal.OPEN
-        return today(day, history(last, now), goal, debug)
+        val night = AnkiquestNight.inputs(yesterday(kept, now), now)
+        return today(day, history(last, now).copy(night = night), goal, debug)
     }
+
+    /**
+     * How yesterday ended for a server [profile] at [now]: while the profile describes today, from
+     * its heatmap or, in a kept profile, its `yesterday`; once its day has ended (within a day), from
+     * its own verdict.
+     */
+    fun yesterday(
+        profile: JSONObject?,
+        now: Long,
+    ): Yesterday {
+        if (profile == null) {
+            return Yesterday.UNKNOWN
+        }
+        val endsAt = profile.optLong("day_ends_at").takeIf { it > 0 } ?: return Yesterday.UNKNOWN
+        if (endsAt > now) {
+            val kept = Yesterday.entries.firstOrNull { it.name.lowercase() == profile.optString("yesterday") }
+            return kept ?: yesterday(profile.optJSONArray("heatmap"))
+        }
+        if (now - endsAt < DAY_MS) {
+            return ended(profile.optString("streak_state"))
+        }
+        return Yesterday.UNKNOWN
+    }
+
+    /** How a day the server judged as [streakState] ended. */
+    private fun ended(streakState: String): Yesterday =
+        when (streakState) {
+            STATE_STUDIED, STATE_UNVERIFIED -> Yesterday.COUNTED
+            STATE_PROTECTED -> Yesterday.PROTECTED
+            else -> Yesterday.MISSED
+        }
 
     /** The flame for [mood], so the flame says what Aki would even with no companion shown. */
     fun flame(mood: Mood): Flame =
@@ -372,6 +504,12 @@ internal object AnkiquestMood {
             Mood.FREEZE, Mood.FROZEN_1, Mood.FROZEN_2, Mood.FROZEN_3, Mood.THAWING -> Flame.ICY
             Mood.FIRE -> Flame.LIT
         }
+
+    /** The flame for [mood] with a [streak]: asleep with a streak is the night's, unlit (`night.flame`). */
+    fun flame(
+        mood: Mood,
+        streak: Int,
+    ): Flame = if (mood == Mood.ASLEEP && streak > 0) Flame.UNLIT else flame(mood)
 
     /** The pose for [mood] with a [streak] of that many days. */
     private fun named(
@@ -457,8 +595,19 @@ internal object AnkiquestMood {
         return days
     }
 
-    /** The unstudied days through yesterday, counted only after a known study or frozen day. */
-    fun awayRun(heatmap: JSONArray?): Int {
+    /** Days without reviews in a row ending yesterday in a [profile]'s heatmap, as [awayRun] counts them. */
+    fun awayRun(profile: JSONObject?): Int = awayRun(profile?.optJSONArray("heatmap"), Studied.of(profile))
+
+    /**
+     * The unstudied days through yesterday in a profile's [heatmap], whose last cell is today,
+     * counted back to a known study or frozen day. Without a study day in the heatmap, a player who
+     * [studied] before it is away for every day of it before today, and one who never studied (a new
+     * player) is not away. Without a heatmap nothing is known: 0.
+     */
+    fun awayRun(
+        heatmap: JSONArray?,
+        studied: Studied,
+    ): Int {
         if (heatmap == null) {
             return 0
         }
@@ -474,7 +623,22 @@ internal object AnkiquestMood {
                 else -> return 0
             }
         }
-        return 0
+
+        // No study day in the heatmap: away since before it, or never studied at all.
+        return when (studied) {
+            Studied.EVER -> days
+            Studied.NEVER -> 0
+        }
+    }
+
+    /** How yesterday ended, from a profile's [heatmap] whose last cell is today. */
+    fun yesterday(heatmap: JSONArray?): Yesterday {
+        val cell = heatmap?.takeIf { it.length() >= 2 }?.optJSONObject(heatmap.length() - 2) ?: return Yesterday.UNKNOWN
+        return when {
+            cell.optBoolean("frozen") -> Yesterday.PROTECTED
+            cell.optString("state") == "met" -> Yesterday.COUNTED
+            else -> Yesterday.MISSED
+        }
     }
 
     /** The next milestone after [streak], or null past the last one. */

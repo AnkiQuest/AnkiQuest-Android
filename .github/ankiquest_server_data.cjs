@@ -8,6 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { execFileSync } = require("node:child_process");
+const { downloadBytes, releaseUrl } = require("./ankiquest_art_download.cjs");
 
 const RESOURCES = "AnkiDroid/src/test/resources";
 const SERVER = "https://github.com/AnkiQuest/AnkiQuest-Server.git";
@@ -20,16 +21,12 @@ const PAIRS = [
 // Server files the tests read elsewhere: the pose list comes from the pinned AnkiQuest-Art
 // release (AnkiQuest/AnkiQuest-Art#10), copied there by [pinnedPoses].
 const SKIP = { ankiquest: ["companion_poses.json"] };
-// The AnkiQuest-Art release this repository pins, and its pose list.
+// The Art release this repository pins, and its pose list.
 const PIN = "ankiquest-art.json";
-const ART_RELEASES = "https://github.com/AnkiQuest/AnkiQuest-Art/releases/download";
 const ART_POSES = "poses.json";
 // Art's own folder in the test resources, so the pinned release's file never mixes with the
 // server data that `copy` replaces on every fetch.
 const ART_DIR = "ankiquest-art";
-// Every unit-test, contract, screenshot and banner run downloads the pose list; one retry
-// survives a transient 5xx or a dropped connection, while a 4xx (a wrong pin) fails at once.
-const DOWNLOAD_ATTEMPTS = 2;
 // Android's own example catalog, kept next to the copied examples.
 const CATALOG = "names.json";
 const CONTENT = Object.freeze({ SERVER: "server", CATALOG: "catalog" });
@@ -116,29 +113,7 @@ function copy(root, server) {
     }
 }
 
-// Downloads `url`'s bytes, retrying a transient failure once; overridable for tests.
-async function downloadBytes(url, attempts = DOWNLOAD_ATTEMPTS) {
-    let lastError;
-    for (let attempt = 1; attempt <= attempts; attempt++) {
-        let response;
-        try {
-            response = await globalThis.fetch(url);
-        } catch (error) {
-            lastError = error;
-            continue;
-        }
-        if (response.ok) {
-            return Buffer.from(await response.arrayBuffer());
-        }
-        lastError = new Error(`download failed: HTTP ${response.status} ${url}`);
-        if (Math.floor(response.status / 100) !== 5) {
-            throw lastError;
-        }
-    }
-    throw lastError;
-}
-
-// Copies the pinned AnkiQuest-Art release's poses.json into the test resources' Art folder: the
+// Copies the pinned Art release's poses.json into the test resources' Art folder: the
 // pose list the tests pin the pose enum to, replacing the server fixture they used to read. The
 // bytes are checked against the SHA-256 `ankiquest-art.json` pins, as the other Art assets are.
 // Returns the release tag.
@@ -152,7 +127,7 @@ async function pinnedPoses(root, download = downloadBytes) {
     if (typeof expected !== "string" || !/^[0-9a-f]{64}$/.test(expected)) {
         throw new Error(`${PIN} pins no SHA-256 for ${ART_POSES}`);
     }
-    const bytes = Buffer.from(await download(`${ART_RELEASES}/${tag}/${ART_POSES}`));
+    const bytes = Buffer.from(await download(releaseUrl(pin, ART_POSES)));
     const actual = crypto.createHash("sha256").update(bytes).digest("hex");
     if (actual !== expected) {
         throw new Error(`${ART_POSES}: SHA-256 ${actual}, but ${PIN} pins ${expected}`);
