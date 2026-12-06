@@ -519,8 +519,8 @@ val ankiquestLauncherArt =
         "anki_tan_icon_mono",
         "ankilope_icon",
         "ankilope_icon_mono",
-        "cow_icon",
-        "cow_icon_mono",
+        "bluma_icon",
+        "bluma_icon_mono",
     )
 val ankiquestArtCache =
     providers
