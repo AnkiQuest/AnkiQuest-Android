@@ -85,11 +85,12 @@ jobs:
           echo "nightly=$nightly" >> "$GITHUB_OUTPUT"
 
       # The newest upstream AnkiDroid commit merged into this build, for the debug info.
-      # Upstream merges keep upstream history, so the merge base with upstream main is that commit.
+      # Upstream merges keep upstream history, so the merge base with upstream-main, this
+      # repository's mirror of upstream main, is that commit.
       - name: Upstream commit
         id: upstream
         run: |
-          git fetch --no-tags https://github.com/ankidroid/Anki-Android.git main
+          git fetch --no-tags origin upstream-main
           sha=$(git merge-base HEAD FETCH_HEAD)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
