@@ -10,7 +10,7 @@ const UPSTREAM_BACKEND_GROUP = "io.github.david-allison";
 
 // Files that name the group to reject it: this test and the Gradle resolution guard.
 const GUARDS = [
-    ".github/tests/upstream-backend.test.cjs",
+    ".github/tests/upstream-backend.test.ts",
     "buildSrc/src/main/kotlin/com/ichi2/anki/gradle/UpstreamBackendGuard.kt",
 ];
 

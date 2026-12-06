@@ -41,10 +41,13 @@ jobs:
           persist-credentials: false
 
       # The examples come from server master, or the manually requested ref (docs/ankiquest-server-data.md).
+      - name: Install ankiquest-ci
+        working-directory: ${{ runner.temp }}
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
       - name: Fetch the server's API examples and shared fixtures
         env:
           SERVER_REF: ${{ inputs.server_ref || 'master' }}
-        run: node .github/ankiquest_server_data.cjs fetch --ref "$SERVER_REF"
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref "$SERVER_REF"'
 
       - name: Configure JDK
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
