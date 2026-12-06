@@ -286,7 +286,7 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
         // Anki-tan showed her face on every widget and Bluma showed Ankilope recoloured. A protected
         // day before any study is the freeze mood: each pack's freeze picture, or its frozen one.
         val board = JSONArray().put(me(10, "protected", 0))
-        for (choice in with(AnkiquestCompanion.Choice) { listOf(ANKILOPE, COW, ANKI_TAN) }) {
+        for (choice in with(AnkiquestCompanion.Choice) { listOf(ANKILOPE, BLUMA, ANKI_TAN) }) {
             chooseCompanion(choice)
             for (style in AnkiquestStreakWidget.Style.entries) {
                 for (size in AnkiquestStreakWidget.Size.entries) {
@@ -497,7 +497,7 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
         // face, and the five fire tiers.
         assertEquals(16, poses.size)
         val library = AnkiquestPacks.library(targetContext)
-        for (companion in listOf("aki", "ankilope", "cow")) {
+        for (companion in listOf("aki", "ankilope", "bluma")) {
             for (pose in poses) {
                 val bytes = assertNotNull(library.picture(companion, pose.id), "$companion ${pose.id}")
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

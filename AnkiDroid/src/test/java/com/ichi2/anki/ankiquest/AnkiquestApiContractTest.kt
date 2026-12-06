@@ -457,7 +457,7 @@ class AnkiquestApiContractTest : RobolectricTest() {
 
     @Test
     fun `a companion that joined is a shareable moment with its own art`() {
-        // Bluma (`cow`) has a pack whether or not this build bundles the pinned ones.
+        // Bluma (`bluma`) has a pack whether or not this build bundles the pinned ones.
         AnkiquestTestPacks.useOfficial(File(targetContext.cacheDir, "packs"))
         val entries = JSONArray(example("notifications_companion"))
         val row = (0 until entries.length()).map { entries.getJSONObject(it) }.first { it.optString("topic") == "companion" }
@@ -470,7 +470,7 @@ class AnkiquestApiContractTest : RobolectricTest() {
         assertEquals(row.getString("share_title"), moment.shareTitle)
         assertEquals(row.getLong("win"), moment.win)
         assertTrue(AnkiquestMomentCard.tellable(moment))
-        assertEquals(AnkiquestCompanion.Choice.COW, AnkiquestMoments.joined(moment))
+        assertEquals(AnkiquestCompanion.Choice.BLUMA, AnkiquestMoments.joined(moment))
     }
 
     @Test
