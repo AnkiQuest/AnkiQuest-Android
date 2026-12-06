@@ -10,14 +10,14 @@ import java.io.IOException
 import java.security.MessageDigest
 
 /** Fetches a URL's bytes, at most [limit]; the network behind the downloader. Blocking. */
-internal fun interface PackFetch {
+fun interface PackFetch {
     fun get(
         url: String,
         limit: Long,
     ): ByteArray
 }
 
-/** The AnkiQuest-Art release a download takes its packs from. */
+/** The Art release a download takes its packs from. */
 internal sealed interface PackSource {
     /** The release the build pins (`ankiquest-art.json`): its `packs.json` must have [sha256]. */
     data class Pinned(
@@ -41,7 +41,7 @@ internal sealed interface PackUpdate {
 }
 
 /**
- * Downloads the companion packs of an AnkiQuest-Art release ([PackSource]) that are newer than the
+ * Downloads the companion packs of an Art release ([PackSource]) that are newer than the
  * installed ones. Each pack must match the index's size and SHA-256 and pass the reader's checks
  * before any of them is installed.
  */
@@ -106,8 +106,11 @@ internal class AnkiquestPackDownload(
     }
 
     companion object {
-        /** The Art repository's releases on GitHub. */
-        private const val RELEASES = "https://github.com/AnkiQuest/AnkiQuest-Art/releases"
+        /**
+         * The Art releases on GitHub, published by AnkiQuest.github.io from art-24 on. Earlier ones
+         * stay on AnkiQuest-Art, where released versions of the app keep reading.
+         */
+        private const val RELEASES = "https://github.com/AnkiQuest/ankiquest.github.io/releases"
 
         /** The index of the latest release; GitHub redirects to the asset. */
         const val LATEST_INDEX = "$RELEASES/latest/download/${PackFormat.RELEASE_INDEX}"
@@ -137,7 +140,7 @@ internal class AnkiquestPackDownload(
  * [PackFetch] over HTTPS to GitHub only. Redirects are followed here, not by OkHttp, so every hop
  * is checked against [HOSTS].
  */
-internal class GithubPackFetch(
+class GithubPackFetch(
     client: OkHttpClient,
 ) : PackFetch {
     private val client =

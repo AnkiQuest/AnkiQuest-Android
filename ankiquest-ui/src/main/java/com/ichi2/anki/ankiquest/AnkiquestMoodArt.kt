@@ -61,12 +61,44 @@ fun AnkiquestMood.todayPose(
 @DrawableRes
 fun AnkiquestMood.ownPose(now: Long): Int {
     val day = AnkiquestDay.ownCarried(now)
-    // The last profile's goal and frozen days only count while its day is the one judged.
-    val endsAt = AnkiquestDay.last()?.dayEndsAt?.takeIf { it > now }
-    val last = AnkiquestIcon.lastKnown()?.takeIf { endsAt != null && it.optLong("day_ends_at") == endsAt }
-    val goal = if (last?.optBoolean("goal_reached") == true) Goal.REACHED else Goal.OPEN
     val debug = AnkiquestDebug.current()
-    return todayPose(today(day, last?.optInt("frozen_days") ?: 0, goal, debug), day?.streak ?: 0, debug)
+    return todayPose(ownMood(day, now, debug), day?.streak ?: 0, debug)
+}
+
+/** The companion settings' status line for protection or days away, as on desktop. */
+fun AnkiquestMood.companionLine(
+    context: Context,
+    now: Long,
+): String? {
+    val mood = ownMood(AnkiquestDay.ownCarried(now), now, AnkiquestDebug.current())
+    val text =
+        when (mood) {
+            Mood.FREEZE -> R.string.ankiquest_companion_mood_freeze
+            Mood.NEGLECTED -> R.string.ankiquest_companion_mood_neglected
+            Mood.ABANDONED -> R.string.ankiquest_companion_mood_abandoned
+            Mood.DEAD -> R.string.ankiquest_companion_mood_dead
+            else -> return null
+        }
+    return context.getString(text)
+}
+
+/**
+ * The signed-in player's mood for [day]: the kept profile ([AnkiquestIcon.lastKnown]) brings the
+ * goal and history while its day is the one judged, and how yesterday ended for the night rule
+ * also once its day has ended. The night rule's other inputs come from [AnkiquestNight].
+ */
+fun AnkiquestMood.ownMood(
+    day: AnkiquestDay.Verdict?,
+    now: Long,
+    debug: AnkiquestDebug.Overrides = AnkiquestDebug.current(),
+): Mood {
+    // The last profile's goal and frozen days only count while its day is the one judged.
+    val kept = AnkiquestIcon.lastKnown()
+    val endsAt = AnkiquestDay.last()?.dayEndsAt?.takeIf { it > now }
+    val last = kept?.takeIf { endsAt != null && it.optLong("day_ends_at") == endsAt }
+    val goal = if (last?.optBoolean("goal_reached") == true) Goal.REACHED else Goal.OPEN
+    val night = AnkiquestNight.inputs(yesterday(kept, now), now)
+    return today(day, history(last, now).copy(night = night), goal, debug)
 }
 
 /**
@@ -119,8 +151,11 @@ fun AnkiquestDebug.marker(
     overrides: AnkiquestDebug.Overrides = current(),
 ): String? = if (overrides.active) context.getString(R.string.ankiquest_debug_marker) else null
 
-/** "36 days to 100 🔥", or null without a streak or past the last milestone. */
-fun AnkiquestMood.nextLine(
+/**
+ * "36 days to 100" for the widget, moment cards and share pictures, or null without a streak or
+ * past the last milestone. The wording is the `milestone` of streak_moods.json's `pictures` cases.
+ */
+fun AnkiquestMood.milestone(
     context: Context,
     streak: Int,
 ): String? {
@@ -134,7 +169,7 @@ fun AnkiquestMood.nextLine(
 
 /**
  * The line under the streak number for [flame]: the next milestone once today counts, a nudge to
- * study while it does not, or null without a streak.
+ * study while it does not, or null without a streak. No emoji: the number beside it has the flame.
  */
 fun AnkiquestMood.line(
     context: Context,
@@ -146,7 +181,7 @@ fun AnkiquestMood.line(
     }
     return when (flame) {
         Flame.NONE -> null
-        Flame.LIT -> nextLine(context, streak)
+        Flame.LIT -> milestone(context, streak)
         Flame.UNLIT, Flame.ICY -> context.getString(R.string.ankiquest_streak_nudge)
     }
 }

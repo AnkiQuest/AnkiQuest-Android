@@ -8,11 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.drawable.Icon
 import android.net.Uri
-import android.os.Build
-import android.service.chooser.ChooserAction
-import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.DrawableRes
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
@@ -38,10 +34,6 @@ object AnkiquestShare {
     const val EXTRA_PLACE = "ankiquestSharePlace"
     const val EXTRA_SCOPE = "ankiquestShareScope"
     const val EXTRA_TOPIC = "ankiquestShareTopic"
-
-    /** Set on the share sheet's own "AnkiQuest friends" entry, which sends the win without asking again. */
-    const val EXTRA_DESTINATION = "ankiquestShareDestination"
-    const val DESTINATION_FRIENDS = "friends"
 
     /** The app's name as share pictures, captions and the gallery folder show it. */
     const val BRAND = "AnkiQuest"
@@ -111,15 +103,15 @@ object AnkiquestShare {
     }
 
     /**
-     * Aki's pose for the picture of a Share button's [share] intent. Buttons without a kind, such as
-     * a climb to [place] or one posted by an older version, use what they carry.
+     * Aki's pose for the picture of a Share button's [share] intent. The button for a climb to [place]
+     * carries no kind and shows the place.
      */
     @DrawableRes
     fun art(
         share: Intent,
         place: Int?,
     ): Int {
-        val kind = share.getStringExtra(EXTRA_KIND) ?: if (place == null) KIND_CELEBRATION else KIND_WEEKLY_RECAP
+        val kind = share.getStringExtra(EXTRA_KIND) ?: KIND_WEEKLY_RECAP
         return AnkiquestArt.forNotice(kind, share.getStringExtra(EXTRA_TOPIC) ?: place?.let { "place:$it" })
     }
 
@@ -173,9 +165,8 @@ object AnkiquestShare {
     fun linkChooser(
         context: Context,
         link: AnkiquestWins.Link,
-        friends: PendingIntent? = null,
         card: Card = Card(BRAND, link.text),
-    ): Intent = cardChooser(context, link.text, link.image, friends, card)
+    ): Intent = cardChooser(context, link.text, link.image, card)
 
     /**
      * Attach the server PNG when quickly available, otherwise draw [fallback] locally. Only a
@@ -185,7 +176,6 @@ object AnkiquestShare {
         context: Context,
         text: String,
         image: String?,
-        friends: PendingIntent? = null,
         fallback: Card = Card(BRAND, text),
     ): Intent {
         val send = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text)
@@ -199,7 +189,7 @@ object AnkiquestShare {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             send.clipData = ClipData.newRawUri(BRAND, card)
         }
-        return chooser(context, send, friends)
+        return chooser(context, send)
     }
 
     /**
@@ -266,7 +256,6 @@ object AnkiquestShare {
         context: Context,
         title: String,
         body: String,
-        friends: PendingIntent? = null,
         @DrawableRes art: Int = R.drawable.aki_celebrate,
         streak: Int? = null,
         companion: AnkiquestCompanion.Choice? = null,
@@ -275,54 +264,19 @@ object AnkiquestShare {
         val text =
             HomeAccount.current()?.server?.let { language.getString(R.string.ankiquest_share_text, title, body, it) }
                 ?: language.getString(R.string.ankiquest_share_text_offline, title, body)
-        return cardChooser(context, text, null, friends, Card(title, body, art, streak = streak, companion = companion))
+        return cardChooser(context, text, null, Card(title, body, art, streak = streak, companion = companion))
     }
 
-    /**
-     * Android's share sheet for [send]. With [friends], and on Android 14 or later, the sheet itself
-     * also offers "AnkiQuest friends", so friends and other apps are one choice in one place.
-     */
+    /** Android's share sheet for [send]. */
     private fun chooser(
         context: Context,
         send: Intent,
-        friends: PendingIntent?,
     ): Intent {
         val language = AnkiquestLanguage.context(context)
-        val chooser =
-            Intent
-                .createChooser(send, language.getString(R.string.ankiquest_share_title))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (friends != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val action =
-                ChooserAction
-                    .Builder(
-                        Icon.createWithResource(context, R.drawable.ic_ankiquest_friends),
-                        language.getString(R.string.ankiquest_share_friends_target),
-                        friends,
-                    ).build()
-            chooser.putExtra(Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS, arrayOf(action))
-        }
-        return chooser
+        return Intent
+            .createChooser(send, language.getString(R.string.ankiquest_share_title))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-
-    /** Whether [chooser] can offer AnkiQuest friends itself, so no separate question is needed first. */
-    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    fun sheetOffersFriends(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-
-    /** The share sheet's entry for AnkiQuest friends: [share] again, told to send the win to friends. */
-    fun friendsTarget(
-        context: Context,
-        share: Intent,
-    ): PendingIntent =
-        PendingIntent.getActivity(
-            context,
-            share.getLongExtra(EXTRA_WIN, 0).toInt(),
-            Intent(share)
-                .setComponent(AnkiquestHost.current.intent(context, AnkiquestScreen.Share).component)
-                .putExtra(EXTRA_DESTINATION, DESTINATION_FRIENDS)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
 
     /** The review id in a conquered card's win key `conquered:{at}`, or null for any other key. */
     fun conqueredAt(key: String?): Long? = key?.removePrefix("conquered:")?.takeIf { it != key }?.toLongOrNull()

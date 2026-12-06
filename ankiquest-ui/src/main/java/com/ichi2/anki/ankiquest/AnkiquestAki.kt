@@ -54,13 +54,14 @@ object AnkiquestAki {
     fun encouragement(
         context: Context,
         card: Card,
+        picture: AnkiquestPose? = null,
     ): LinearLayout =
         LinearLayout(context).apply {
             visibility = if (AnkiquestCompanion.visible()) View.VISIBLE else View.GONE
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(context, 8), 0, dp(context, 8))
-            addView(image(context, card.image))
+            addView(image(context, picture?.let { AnkiquestCompanion.art(it) } ?: card.image))
 
             // A mood without a line shows the pose alone; the debug menu's overrides always say so.
             val line =

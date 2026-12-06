@@ -83,10 +83,11 @@ object AnkiquestNotifier {
 
     private const val CHANNEL = "ankiquest"
 
-    /** Keep nudges independently configurable, including channels saved by older versions. */
+    /** Nudges have a channel of their own, so they can be turned off on their own. */
     private const val NUDGE_CHANNEL = "ankiquestNudges"
     private val BUZZ = longArrayOf(0, 250, 150, 250)
     private const val PREF_ORDER = "ankiquestLastOrder"
+    private const val PREF_ORDER_WEEK = "ankiquestLastOrderWeek"
 
     @VisibleForTesting
     const val PREF_STREAK_DAY = "ankiquestStreakNotifiedDay"
@@ -315,9 +316,20 @@ object AnkiquestNotifier {
                 ?.split(',')
                 ?.filter { it.isNotEmpty() }
                 .orEmpty()
-        val result = AnkiquestBoards.rank(previous)
+
+        // The order goes back with the week it was answered in, so a change across the reset is ignored.
+        val weekKey = scopedKey(PREF_ORDER_WEEK, scope)
+        val week = if (prefs.contains(weekKey)) prefs.getLong(weekKey, 0L) else null
+        val result = AnkiquestBoards.rank(previous, week)
         val order = result.getJSONArray("order").strings()
-        prefs.edit { putString(orderKey, order.joinToString(",")) }
+        prefs.edit {
+            putString(orderKey, order.joinToString(","))
+            if (result.has("week")) {
+                putLong(weekKey, result.getLong("week"))
+            } else {
+                remove(weekKey)
+            }
+        }
         if (!rankAlerts(prefs)) return
         val change = result.optJSONObject("change") ?: return
         val title = change.getString("title")

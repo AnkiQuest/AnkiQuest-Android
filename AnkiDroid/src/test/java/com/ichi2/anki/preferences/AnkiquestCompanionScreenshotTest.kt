@@ -37,7 +37,7 @@ class AnkiquestCompanionScreenshotTest : ScreenshotTest() {
             putString(AnkiquestPreferences.PREF_TOKEN, "screenshot-token")
         }
         mockkObject(AnkiquestCompanions, AnkiquestCapabilities)
-        coEvery { AnkiquestCapabilities.current(any()) } returns setOf(AnkiquestUnlocks.FEATURE, "companion_milestones")
+        coEvery { AnkiquestCapabilities.current(any()) } returns setOf("companion_unlocks", "companion_milestones")
         coEvery { AnkiquestCompanions.unlocks(any()) } answers {
             JSONObject(checkNotNull(javaClass.classLoader?.getResource("ankiquest-api/unlocks.json")).readText())
         }

@@ -7,8 +7,9 @@ object AnkiquestFeedSamples {
     /** The documented page shape (docs/mobile-api.md), with rows as the server's examples record them. */
     val PAGE = sample("feed_page.json")
 
-    /** The older oldest-first notification array. */
-    val LEGACY = sample("feed_legacy.json")
+    /** `GET /api/activity/{user}?category=messages` as the server's activity_messages.json example answers it. */
+    val MESSAGES: String =
+        checkNotNull(AnkiquestFeedSamples::class.java.classLoader?.getResource("ankiquest-api/activity_messages.json")).readText()
 
     private fun sample(name: String): String =
         checkNotNull(AnkiquestFeedSamples::class.java.classLoader?.getResource("ankiquest-samples/$name")).readText()

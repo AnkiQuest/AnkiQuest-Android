@@ -120,10 +120,9 @@ open class AnkiquestWidget : AppWidgetProvider() {
         }
 
         /**
-         * Orders [board] by the XP of [period], falling back to the week for older servers. Rows
-         * without `periods`, like strangers on the global board, carry the asked period's `xp`; a
-         * board whose rows all have a `rank` keeps the server's order, where the player's own row may
-         * come last with its own place.
+         * Orders [board] by the XP of [period]. Rows without `periods`, like strangers on the global
+         * board, carry the asked period's `xp`; a board whose rows all have a `rank` keeps the
+         * server's order, where the player's own row may come last with its own place.
          */
         fun forPeriod(
             board: JSONArray,
@@ -132,7 +131,7 @@ open class AnkiquestWidget : AppWidgetProvider() {
             val entries = board.objects()
             val xpOf = { entry: JSONObject ->
                 entry.optJSONObject("periods")?.takeIf { it.has(period) }?.optLong(period)
-                    ?: if (entry.has("xp")) entry.optLong("xp") else entry.optLong("week_xp")
+                    ?: entry.optLong("xp")
             }
             val ranked = entries.isNotEmpty() && entries.all { it.optInt("rank") > 0 }
             val ordered = JSONArray()
@@ -326,7 +325,8 @@ open class AnkiquestWidget : AppWidgetProvider() {
             fresh = Fresh(account.scope, account.user, profile, now)
             val known = currentBoard(account)
             val streakChanged =
-                before == null || AnkiquestStreakWidget.streakShown(before.profile) != AnkiquestStreakWidget.streakShown(profile)
+                before == null ||
+                    AnkiquestStreakWidget.streakShown(before.profile, before.at) != AnkiquestStreakWidget.streakShown(profile, now)
             if (streakChanged) renderStreaks(context, known ?: Drawn(JSONArray(), 0, false, scope = account.scope))
             // Without standings to put the row in, the leaderboards keep what they show until the poll.
             val shown = known ?: return
@@ -748,7 +748,7 @@ open class AnkiquestWidget : AppWidgetProvider() {
             val ownDay = AnkiquestDay.own(TimeManager.time.intTimeMS())
             val numbers = NumberFormat.getIntegerInstance(AnkiquestLanguage.locale())
             val languageContext = AnkiquestLanguage.context(context)
-            val xpOf = { entry: JSONObject -> entry.optLong("xp", entry.optLong("week_xp")) }
+            val xpOf = { entry: JSONObject -> entry.optLong("xp") }
             val leaderXp = board.optJSONObject(0)?.let(xpOf)?.coerceAtLeast(1) ?: 1
             for (i in 0 until board.length()) {
                 val entry = board.getJSONObject(i)
@@ -799,7 +799,7 @@ open class AnkiquestWidget : AppWidgetProvider() {
                     }
                 val icon =
                     when (state) {
-                        AnkiquestDay.State.STUDIED -> R.drawable.ankiquest_streak_studied
+                        AnkiquestDay.State.STUDIED, AnkiquestDay.State.UNVERIFIED -> R.drawable.ankiquest_streak_studied
                         AnkiquestDay.State.PROTECTED -> R.drawable.ankiquest_streak_protected
                         else -> R.drawable.ankiquest_streak_pending
                     }

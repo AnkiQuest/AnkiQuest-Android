@@ -8,23 +8,16 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Companions earned at milestones: Ankilope at a level, the cow (Bluma) by hours of study. The
- * server decides and keeps every unlock per account (`GET /api/unlocks/{user}`); the app shows
- * what it last answered. They are not settings: the settings-sync switch does not apply. The
- * conditions are the shared fixture `tests/fixtures/companion_unlock.json` in float3/ankiquest.
+ * Companions earned at milestones: Ankilope at a level, the cow (Bluma) by hours of study, Anki-tan
+ * by a streak. The server decides and keeps every unlock per account (`GET /api/unlocks/{user}`);
+ * the app shows what it last answered. They are not settings: the settings-sync switch does not apply. The
+ * conditions are the shared fixture `tests/fixtures/companion_unlock.json` in AnkiQuest-Server.
  */
 object AnkiquestUnlocks {
-    const val FEATURE = "companion_unlocks"
     private const val PREF_UNLOCKS = "ankiquestUnlocks"
 
     /** Companions earned at a milestone. */
-    private val EARNED = setOf(Choice.ANKILOPE, Choice.COW)
-
-    /**
-     * Earned companions every player could choose before milestones. A server from then lists no
-     * progress, so these stay free there; the others stay hidden until unlocked.
-     */
-    private val OFFERED_BEFORE = setOf(Choice.ANKILOPE)
+    private val EARNED = setOf(Choice.ANKILOPE, Choice.COW, Choice.ANKI_TAN)
 
     /** What a milestone counts; [id] is the fixture's and the server's `kind`. */
     enum class Milestone(
@@ -32,6 +25,9 @@ object AnkiquestUnlocks {
     ) {
         LEVEL("level"),
         STUDY_HOURS("study_hours"),
+
+        /** Days in a row, as the player's streak stands now. */
+        STREAK("streak"),
         ;
 
         companion object {
@@ -58,7 +54,7 @@ object AnkiquestUnlocks {
         val unlocks: Set<Choice> get() = ids.mapNotNullTo(mutableSetOf()) { known(it) }
 
         companion object {
-            /** A server without [FEATURE]: nothing unlocked, no progress. */
+            /** Nothing unlocked, no progress. */
             val NONE = Found(emptySet(), emptyMap())
 
             /** A `GET /api/unlocks/{user}` answer, leaving out what this app cannot read or show. */
@@ -99,7 +95,7 @@ object AnkiquestUnlocks {
             val progress: Progress,
         ) : Offer
 
-        /** Secret until earned, unknown to an older server, or not known yet. */
+        /** Secret until earned, or not known yet. */
         data object Hidden : Offer
     }
 
@@ -123,7 +119,7 @@ object AnkiquestUnlocks {
         if (progress != null) {
             return Offer.Locked(progress)
         }
-        return if (found != null && choice in OFFERED_BEFORE) Offer.Free else Offer.Hidden
+        return Offer.Hidden
     }
 
     /** The server's last answer for [account], or null when it has not answered yet. */
@@ -141,15 +137,7 @@ object AnkiquestUnlocks {
         if (account.token.isEmpty()) {
             return
         }
-
-        // A server without unlocks has nothing to read; its answer is that nothing is unlocked.
-        val answer =
-            if (FEATURE in AnkiquestCapabilities.current(account)) {
-                AnkiquestCompanions.unlocks(account)
-            } else {
-                JSONObject()
-            }
-        keep(account, answer)
+        keep(account, AnkiquestCompanions.unlocks(account))
     }
 
     /**

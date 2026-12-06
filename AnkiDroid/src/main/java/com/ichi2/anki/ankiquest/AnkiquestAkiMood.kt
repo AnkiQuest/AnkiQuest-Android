@@ -22,10 +22,11 @@ internal fun AnkiquestAki.mood(
             goal.withServerDay(profile, now).streakDay
         }
 
-    // The pose follows the one mood rule; the profile's goal and frozen days count only while its day is today.
-    val current = profile?.takeIf { day != null }
+    // The pose only uses facts from the profile for today's study day.
+    val current = profile?.takeIf { day != null && it.optLong("day_ends_at") > now }
     val reached = if (current?.optJSONObject("goal")?.optBoolean("reached") == true) Goal.REACHED else Goal.OPEN
-    val mood = AnkiquestMood.today(day, AnkiquestMood.frozenRun(current?.optJSONArray("heatmap")), reached)
+    val night = AnkiquestNight.inputs(AnkiquestMood.yesterday(profile, now), now)
+    val mood = AnkiquestMood.today(day, AnkiquestMood.history(current, now).copy(night = night), reached)
     return Card(mood, day?.streak ?: 0, message(mood, local, day))
 }
 
@@ -34,16 +35,17 @@ private fun message(
     local: HomeLocal?,
     day: AnkiquestDay.Verdict?,
 ): Message {
-    // A streak waiting for today, or kept by a freeze, comes before anything about the decks.
-    if (mood == AnkiquestMood.Mood.SAD) {
+    // Before any study, a streak waiting for today, or kept by a freeze, comes before anything
+    // about the decks. The mood stays sad or frozen for a while after study starts; the words don't.
+    val reviewed = (day?.reviews ?: 0) > 0
+    if (!reviewed && mood == AnkiquestMood.Mood.SAD) {
         return Message.WAITING
     }
-    if (mood in frozen) {
+    if (!reviewed && mood in frozen) {
         return Message.FREEZE
     }
 
     // Otherwise the decks decide: all done after real study, or cards still due.
-    val reviewed = (day?.reviews ?: 0) > 0
     if (reviewed && local?.decks?.isNotEmpty() == true && local.decks.all { it.due == 0 }) {
         return Message.CELEBRATE
     }
@@ -56,4 +58,5 @@ private fun message(
     return Message.WELCOME
 }
 
-private val frozen = setOf(AnkiquestMood.Mood.FROZEN_1, AnkiquestMood.Mood.FROZEN_2, AnkiquestMood.Mood.FROZEN_3)
+private val frozen =
+    setOf(AnkiquestMood.Mood.FREEZE, AnkiquestMood.Mood.FROZEN_1, AnkiquestMood.Mood.FROZEN_2, AnkiquestMood.Mood.FROZEN_3)

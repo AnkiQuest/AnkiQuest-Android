@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.ui.R
+import com.ichi2.anki.ioDispatcher
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -23,6 +24,7 @@ import io.mockk.unmockkObject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -31,6 +33,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowToast
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -45,43 +48,32 @@ class AnkiquestShareActivityTest : RobolectricTest() {
     private val account = HomeAccount("https://quest.example.test", "hill", "synthetic-token")
     private val link = AnkiquestWins.Link("https://quest.example.test/w/card", "https://quest.example.test/w/card.png", "A win")
     private val answer = CompletableDeferred<AnkiquestWins.Link>()
+    private val pictures = StandardTestDispatcher()
     private val prepared = AtomicBoolean(false)
     private var operation: Job? = null
 
     @Before
     fun prepare() {
-        mockkObject(
-            AnkiquestHomeData,
-            AnkiquestWins,
-            AnkiquestShare,
-            AnkiquestSharing,
-            AnkiquestMomentShare,
-            AnkiquestSocial,
-            HomeAccount.Companion,
-        )
+        ioDispatcher = pictures
+        mockkObject(AnkiquestHomeData, AnkiquestWins, AnkiquestShare, AnkiquestSharing, AnkiquestSocial, HomeAccount.Companion)
         every { HomeAccount.current(any()) } returns account
         coEvery { AnkiquestWins.link(17, account.scope) } coAnswers {
             operation = currentCoroutineContext()[Job]
             answer.await()
         }
-        every { AnkiquestShare.linkChooser(any(), any(), any(), any()) } answers {
+        every { AnkiquestShare.linkChooser(any(), any(), any()) } answers {
             prepared.set(true)
             Intent(Intent.ACTION_CHOOSER)
         }
+        every { AnkiquestShare.render(any(), any()) } returns createBitmap(1, 1)
+        coEvery { AnkiquestSocial.overview(account) } returns
+            AnkiquestSocial.Overview(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), true)
     }
 
     @After
     fun cleanup() {
         ShadowDialog.getLatestDialog()?.dismiss()
-        unmockkObject(
-            AnkiquestHomeData,
-            AnkiquestWins,
-            AnkiquestShare,
-            AnkiquestSharing,
-            AnkiquestMomentShare,
-            AnkiquestSocial,
-            HomeAccount.Companion,
-        )
+        unmockkObject(AnkiquestHomeData, AnkiquestWins, AnkiquestShare, AnkiquestSharing, AnkiquestSocial, HomeAccount.Companion)
     }
 
     private fun intent() =
@@ -91,8 +83,19 @@ class AnkiquestShareActivityTest : RobolectricTest() {
             .putExtra(AnkiquestShare.EXTRA_WIN, 17L)
             .putExtra(AnkiquestShare.EXTRA_SCOPE, account.scope)
 
-    private fun ready() {
-        advanceRobolectricLooperUntil { prepared.get() && operation?.children?.none { it.isActive } == true }
+    /** Presses "More apps…" on AnkiQuest's share sheet, which goes on to Android's share sheet. */
+    private fun moreApps() {
+        advanceRobolectricLooperUntil { (ShadowDialog.getLatestDialog() as? BottomSheetDialog)?.isShowing == true }
+        ShadowDialog.getLatestDialog()!!.findViewById<View>(R.id.aq_share_more)!!.performClick()
+        advanceRobolectricLooper()
+    }
+
+    /** Deliver the link, run the mocked picture work, then deliver its result to the activity. */
+    private fun preparePicture() {
+        answer.complete(link)
+        advanceRobolectricLooper()
+        pictures.scheduler.runCurrent()
+        advanceRobolectricLooper()
     }
 
     private fun delayLabel(): CompletableDeferred<String?> {
@@ -169,7 +172,8 @@ class AnkiquestShareActivityTest : RobolectricTest() {
         assertEquals("Private suggestion", field.text.toString())
         assertFalse(field.isEnabled)
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        answer.complete(link)
+        moreApps()
+        preparePicture()
         advanceRobolectricLooperUntil { shadowOf(activity).peekNextStartedActivity() != null }
         coVerify(exactly = 0) { AnkiquestSharing.setConquestLabel(any(), any(), any()) }
         assertEquals(Intent.ACTION_CHOOSER, assertNotNull(shadowOf(activity).nextStartedActivity).action)
@@ -192,7 +196,8 @@ class AnkiquestShareActivityTest : RobolectricTest() {
         advanceRobolectricLooper()
         assertFalse(activity.isFinishing, "the second tap must not cancel the first save")
         saved.complete(Unit)
-        answer.complete(link)
+        moreApps()
+        preparePicture()
         advanceRobolectricLooperUntil { shadowOf(activity).peekNextStartedActivity() != null }
         coVerify(exactly = 1) { AnkiquestSharing.setConquestLabel(account, 100, "Chosen public label") }
         assertEquals(Intent.ACTION_CHOOSER, assertNotNull(shadowOf(activity).nextStartedActivity).action)
@@ -221,10 +226,11 @@ class AnkiquestShareActivityTest : RobolectricTest() {
         val controller = Robolectric.buildActivity(AnkiquestShareActivity::class.java, intent()).setup()
         saveControllerForCleanup(controller)
         val activity = controller.get()
+        moreApps()
         advanceRobolectricLooperUntil { operation != null }
         controller.pause()
-        answer.complete(link)
-        ready()
+        preparePicture()
+        assertTrue(prepared.get())
         assertNull(shadowOf(activity).nextStartedActivity, "a background activity must not launch a share sheet")
         controller.resume()
         advanceRobolectricLooperUntil { operation?.isCompleted == true }
@@ -234,39 +240,39 @@ class AnkiquestShareActivityTest : RobolectricTest() {
     }
 
     @Test
-    fun `a prepared notification picture is discarded after an account switch`() {
+    fun `a prepared notification picture is discarded after an account switch`() =
+        assertDiscarded {
+            preparePicture()
+            assertTrue(prepared.get())
+            every { HomeAccount.current(any()) } returns account.copy(user = "other")
+        }
+
+    @Test
+    fun `a notification share is discarded if the account changes before the link arrives`() =
+        assertDiscarded { activity ->
+            every { HomeAccount.current(any()) } returns account.copy(user = "other")
+            preparePicture()
+            assertTrue(activity.isFinishing, "the account change closes the share while the activity is still paused")
+        }
+
+    private fun assertDiscarded(whilePaused: (AnkiquestShareActivity) -> Unit) {
         val controller = Robolectric.buildActivity(AnkiquestShareActivity::class.java, intent()).setup()
         saveControllerForCleanup(controller)
         val activity = controller.get()
+        moreApps()
         advanceRobolectricLooperUntil { operation != null }
         controller.pause()
-        every { HomeAccount.current(any()) } returns account.copy(user = "other")
-        answer.complete(link)
-        ready()
+        whilePaused(activity)
+        assertNull(shadowOf(activity).peekNextStartedActivity())
         controller.resume()
-        advanceRobolectricLooperUntil { operation?.isCompleted == true }
+        advanceRobolectricLooperUntil { activity.isFinishing }
+        assertEquals(activity.getString(R.string.ankiquest_share_account_changed), ShadowToast.getTextOfLatestToast())
         assertNull(shadowOf(activity).nextStartedActivity)
-        assertTrue(activity.isFinishing)
         controller.pause().stop().destroy()
     }
 
     @Test
-    fun `a server without share_moments keeps Android's share sheet`() {
-        val controller = Robolectric.buildActivity(AnkiquestShareActivity::class.java, intent()).setup()
-        saveControllerForCleanup(controller)
-        val activity = controller.get()
-        assertFalse(ShadowDialog.getLatestDialog() is BottomSheetDialog)
-        answer.complete(link)
-        ready()
-        advanceRobolectricLooperUntil { operation?.isCompleted == true }
-        assertEquals(Intent.ACTION_CHOOSER, assertNotNull(shadowOf(activity).nextStartedActivity).action)
-        assertTrue(activity.isFinishing)
-    }
-
-    @Test
-    fun `a server with share_moments opens AnkiQuest's share sheet, and More apps opens Android's`() {
-        every { AnkiquestMomentShare.available(account) } returns true
-        every { AnkiquestShare.render(any(), any()) } returns createBitmap(1, 1)
+    fun `a notification's Share opens AnkiQuest's share sheet, and More apps opens Android's`() {
         coEvery { AnkiquestSocial.overview(account) } returns
             AnkiquestSocial.Overview(listOf(AnkiquestSocial.Person("ana", "Ana")), emptyList(), emptyList(), emptyList(), emptyList(), true)
         val controller = Robolectric.buildActivity(AnkiquestShareActivity::class.java, intent()).setup()
@@ -278,8 +284,8 @@ class AnkiquestShareActivityTest : RobolectricTest() {
         assertFalse(prepared.get())
 
         sheet.findViewById<View>(R.id.aq_share_more)!!.performClick()
-        answer.complete(link)
-        ready()
+        preparePicture()
+        assertTrue(prepared.get())
         advanceRobolectricLooperUntil { operation?.isCompleted == true }
         assertEquals(Intent.ACTION_CHOOSER, assertNotNull(shadowOf(activity).nextStartedActivity).action)
         assertTrue(activity.isFinishing)
@@ -287,10 +293,6 @@ class AnkiquestShareActivityTest : RobolectricTest() {
 
     @Test
     fun `closing AnkiQuest's share sheet closes the share screen`() {
-        every { AnkiquestMomentShare.available(account) } returns true
-        every { AnkiquestShare.render(any(), any()) } returns createBitmap(1, 1)
-        coEvery { AnkiquestSocial.overview(account) } returns
-            AnkiquestSocial.Overview(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), true)
         val controller = Robolectric.buildActivity(AnkiquestShareActivity::class.java, intent()).setup()
         saveControllerForCleanup(controller)
         assertIs<BottomSheetDialog>(ShadowDialog.getLatestDialog()).cancel()
@@ -300,9 +302,7 @@ class AnkiquestShareActivityTest : RobolectricTest() {
     }
 
     @Test
-    fun `weekly places and the friends shortcut wait for the same recipient picker`() {
-        every { AnkiquestMomentShare.available(account, any()) } returns true
-        every { AnkiquestShare.render(any(), any()) } returns createBitmap(1, 1)
+    fun `weekly places and notices wait for the same recipient picker`() {
         coEvery { AnkiquestSocial.overview(account) } returns
             AnkiquestSocial.Overview(listOf(AnkiquestSocial.Person("ana", "Ana")), emptyList(), emptyList(), emptyList(), emptyList(), true)
         coEvery { AnkiquestSharing.send(account, any(), AnkiquestSharing.Audience.Circle, null) } returns AnkiquestSharing.Sent(1, 17, null)
@@ -311,8 +311,7 @@ class AnkiquestShareActivityTest : RobolectricTest() {
                 removeExtra(AnkiquestShare.EXTRA_WIN)
                 putExtra(AnkiquestShare.EXTRA_PLACE, 2)
             }
-        val shortcut = intent().putExtra(AnkiquestShare.EXTRA_DESTINATION, AnkiquestShare.DESTINATION_FRIENDS)
-        val older =
+        val notice =
             intent().apply {
                 removeExtra(AnkiquestShare.EXTRA_WIN)
                 putExtra(AnkiquestShare.EXTRA_NOTIFICATION, 42L)
@@ -320,8 +319,7 @@ class AnkiquestShareActivityTest : RobolectricTest() {
         val cases =
             listOf(
                 places to AnkiquestSharing.MomentRef.Place(2),
-                shortcut to AnkiquestSharing.MomentRef.Win(17),
-                older to AnkiquestSharing.MomentRef.Notification(42),
+                notice to AnkiquestSharing.MomentRef.Notification(42),
             )
         for ((launch, reference) in cases) {
             val controller = Robolectric.buildActivity(AnkiquestShareActivity::class.java, launch).setup()
@@ -329,8 +327,6 @@ class AnkiquestShareActivityTest : RobolectricTest() {
                 val host = controller.get()
                 val sheet = assertIs<BottomSheetDialog>(ShadowDialog.getLatestDialog())
                 coVerify(exactly = 0) { AnkiquestSharing.send(account, reference, any(), any()) }
-                coVerify(exactly = 0) { AnkiquestWins.withFriends(any(), any()) }
-                coVerify(exactly = 0) { AnkiquestWins.share(any(), any(), any()) }
                 assertNull(shadowOf(host).nextStartedActivity)
                 val everyone = host.getString(R.string.ankiquest_share_all_friends)
                 val content = sheet.window!!.decorView

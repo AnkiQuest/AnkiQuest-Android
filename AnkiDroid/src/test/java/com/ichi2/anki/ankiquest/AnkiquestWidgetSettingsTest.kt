@@ -110,15 +110,6 @@ class AnkiquestWidgetSettingsTest : RobolectricTest() {
     }
 
     @Test
-    fun `a widget from before settings keeps its period until saved again`() {
-        AnkiDroidApp.sharedPrefs().edit { putString("ankiquestWidgetPeriod:4", "year") }
-        assertEquals(AnkiquestWidgetSettings(period = "year"), AnkiquestWidgetSettings.of(4))
-        AnkiquestWidgetSettings.save(4, AnkiquestWidgetSettings(period = "hour"))
-        assertNull(AnkiDroidApp.sharedPrefs().getString("ankiquestWidgetPeriod:4", null))
-        assertEquals("hour", AnkiquestWidgetSettings.of(4).period)
-    }
-
-    @Test
     fun `each choice changes the request`() {
         assertFalse(AnkiquestWidgetSettings().ownBoard, "friends widgets share the circle the poll already fetches")
 

@@ -103,6 +103,7 @@ import com.ichi2.anki.browser.search.StandardSearchFragment
 import com.ichi2.anki.browser.search.formatChipDescription
 import com.ichi2.anki.browser.search.getIcon
 import com.ichi2.anki.browser.search.iconRes
+import com.ichi2.anki.browser.search.toTagScopeSearch
 import com.ichi2.anki.common.annotations.NeedsTest
 import com.ichi2.anki.common.destinations.NoteEditorDestination
 import com.ichi2.anki.common.destinations.navigate
@@ -483,7 +484,9 @@ class CardBrowserFragment :
                 }
                 editText.setOnEditorActionListener { _, actionId, event ->
                     if (actionId == EditorInfo.IME_ACTION_SEARCH || event?.keyCode == KeyEvent.KEYCODE_ENTER) {
-                        searchViewModel.submitCurrentSearch()
+                        if (searchViewModel.isScreenOpenFlow.value) {
+                            searchViewModel.submitCurrentSearch()
+                        }
                         true
                     } else {
                         false
@@ -1239,6 +1242,14 @@ class CardBrowserFragment :
             searchView?.editText?.replaceText(text)
         }
 
+        suspend fun onSearchBarQueryChanged(search: SearchRequest) {
+            val text = search.toUserSpannable()
+            // Collection access can suspend while the draft or active request changes.
+            if (activity?.isFinishing == true || searchViewModel.isScreenOpenFlow.value) return
+            if (activityViewModel.searchRequestFlow.value != search) return
+            searchBar?.setText(text)
+        }
+
         fun onCanSaveChanged(canSave: Boolean) {
             // while using the Material 2 SearchView, invalidating the menu causes a keyboard
             // flicker, so update the state directly.
@@ -1254,11 +1265,17 @@ class CardBrowserFragment :
             // Queued search updates can arrive after finish(), before the lifecycle stops.
             if (activity?.isFinishing == true) return
 
-            // WARN: This changes the text when the SearchView is open
-            launchCatchingTask { searchBar?.setText(value.toUserSpannable()) }
-
             Timber.i("relaying submitted search to activity")
-            activityViewModel.launchSearchForCards(value, forceRefresh = false, feedbackMode = BrowserSearchFeedbackMode.SEARCH_RESULTS)
+            // Consume this submission so lifecycle restarts do not replay the search.
+            searchViewModel.submittedSearchFlow.tryEmit(null)
+            activityViewModel.launchSearchForCards(
+                value,
+                forceRefresh = false,
+                feedbackMode = BrowserSearchFeedbackMode.SEARCH_RESULTS,
+                onSuccess = {
+                    searchViewModel.onSearchSucceeded(value)
+                },
+            )
         }
 
         fun onUserMessage(message: UserMessage) =
@@ -1286,13 +1303,9 @@ class CardBrowserFragment :
             }
 
         fun onSearchRequestUpdated(search: SearchRequest) {
+            if (activity?.isFinishing == true) return
             Timber.d("syncing searchview state from chip updates")
             val filters = search.filters
-
-            // Handle default search text
-            if (search.query.isNotEmpty() && searchBar?.text.isNullOrEmpty()) {
-                launchCatchingTask { searchBar?.setText(search.toUserSpannable()) }
-            }
 
             legacyDeckName?.text = filters.decks.firstOrNull()?.name ?: TR.sentenceCase.allDecks
             decksChip?.text = filters.decks.firstOrNull()?.name ?: TR.sentenceCase.allDecks
@@ -1397,6 +1410,9 @@ class CardBrowserFragment :
         searchViewModel.submittedSearchFlow.filterNotNull().collectInLifecycle(::onSearchSubmitted)
         searchViewModel.userMessageFlow.filterNotNull().collectInLifecycle(::onUserMessage)
         activityViewModel.searchRequestFlow.collectInLifecycle(::onSearchRequestUpdated)
+        if (useSearchView) {
+            searchViewModel.searchBarQueryFlow(activityViewModel.searchRequestFlow).collectInLifecycle(::onSearchBarQueryChanged)
+        }
         activityViewModel.flowOfChangeNoteType.collectInLifecycle(::onChangeNoteType)
         activityViewModel.flowOfSaveSearchNamePrompt.collectInLifecycle(::onSaveSearchNamePrompt)
         activityViewModel.flowOfSortTypeChanged.collectInLifecycle(::onSortTypeChanged)
@@ -1893,17 +1909,12 @@ class CardBrowserFragment :
     fun showFilterByTagsDialog() {
         launchCatchingTask {
             tagsDialogListenerAction = TagsDialogListenerAction.FILTER
+            val searchRequest = activityViewModel.searchRequestFlow.value.takeIf { useNewTaggingLogic }
             tagsDialogFactory.show(
                 requireActivity(),
                 type = TagsDialog.DialogType.FILTER_BY_TAG,
-                checkedTags =
-                    if (useNewTaggingLogic) {
-                        ArrayList(
-                            activityViewModel.searchRequestFlow.value.filters.tags,
-                        )
-                    } else {
-                        ArrayList()
-                    },
+                checkedTags = ArrayList(searchRequest?.filters?.tags.orEmpty()),
+                scopeSearch = searchRequest?.toTagScopeSearch(),
             )
         }
     }

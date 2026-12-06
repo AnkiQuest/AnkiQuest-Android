@@ -50,7 +50,7 @@ class AnkiquestLeaderboardScopesTest : RobolectricTest() {
         coEvery { AnkiquestBoards.weekEnds(any()) } returns null
         coEvery { AnkiquestAvatars.refresh(any()) } returns Unit
         coEvery { AnkiquestBoards.hasScopes(any()) } returns true
-        coEvery { AnkiquestGlobalHides.load(any()) } returns null
+        coEvery { AnkiquestGlobalHides.load(any()) } returns emptyList()
     }
 
     @After
@@ -65,7 +65,7 @@ class AnkiquestLeaderboardScopesTest : RobolectricTest() {
         click(screen, R.string.ankiquest_widget_who_global)
         val words = labels(screen)
         assertTrue("Ana" in words)
-        assertFalse(screen.getString(R.string.aq_board_today_reviews, "0") in words)
+        assertFalse(screen.getString(R.string.ankiquest_today, "0") in words)
         assertFalse(words.any { it.contains("Refresh to see") })
     }
 
@@ -75,6 +75,24 @@ class AnkiquestLeaderboardScopesTest : RobolectricTest() {
         val words = labels(launch().get())
         assertTrue(targetContext.getString(R.string.aq_upload_first) in words)
         assertFalse(targetContext.getString(R.string.aq_board_empty) in words)
+    }
+
+    @Test
+    fun `a board unlocked by the first upload drops the line on refresh`() {
+        lock = AnkiquestLock.UPLOAD_FIRST
+        answer.put(AnkiquestBoardsTest.row("hill", 40, 2))
+        val screen = launch().get()
+        assertTrue(targetContext.getString(R.string.aq_upload_first) in labels(screen))
+
+        // The upload reached the server, which now lists everyone.
+        lock = null
+        answer = JSONArray().put(AnkiquestBoardsTest.row("hill", 40, 2)).put(AnkiquestBoardsTest.row("cerro", 90, 5))
+        screen.findViewById<View>(AnkiDroidR.id.aq_feed_refresh).performClick()
+        screen.awaitBoard()
+
+        val words = labels(screen)
+        assertFalse(targetContext.getString(R.string.aq_upload_first) in words)
+        assertTrue("Cerro" in words, "$words")
     }
 
     @Test

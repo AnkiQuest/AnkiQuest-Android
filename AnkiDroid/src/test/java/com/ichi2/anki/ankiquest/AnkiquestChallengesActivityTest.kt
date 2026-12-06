@@ -68,6 +68,20 @@ class AnkiquestChallengesActivityTest : RobolectricTest() {
     }
 
     @Test
+    fun `friend goals unlocked by the first upload drop the line on refresh`() {
+        coEvery { AnkiquestChallenges.overview(identity) } returns overview.copy(lock = AnkiquestLock.UPLOAD_FIRST)
+        val goals = launch()
+        assertTrue(goals.hasText(targetContext.getString(R.string.aq_upload_first)))
+
+        // The upload reached the server, which now counts friends' progress.
+        coEvery { AnkiquestChallenges.overview(identity) } returns overview
+        goals.findViewById<View>(AnkiDroidR.id.aq_feed_refresh).performClick()
+        advanceRobolectricLooperUntil { !goals.findViewById<View>(AnkiDroidR.id.aq_feed_loading).isVisible }
+
+        assertFalse(goals.hasText(targetContext.getString(R.string.aq_upload_first)))
+    }
+
+    @Test
     fun `the list shows the invitation first, goals in progress with progress, and finished ones on request`() {
         val goals = launch()
         val texts = goals.texts()
@@ -148,7 +162,7 @@ class AnkiquestChallengesActivityTest : RobolectricTest() {
         assertFalse(goals.hasText("Fifty reviews each"), "only the one goal")
         assertTrue(
             goals.hasText(
-                goals.getString(R.string.aq_challenges_member, goals.getString(R.string.aq_challenges_you, "Hill"), goals.days(1)),
+                goals.getString(R.string.aq_challenges_member, goals.getString(R.string.aq_challenges_you, "hill"), goals.days(1)),
             ),
         )
         assertTrue(goals.hasText(goals.getString(R.string.aq_challenges_member, "Cerro", goals.days(1))))

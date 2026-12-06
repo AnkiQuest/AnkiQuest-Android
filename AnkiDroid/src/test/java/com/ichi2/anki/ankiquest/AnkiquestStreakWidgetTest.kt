@@ -39,6 +39,21 @@ import kotlin.test.assertTrue
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33])
 class AnkiquestStreakWidgetTest : RobolectricTest() {
+    @Test
+    fun `the freeze window changes what the widget shows for an unchanged profile`() {
+        val now = 60_000L
+        val profile =
+            JSONObject()
+                .put("day_ends_at", now + 7_200_000)
+                .put("streak", 7)
+                .put("streak_state", "pending")
+                .put("freezes_enabled", true)
+                .put("stored_freezes", 1)
+        val before = AnkiquestStreakWidget.streakShown(profile, now - 1)
+        val inside = AnkiquestStreakWidget.streakShown(profile, now)
+        kotlin.test.assertNotEquals(before, inside)
+    }
+
     private fun me(
         streak: Int,
         state: String,
@@ -237,9 +252,10 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `two frozen days before today show the second frozen pose`() {
+    fun `two frozen days before today show Aki frozen`() {
+        chooseCompanion(AnkiquestCompanion.Choice.AKI)
         val now = TimeManager.time.intTimeMS()
-        val row = me(10, "protected", 0)
+        val row = me(10, "protected", 0).put("user", "alice")
         val heatmap = JSONArray()
         for (frozen in listOf(false, true, true, false)) {
             heatmap.put(JSONObject().put("frozen", frozen))
@@ -254,35 +270,84 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
 
         val widget =
             AnkiquestStreakWidget
-                .views(targetContext, JSONArray().put(row), "hill", AnkiquestStreakWidget.Size.HUGE)
+                .views(targetContext, JSONArray().put(row), "alice", AnkiquestStreakWidget.Size.HUGE)
                 .apply(targetContext, FrameLayout(targetContext))
         val drawable = widget.findViewById<ImageView>(R.id.ankiquest_streak_companion).drawable
         val shown = assertNotNull((drawable as? BitmapDrawable)?.bitmap)
-        val frozen = assertNotNull(AnkiquestArt.bitmap(targetContext, R.drawable.aki_freeze, minOf(shown.width, shown.height)))
+        val frozen = assertNotNull(AnkiquestArt.bitmap(targetContext, R.drawable.aki_frozen, minOf(shown.width, shown.height)))
         assertTrue(shown.sameAs(frozen))
     }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `a freeze used yesterday shows Ankilope frozen on every widget`() {
-        // Regression: the transparent widget showed her study pose with "Streak protected".
-        chooseCompanion(AnkiquestCompanion.Choice.ANKILOPE)
+    fun `a freeze used yesterday shows each companion's own frozen pose on every widget`() {
+        // Regressions: the transparent widget showed Ankilope's study pose with "Streak protected";
+        // Anki-tan showed her face on every widget and Bluma showed Ankilope recoloured.
+        val frozen =
+            mapOf(
+                AnkiquestCompanion.Choice.ANKILOPE to R.drawable.ankilope_frozen,
+                AnkiquestCompanion.Choice.COW to R.drawable.bluma_frozen,
+                AnkiquestCompanion.Choice.ANKI_TAN to R.drawable.anki_tan_frozen,
+            )
         val board = JSONArray().put(me(10, "protected", 0))
-        for (style in AnkiquestStreakWidget.Style.entries) {
-            for (size in AnkiquestStreakWidget.Size.entries) {
-                val widget =
-                    AnkiquestStreakWidget
-                        .views(targetContext, board, "hill", size, style = style)
-                        .apply(targetContext, FrameLayout(targetContext))
-                val name = "$style $size"
-                if (size == AnkiquestStreakWidget.Size.LARGE || size == AnkiquestStreakWidget.Size.HUGE) {
-                    assertPose(widget, R.drawable.ankilope_frozen, name)
-                    continue
+        for ((choice, pose) in frozen) {
+            chooseCompanion(choice)
+            for (style in AnkiquestStreakWidget.Style.entries) {
+                for (size in AnkiquestStreakWidget.Size.entries) {
+                    val widget =
+                        AnkiquestStreakWidget
+                            .views(targetContext, board, "hill", size, style = style)
+                            .apply(targetContext, FrameLayout(targetContext))
+                    val name = "$choice $style $size"
+                    if (size == AnkiquestStreakWidget.Size.LARGE || size == AnkiquestStreakWidget.Size.HUGE) {
+                        assertPose(widget, pose, name)
+                        continue
+                    }
+                    val drawable = widget.findViewById<ImageView>(R.id.ankiquest_streak_companion).drawable
+                    assertEquals(pose, shadowOf(drawable).createdFromResId, name)
                 }
-                val drawable = widget.findViewById<ImageView>(R.id.ankiquest_streak_companion).drawable
-                assertEquals(R.drawable.ankilope_frozen, shadowOf(drawable).createdFromResId, name)
             }
         }
+    }
+
+    @Test
+    fun `after a counted day the companion sleeps until the usual first study time`() {
+        // The night rule: yesterday counted, the streak waits, and it is before the usual time
+        // (08:00 without history), so the widget's companion is asleep; after it, sad.
+        val prefs = targetContext.sharedPrefs()
+        prefs.edit {
+            putString(AnkiquestPreferences.PREF_URL, "https://study.example.test")
+            putString(AnkiquestPreferences.PREF_USER, "hill")
+            putString(AnkiquestPreferences.PREF_TOKEN, "test-token")
+        }
+        val morning =
+            java.time.ZonedDateTime
+                .now(java.time.ZoneId.systemDefault())
+                .withHour(6)
+                .withMinute(0)
+                .withSecond(0)
+                .withNano(0)
+                .toInstant()
+                .toEpochMilli()
+        val ended = morning - 2 * 3_600_000
+        val row = me(12, "studied", 30, 20, 10).put("day_ends_at", ended)
+        val profile =
+            JSONObject()
+                .put("streak", 12)
+                .put("streak_state", "studied")
+                .put("day_ends_at", ended)
+        AnkiquestIcon.update(targetContext, profile, morning, prefs)
+        AnkiquestNight.remember(4, emptyList(), prefs)
+
+        val shown = { now: Long ->
+            val widget =
+                AnkiquestStreakWidget
+                    .views(targetContext, JSONArray().put(row), "hill", AnkiquestStreakWidget.Size.MEDIUM, now)
+                    .apply(targetContext, FrameLayout(targetContext))
+            shadowOf(widget.findViewById<ImageView>(R.id.ankiquest_streak_companion).drawable).createdFromResId
+        }
+        assertEquals(AnkiquestMood.pose(AnkiquestMood.Mood.ASLEEP, 12), shown(morning))
+        assertEquals(AnkiquestMood.pose(AnkiquestMood.Mood.SAD, 12), shown(morning + 3 * 3_600_000))
     }
 
     /** The companion [widget] shows is [pose]. */
@@ -435,13 +500,13 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `every streak pose covers the huge layout on a dense screen`() {
         val shown = shownPx(AnkiquestStreakWidget.Size.HUGE)
-        // Every pose the big layouts rotate through, and Ankilope's for each mood.
+        // Every pose the big layouts rotate through, and Ankilope's and Bluma's for each mood.
         val aki =
             AnkiquestMood.Mood.entries
                 .flatMap { mood -> listOf(0, 1, 7, 30, 100).flatMap { AnkiquestMood.poses(mood, it) } }
                 .toSet()
-        assertEquals(11, aki.size)
-        val poses = aki + ankilopeMoodPoses.values
+        assertEquals(12, aki.size)
+        val poses = aki + ankilopeMoodPoses.values + blumaMoodPoses.values
         for (pose in poses) {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeResource(targetContext.resources, pose, bounds)
@@ -455,7 +520,7 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
         const val LARGE_COMPANION_DP = 220
         const val HUGE_COMPANION_DP = 520
 
-        /** The streak widget poses are exported at this size (float3/ankiquest#253). */
+        /** The streak widget poses are exported at this size (AnkiQuest/AnkiQuest-Desktop#253). */
         const val COMPANION_MAX_PX = 1024
     }
 }

@@ -55,7 +55,7 @@ import com.ichi2.anki.R as AnkiDroidR
  * Phone screens for the README banner (`docs/graphics/logos/banner_readme.png`), drawn from sample
  * decks and players only. Skipped unless `-PreadmeBanner` is given, so the screenshot workflows
  * ignore it. `docs/graphics/banner.toml` holds the command that records these and the banner's
- * other inputs for AnkiQuest-Dev's `ankiquest-banner`; `.github/workflows/ankiquest_banner.yml`
+ * other inputs for AnkiQuest/Dev's `ankiquest-banner`; `.github/workflows/ankiquest_banner.yml`
  * records and checks them for pull requests and each release.
  */
 class AnkiquestBannerScreenshots : ScreenshotTest() {
@@ -182,10 +182,14 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         coEvery { AnkiquestBoards.leaderboard(identity, any()) } returns
             AnkiquestBoards.Leaderboard(AnkiquestBoards.parseLeaderboard(rows, AnkiquestBoards.Period.WEEK))
         coEvery { AnkiquestBoards.weekEnds(identity) } returns NOW + 2 * DAY
-        val board =
-            startRegularActivity<AnkiquestFriendsActivity>(
-                AnkiquestFriendsSections.boardIntent(targetContext, AnkiquestBoards.Period.WEEK.query, null),
-            )
+        // Open the board from Friends so the banner always shows the top of the screen.
+        val board = startRegularActivity<AnkiquestFriendsActivity>(AnkiquestFriendsActivity.intent(targetContext))
+        advanceRobolectricLooperUntil { !board.findViewById<View>(AnkiDroidR.id.aq_feed_loading).isVisible }
+        val heading = board.getString(R.string.ankiquest_dashboard_title)
+        board.window.decorView.allViews
+            .filterIsInstance<TextView>()
+            .first { it.text == heading && it.isClickable }
+            .performClick()
         advanceRobolectricLooperUntil { !board.findViewById<View>(R.id.aq_friends_board_loading).isVisible }
         captureScreen("4_leaderboard")
     }

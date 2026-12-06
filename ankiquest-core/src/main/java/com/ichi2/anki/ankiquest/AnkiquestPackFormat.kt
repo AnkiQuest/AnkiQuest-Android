@@ -12,7 +12,7 @@ import org.json.JSONObject
  */
 
 /** Why a pack or index was refused. Nothing of a refused pack is kept. */
-internal enum class PackRefusal {
+enum class PackRefusal {
     TOO_LARGE,
     TOO_MANY_ENTRIES,
     BAD_ENTRY_NAME,
@@ -32,7 +32,7 @@ internal enum class PackRefusal {
 }
 
 /** A pack or index broke a rule of docs/packs.md. */
-internal class PackRefused(
+class PackRefused(
     val reason: PackRefusal,
     detail: String,
 ) : Exception("$reason: $detail")

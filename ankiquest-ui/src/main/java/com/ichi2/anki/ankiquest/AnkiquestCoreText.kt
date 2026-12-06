@@ -30,6 +30,7 @@ fun AnkiquestDay.words(
 ): String =
     when (state) {
         State.STUDIED -> context.getString(R.string.ankiquest_streak_studied)
+        State.UNVERIFIED -> context.getString(R.string.ankiquest_streak_unverified)
         State.PROTECTED -> context.getString(R.string.ankiquest_streak_protected)
         State.SHORT -> context.getString(R.string.ankiquest_streak_short, minOf(minutes, streakMinutes), streakMinutes)
         State.PENDING -> context.getString(R.string.ankiquest_streak_pending)
