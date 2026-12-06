@@ -110,7 +110,7 @@ internal object AnkiquestPackSharing {
     ): ByteArray {
         val request = AnkiquestApi.request(account, "api/packs/${account.user}/file/$sha256").build()
         return AnkiquestApi.call(account, request, AnkiquestApi.Timeout.TRANSFER) { response ->
-            BoundedStream(response.body.byteStream(), AnkiquestPackReader.MAX_ARCHIVE).readBytes()
+            BoundedStream(response.body.byteStream(), PackFormat.MAX_ARCHIVE).readBytes()
         }
     }
 

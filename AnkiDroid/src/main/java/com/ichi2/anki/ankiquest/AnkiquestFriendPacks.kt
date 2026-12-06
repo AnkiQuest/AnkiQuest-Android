@@ -149,7 +149,7 @@ internal class FriendPackCache(
                 return null
             }
         dir.setLastModified(System.currentTimeMillis())
-        return InstalledPack(info, PackOrigin.IMPORTED, folder)
+        return InstalledPack(info, PackOrigin.IMPORTED, folder, sha256)
     }
 
     /**
@@ -169,7 +169,7 @@ internal class FriendPackCache(
         FilePackFolder(dir).install(pack)
         dir.setLastModified(System.currentTimeMillis())
         trim(keep = sha256)
-        return InstalledPack(pack.info, PackOrigin.IMPORTED, FilePackFolder(dir))
+        return InstalledPack(pack.info, PackOrigin.IMPORTED, FilePackFolder(dir), sha256)
     }
 
     /** Drops every pack but [shas]: friends no longer show the others. */

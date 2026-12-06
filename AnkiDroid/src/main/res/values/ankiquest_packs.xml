@@ -28,7 +28,7 @@
     <string name="ankiquest_packs_share_confirm">Upload %1$s to the AnkiQuest server so your friends see it? Its pictures are shared under %2$s, credited to %3$s. Only share pictures you may share.</string>
     <string name="ankiquest_packs_share_upload">Upload</string>
     <string name="ankiquest_packs_share_failed">Could not change the companion your friends see: %1$s</string>
-    <string name="ankiquest_packs_friend_title">%1$s's companion</string>
+    <string name="ankiquest_packs_friend_title">%1$s\'s companion</string>
     <string name="ankiquest_packs_friend_credit">%1$s, by %2$s. Licence: %3$s</string>
     <string name="ankiquest_packs_report">Report</string>
     <string name="ankiquest_packs_report_offensive">Offensive</string>
