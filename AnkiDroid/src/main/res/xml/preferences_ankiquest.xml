@@ -140,6 +140,11 @@
             android:persistent="false"
             android:summary="@string/aq_optimize_setting_summary"
             android:title="@string/aq_optimize_setting" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="@string/aq_shige_key"
+            android:summary="@string/aq_shige_setting_summary"
+            android:title="@string/aq_shige_title" />
         <ListPreference
             android:defaultValue="stable"
             android:entries="@array/ankiquest_update_channel_entries"
