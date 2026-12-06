@@ -42,8 +42,14 @@ internal object AnkiquestCompanion {
             val AKI = Choice("aki")
             val NONE = Choice("none")
 
+            /** Bluma's id before AnkiQuest-Art renamed her; a choice cached under it is hers. */
+            private const val OLD_BLUMA = "cow"
+
             /** [id] as a choice; Aki when it is missing or not a companion id. */
-            fun of(id: String?): Choice = id?.takeIf { PackFormat.validId(it) }?.let(::Choice) ?: AKI
+            fun of(id: String?): Choice {
+                val known = if (id == OLD_BLUMA) "bluma" else id
+                return known?.takeIf { PackFormat.validId(it) }?.let(::Choice) ?: AKI
+            }
         }
     }
 

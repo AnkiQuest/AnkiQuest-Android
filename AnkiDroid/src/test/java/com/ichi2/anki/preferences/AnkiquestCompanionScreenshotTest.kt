@@ -13,7 +13,7 @@ import com.ichi2.anki.ankiquest.AnkiquestCompanion
 import com.ichi2.anki.ankiquest.AnkiquestCompanion.Choice
 import com.ichi2.anki.ankiquest.AnkiquestHomeData
 import com.ichi2.anki.ankiquest.AnkiquestUnlocks
-import com.ichi2.anki.ankiquest.COW
+import com.ichi2.anki.ankiquest.BLUMA
 import com.ichi2.testutils.launchForFullHeightScreenshot
 import io.mockk.coEvery
 import io.mockk.mockkObject
@@ -55,7 +55,7 @@ class AnkiquestCompanionScreenshotTest : ScreenshotTest() {
 
     /** Bluma chosen, Ankilope locked with its condition and progress. */
     @Test
-    fun bluma() = capture("bluma", Choice.COW)
+    fun bluma() = capture("bluma", Choice.BLUMA)
 
     private fun capture(
         name: String,

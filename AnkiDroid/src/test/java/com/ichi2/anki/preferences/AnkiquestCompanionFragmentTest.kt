@@ -32,7 +32,7 @@ import com.ichi2.anki.ankiquest.AnkiquestMood.Mood
 import com.ichi2.anki.ankiquest.AnkiquestPacks
 import com.ichi2.anki.ankiquest.AnkiquestTestPacks
 import com.ichi2.anki.ankiquest.AnkiquestWidget
-import com.ichi2.anki.ankiquest.COW
+import com.ichi2.anki.ankiquest.BLUMA
 import com.ichi2.anki.ankiquest.HomeAccountChanged
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -144,9 +144,9 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
         fragment.card("Bluma").performClick()
         idle()
 
-        assertEquals(Choice.COW, AnkiquestCompanion.choice())
+        assertEquals(Choice.BLUMA, AnkiquestCompanion.choice())
         assertEquals("Bluma", fragment.chosen())
-        coVerify { AnkiquestHomeData.saveCompanion(any(), "cow") }
+        coVerify { AnkiquestHomeData.saveCompanion(any(), "bluma") }
     }
 
     @Test

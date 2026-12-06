@@ -56,7 +56,7 @@ class AnkiquestCompanionTest : RobolectricTest() {
                 ),
                 AnkiquestTestPacks.pack("ankilope", AnkiquestTestPacks.colours(ANKILOPE_COLOUR, mapOf("happy" to ANKILOPE_HAPPY))),
                 AnkiquestTestPacks.pack(
-                    "cow",
+                    "bluma",
                     AnkiquestTestPacks.colours(COW_COLOUR) - "streak",
                     shared = mapOf("streak" to "face"),
                     name = "Bluma",
@@ -92,10 +92,10 @@ class AnkiquestCompanionTest : RobolectricTest() {
     fun `every companion is drawn from its own pack`() {
         assertEquals(AKI_COLOUR, colour(AnkiquestPose.FACE, Choice.AKI))
         assertEquals(ANKILOPE_COLOUR, colour(AnkiquestPose.FACE, Choice.ANKILOPE))
-        assertEquals(COW_COLOUR, colour(AnkiquestPose.SAD, Choice.COW))
+        assertEquals(COW_COLOUR, colour(AnkiquestPose.SAD, Choice.BLUMA))
 
         // The chosen companion is the default.
-        chooseCompanion(Choice.COW)
+        chooseCompanion(Choice.BLUMA)
         assertEquals(COW_COLOUR, colour(AnkiquestPose.FROZEN, AnkiquestCompanion.choice()))
     }
 
@@ -126,9 +126,9 @@ class AnkiquestCompanionTest : RobolectricTest() {
 
     @Test
     fun `the picker shows the installed companions with their packs' names`() {
-        assertEquals("Bluma", AnkiquestCompanion.name(targetContext, Choice.COW))
+        assertEquals("Bluma", AnkiquestCompanion.name(targetContext, Choice.BLUMA))
         assertEquals(targetContext.getString(R.string.ankiquest_companion_none), AnkiquestCompanion.name(targetContext, Choice.NONE))
-        assertEquals(listOf("aki", "ankilope", "cow"), AnkiquestCompanion.drawn)
+        assertEquals(listOf("aki", "ankilope", "bluma"), AnkiquestCompanion.drawn)
     }
 
     @Test
@@ -218,7 +218,7 @@ class AnkiquestCompanionTest : RobolectricTest() {
         assertEquals(all, AnkiquestCompanion.preview(targetContext, Choice.AKI))
 
         // Bluma's fire is her face picture, so it shows once.
-        assertEquals(listOf(AnkiquestPose.FACE, AnkiquestPose.SAD), AnkiquestCompanion.preview(targetContext, Choice.COW))
+        assertEquals(listOf(AnkiquestPose.FACE, AnkiquestPose.SAD), AnkiquestCompanion.preview(targetContext, Choice.BLUMA))
         assertEquals(emptyList(), AnkiquestCompanion.preview(targetContext, Choice("unicorn")))
     }
 
@@ -226,7 +226,9 @@ class AnkiquestCompanionTest : RobolectricTest() {
     fun `a server value that is no companion id falls back to Aki`() {
         assertEquals("aki", AnkiquestCompanion.normalize("Not a companion!"))
         assertEquals("aki", AnkiquestCompanion.normalize(null))
-        assertEquals("cow", AnkiquestCompanion.normalize("cow"))
+        assertEquals("bluma", AnkiquestCompanion.normalize("bluma"))
+        // A choice cached before AnkiQuest-Art renamed Bluma still shows her.
+        assertEquals("bluma", AnkiquestCompanion.normalize("cow"))
 
         // A companion newer than this app is kept; its pack may come with the next download.
         assertEquals("unicorn", AnkiquestCompanion.normalize("unicorn"))
