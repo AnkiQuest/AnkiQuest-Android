@@ -20,7 +20,6 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 @Config(application = EmptyApplication::class)
@@ -32,7 +31,7 @@ class AnkiquestCelebrationsTest : RobolectricTest() {
     private val posted get() = server.requests.filter { it.method == "POST" && it.path == "/api/decks/hill" }.map { it.body }
 
     @Volatile
-    private var settings = """{"decks":[],"recipients":[],"nudges":false}"""
+    private var settings = """{"decks":[],"recipients":[],"nudges":false,"celebrations":true}"""
 
     @Before
     fun startServer() {
@@ -61,12 +60,6 @@ class AnkiquestCelebrationsTest : RobolectricTest() {
         }
         SharedPreferencesTestHook.override = null
     }
-
-    @Test
-    fun `celebrations default to on for servers without the setting`() =
-        runBlocking {
-            assertTrue(Ankiquest.celebrations(Ankiquest.notificationSwitches()))
-        }
 
     @Test
     fun `turning celebrations off only sends that choice`() =

@@ -30,9 +30,7 @@ import com.ichi2.anki.preferences.PreferencesActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.json.JSONException
 import timber.log.Timber
-import java.io.IOException
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
@@ -55,9 +53,7 @@ internal class LeaderboardSection(
     ) {
     private enum class Scope { FRIENDS, GROUP, GLOBAL }
 
-    private enum class Support { UNKNOWN, AVAILABLE, UNAVAILABLE }
-
-    private enum class Refresh { CACHED_SCOPES, CHECK_SCOPES }
+    private enum class Refresh { CACHED, FRESH }
 
     private enum class HiddenPanel { CLOSED, OPEN }
 
@@ -99,7 +95,6 @@ internal class LeaderboardSection(
     private var period = AnkiquestBoards.Period.WEEK
     private var selection: Selection = Selection.Friends
     private var groups: AnkiquestFriendsSections.Groups = AnkiquestFriendsSections.Groups.Loading
-    private var scopes = Support.UNKNOWN
     private val availableGroups get() = (groups as? AnkiquestFriendsSections.Groups.Ready)?.values.orEmpty()
     private val group get() = (selection as? Selection.Group)?.id
     private val scope
@@ -139,7 +134,7 @@ internal class LeaderboardSection(
         }
     }
 
-    override fun reload() = load(Refresh.CHECK_SCOPES)
+    override fun reload() = load(Refresh.FRESH)
 
     /** Reuses Friends' overview, including membership changes, without another social request. */
     fun updateGroups(next: AnkiquestFriendsSections.Groups) {
@@ -171,7 +166,7 @@ internal class LeaderboardSection(
     }
 
     /** Loads [period]'s board for the current account, and when the week resets. */
-    private fun load(refresh: Refresh = Refresh.CACHED_SCOPES) {
+    private fun load(refresh: Refresh = Refresh.CACHED) {
         val current = AnkiquestHomeData.account()
         if (current?.scope != account?.scope) {
             hideJob?.cancel()
@@ -182,7 +177,6 @@ internal class LeaderboardSection(
             period = AnkiquestBoards.Period.WEEK
             selection = Selection.Friends
             groups = AnkiquestFriendsSections.Groups.Loading
-            scopes = Support.UNKNOWN
             weekEnds = null
             status = null
         }
@@ -204,23 +198,6 @@ internal class LeaderboardSection(
                 var groupDenied = false
                 val problem =
                     boardAttempt {
-                        if (scopes == Support.UNKNOWN || refresh == Refresh.CHECK_SCOPES) {
-                            val supported = optionalScopes(current)
-                            if (turn != generation || current.scope != AnkiquestHomeData.account()?.scope) {
-                                return@boardAttempt
-                            }
-                            if (supported != null) {
-                                scopes = supported
-                            }
-                        }
-                        if (scopes == Support.UNAVAILABLE && scope != Scope.FRIENDS) {
-                            selection = Selection.Friends
-                            rows = null
-                            status = getString(R.string.ankiquest_widget_global_unavailable)
-                        }
-                        if (scope != Scope.FRIENDS && scopes != Support.AVAILABLE) {
-                            throw IOException("Leaderboard scopes unavailable")
-                        }
                         val source =
                             when (scope) {
                                 Scope.FRIENDS -> AnkiquestBoards.Source.Friends
@@ -268,7 +245,7 @@ internal class LeaderboardSection(
                     }
                 loading = false
                 render()
-                if (scope == Scope.GLOBAL && (hides == Hides.Unknown || refresh == Refresh.CHECK_SCOPES)) {
+                if (scope == Scope.GLOBAL && (hides == Hides.Unknown || refresh == Refresh.FRESH)) {
                     loadHidden(current)
                 }
                 if (problem == null) loadPictures(current)
@@ -390,33 +367,6 @@ internal class LeaderboardSection(
             else -> R.string.aq_board_hide_failed
         }
 
-    /** Optional controls must not prevent a normal Friends board from loading. */
-    private suspend fun optionalScopes(current: HomeAccount): Support? =
-        try {
-            if (AnkiquestBoards.hasScopes(current)) {
-                Support.AVAILABLE
-            } else {
-                Support.UNAVAILABLE
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: HomeAccountChanged) {
-            throw e
-        } catch (e: AnkiquestHttpException) {
-            if (e.code == HTTP_UNAUTHORIZED || e.code == HTTP_FORBIDDEN) {
-                throw e
-            }
-            if (e.code == HTTP_NOT_FOUND) {
-                Support.UNAVAILABLE
-            } else {
-                null
-            }
-        } catch (_: IOException) {
-            null
-        } catch (_: JSONException) {
-            null
-        }
-
     /** When the week resets; the board shows without it when the server cannot say. */
     private suspend fun optionalWeekEnds(current: HomeAccount): Long? =
         try {
@@ -460,27 +410,25 @@ internal class LeaderboardSection(
             views.button(panel, getString(R.string.aq_home_connect), primary = true) { settings() }
             return
         }
-        if (scopes == Support.AVAILABLE) {
-            scopeChoices()
-            if (scope == Scope.GROUP) {
-                val available = availableGroups
-                if (available.isEmpty()) {
-                    val explanation =
-                        when (groups) {
-                            AnkiquestFriendsSections.Groups.Loading -> R.string.ankiquest_widget_settings_groups_loading
-                            AnkiquestFriendsSections.Groups.Unavailable -> R.string.ankiquest_widget_settings_groups_failed
-                            is AnkiquestFriendsSections.Groups.Ready -> R.string.aq_friends_groups_empty
-                        }
-                    views.text(content, getString(explanation), small = true)
-                } else {
-                    views.choices(content, available.map { it.id to it.name }, selected = group, enabled = true) { chosen ->
-                        if (group != chosen) {
-                            selection = Selection.Group(chosen)
-                            rows = null
-                            load()
-                        } else {
-                            render()
-                        }
+        scopeChoices()
+        if (scope == Scope.GROUP) {
+            val available = availableGroups
+            if (available.isEmpty()) {
+                val explanation =
+                    when (groups) {
+                        AnkiquestFriendsSections.Groups.Loading -> R.string.ankiquest_widget_settings_groups_loading
+                        AnkiquestFriendsSections.Groups.Unavailable -> R.string.ankiquest_widget_settings_groups_failed
+                        is AnkiquestFriendsSections.Groups.Ready -> R.string.aq_friends_groups_empty
+                    }
+                views.text(content, getString(explanation), small = true)
+            } else {
+                views.choices(content, available.map { it.id to it.name }, selected = group, enabled = true) { chosen ->
+                    if (group != chosen) {
+                        selection = Selection.Group(chosen)
+                        rows = null
+                        load()
+                    } else {
+                        render()
                     }
                 }
             }

@@ -358,7 +358,8 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     @Test
     fun `global listing reflects the server and saves only that choice`() {
         val field = AnkiquestBoards.GLOBAL_SETTING
-        coEvery { Ankiquest.notificationSwitches() } returns JSONObject().put(field, true)
+        coEvery { Ankiquest.notificationSwitches() } returns
+            JSONObject().put(Ankiquest.NUDGES, false).put(Ankiquest.CELEBRATIONS, true).put(field, true)
         coEvery { Ankiquest.setNotificationSwitch(field, false) } returns JSONObject().put(field, false)
 
         val switch = assertNotNull(open().findPreference<SwitchPreferenceCompat>("ankiquestShowGlobal"))

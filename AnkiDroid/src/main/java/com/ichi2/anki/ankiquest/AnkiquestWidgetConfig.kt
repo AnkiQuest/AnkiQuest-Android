@@ -22,7 +22,7 @@ import timber.log.Timber
 
 /**
  * A leaderboard widget's settings: whose standings it shows (friends, one of the player's groups,
- * or everyone, when the server has a global board), the timeframe and the text size. Opened when
+ * or everyone), the timeframe and the text size. Opened when
  * the widget is placed and again from its header or the launcher's reconfigure action.
  */
 class AnkiquestWidgetConfig : AnkiActivity(R.layout.activity_ankiquest_widget_settings) {
@@ -35,9 +35,8 @@ class AnkiquestWidgetConfig : AnkiActivity(R.layout.activity_ankiquest_widget_se
     /** The choices on screen, kept while the groups load and across recreation. */
     private var chosen = AnkiquestWidgetSettings()
 
-    /** The player's groups once loaded, and whether the server has a global board. */
+    /** The player's groups once loaded. */
     private var groups: List<AnkiquestSocial.Group> = emptyList()
-    private var global = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (showedActivityFailedScreen(savedInstanceState)) return
@@ -96,19 +95,12 @@ class AnkiquestWidgetConfig : AnkiActivity(R.layout.activity_ankiquest_widget_se
                     ?: AnkiquestWidgetSettings.Scale.AUTO,
         )
 
-    /** Asks for the player's groups and whether the server has a global board, then offers them. */
+    /** Asks for the player's groups, then offers them. */
     private fun loadGroups() {
         val account = AnkiquestHomeData.account() ?: return
         groupsStatus.setText(R.string.ankiquest_widget_settings_groups_loading)
         groupsStatus.isVisible = true
         lifecycleScope.launch {
-            try {
-                global = AnkiquestBoards.hasScopes(account, AnkiquestApi.Timeout.STANDARD)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.w(e, "ankiquest widget settings could not tell whether there is a global board")
-            }
             try {
                 groups = AnkiquestSocial.overview(account).groups
                 groupsStatus.isVisible = false
@@ -122,7 +114,7 @@ class AnkiquestWidgetConfig : AnkiActivity(R.layout.activity_ankiquest_widget_se
         }
     }
 
-    /** Offers friends, each group, and everyone when the server can show it; a saved choice stays on offer. */
+    /** Offers friends, each group, and everyone once signed in; a saved choice stays on offer. */
     private fun showWho() {
         val language = AnkiquestLanguage.context(this)
         val options = mutableListOf(whoKey(Who.FRIENDS, null) to language.getString(R.string.ankiquest_nav_friends))
@@ -134,7 +126,7 @@ class AnkiquestWidgetConfig : AnkiActivity(R.layout.activity_ankiquest_widget_se
         shownGroups.forEach { (id, name) -> options += whoKey(Who.GROUP, id) to name }
         // A renamed group shows its new name in the header once saved again.
         shownGroups.firstOrNull { chosen.who == Who.GROUP && it.first == savedGroup }?.let { chosen = chosen.copy(groupName = it.second) }
-        if (global || chosen.who == Who.GLOBAL) {
+        if (AnkiquestHomeData.account() != null || chosen.who == Who.GLOBAL) {
             options += whoKey(Who.GLOBAL, null) to language.getString(R.string.ankiquest_widget_who_global)
         }
         fill(who, options, whoKey(chosen.who, chosen.group)) { key ->

@@ -19,9 +19,6 @@ import java.net.UnknownHostException
 object AnkiquestAccount {
     const val DEFAULT_SERVER = "https://ankiquest.org"
 
-    /** The capability of a server that offers two-factor authentication. */
-    const val TWO_FACTOR = "two_factor"
-
     /** Where the website sets two-factor authentication up: its own card in Settings. */
     const val TWO_FACTOR_PAGE = "/settings#two-factor"
 
@@ -35,9 +32,8 @@ object AnkiquestAccount {
     }
 
     /**
-     * [code] is the two-factor code or a recovery code, sent only once the server asked for one:
-     * servers without two-factor refuse fields they do not know. [profile] counts only when
-     * [create] is set.
+     * [code] is the two-factor code or a recovery code, sent only once the server asked for one.
+     * [profile] counts only when [create] is set.
      */
     data class Credentials(
         val url: String,

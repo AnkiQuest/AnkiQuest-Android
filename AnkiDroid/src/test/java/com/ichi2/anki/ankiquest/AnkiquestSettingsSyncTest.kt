@@ -58,13 +58,10 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
     /** What the fake server keeps: key -> {value, updated_at}. */
     private val stored = JSONObject()
 
-    @Volatile private var features = """["settings_sync"]"""
+    @Volatile private var features = JSONArray(AnkiquestCapabilities.REQUIRED).toString()
 
     /** Runs while the server answers a read, as a player changing a setting meanwhile. */
     @Volatile private var duringRead: () -> Unit = {}
-
-    /** Runs while the server answers a capability request. */
-    @Volatile private var duringCapabilities: () -> Unit = {}
 
     /** How the fake server answers; [keep] unless a test replaces it. */
     @Volatile private var answer: (TestRequest) -> TestResponse = ::keep
@@ -93,10 +90,7 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
     private fun keep(request: TestRequest): TestResponse {
         val answer =
             when {
-                request.path == "/api/capabilities" -> {
-                    duringCapabilities()
-                    """{"version":1,"features":$features}"""
-                }
+                request.path == "/api/capabilities" -> """{"version":1,"features":$features}"""
                 request.method == "GET" -> {
                     duringRead()
                     JSONObject().put("settings", stored).toString()
@@ -154,12 +148,10 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
                     assertFalse(setting.usable(true), row.toString())
                 }
                 "countdowns" -> {
-                    assertEquals(AnkiquestCountdowns.FEATURE, setting.feature, row.toString())
                     assertFalse(setting.usable(true), row.toString())
                     assertFalse(setting.usable(setting.decode(JSONArray("[1]"))), row.toString())
                 }
                 "optimize_reminder", "donation_prompt" -> {
-                    assertEquals(null, setting.feature, row.toString())
                     assertFalse(setting.usable(true), row.toString())
                     assertFalse(setting.usable(setting.decode(JSONObject("""{"kind":"later"}"""))), row.toString())
                 }
@@ -279,7 +271,6 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
             answer = { request ->
                 val body =
                     when {
-                        request.path == "/api/capabilities" -> """{"version":1,"features":["settings_sync"]}"""
                         request.method == "GET" -> """{"settings":{}}"""
                         else -> """{"settings":{"notify_rank":{"value":false,"updated_at":${NOW - 1_000}}}}"""
                     }
@@ -337,7 +328,7 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
 
             AnkiquestSettingsSync.sync(targetContext, Trigger.START)
 
-            assertEquals(listOf("GET /api/capabilities", "GET /api/settings/cerro"), requests.toList())
+            assertEquals(listOf("GET /api/settings/cerro"), requests.toList())
             assertTrue(sent.isEmpty(), "the switch stopped outgoing changes")
         }
 
@@ -363,8 +354,6 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
 
     /** Turns sync off after the request is queued, before its IO work begins. */
     private suspend fun switchOffBeforeIo(at: Int) {
-        AnkiquestCapabilities.current(account())
-        server.requests.clear()
         val io = Dispatchers.IO
         val dispatched = AtomicInteger()
         val queued =
@@ -391,19 +380,6 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
     }
 
     @Test
-    fun `switching sync off while capabilities are fetched prevents the read`() =
-        runBlocking {
-            prefs().edit(commit = true) { putBoolean(AnkiquestNavigation.PREF_OPEN_TODAY, true) }
-            assertTrue(AnkiquestSettingsSync.note(Setting.OPEN_TODAY))
-            duringCapabilities = { switchOff() }
-
-            AnkiquestSettingsSync.sync(targetContext, Trigger.START)
-
-            assertEquals(listOf("GET /api/capabilities"), requests.toList())
-            assertTrue(sent.isEmpty(), "the switch stopped outgoing changes")
-        }
-
-    @Test
     fun `changes held back by the switch are sent once it is on again`() =
         runBlocking {
             prefs().edit(commit = true) { putBoolean(AnkiquestNavigation.PREF_OPEN_TODAY, true) }
@@ -422,14 +398,6 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
             val push = sent.single()
             assertEquals(entry(true, NOW).toString(), push.getJSONObject("open_today").toString())
             assertTrue(prefs().getBoolean(AnkiquestNavigation.PREF_OPEN_TODAY, false))
-        }
-
-    @Test
-    fun `a server without settings sync is not asked`() =
-        runBlocking {
-            features = """["wins"]"""
-            AnkiquestSettingsSync.sync(targetContext, Trigger.START)
-            assertEquals(listOf("GET /api/capabilities"), requests.toList())
         }
 
     @Test
@@ -468,18 +436,25 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
     }
 
     @Test
-    fun `countdowns sync only with a server that keeps them`() =
+    fun `a server that reported it is outdated is not asked`() =
+        runBlocking {
+            features = """["wins"]"""
+            AnkiquestCapabilities.refresh(account())
+            server.requests.clear()
+
+            AnkiquestSettingsSync.sync(targetContext, Trigger.START)
+
+            assertEquals(emptyList(), requests.toList())
+        }
+
+    @Test
+    fun `a changed countdown list is sent`() =
         runBlocking {
             AnkiquestCountdowns.write(prefs(), SPANISH)
             assertTrue(AnkiquestSettingsSync.note(Setting.COUNTDOWNS))
 
             AnkiquestSettingsSync.sync(targetContext, Trigger.START)
-            assertTrue(sent.none { it.has("countdowns") }, "an older server would refuse a long list")
-
-            features = """["settings_sync","countdowns"]"""
-            AnkiquestCapabilities.refresh(account())
-            AnkiquestSettingsSync.sync(targetContext, Trigger.CHANGE)
-            val push = assertNotNull(sent.lastOrNull { it.has("countdowns") }, "sent once the server keeps them")
+            val push = assertNotNull(sent.lastOrNull { it.has("countdowns") }, "sent with the other settings")
             assertEquals(SPANISH.toJson().toString(), push.getJSONObject("countdowns").getJSONArray("value").toString())
             assertEquals(NOW, push.getJSONObject("countdowns").getLong("updated_at"))
         }
@@ -487,7 +462,6 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
     @Test
     fun `a newer countdown list from another device replaces the one here`() =
         runBlocking {
-            features = """["settings_sync","countdowns"]"""
             stored.put("countdowns", entry(SPANISH.toJson(), NOW - 1_000))
 
             AnkiquestSettingsSync.sync(targetContext, Trigger.START)
@@ -549,7 +523,6 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
 
     /** Signed out with [DRIVING], then signed in to a server that keeps [SPANISH]. */
     private fun signInWithSignedOutList() {
-        features = """["settings_sync","countdowns"]"""
         stored.put("countdowns", entry(SPANISH.toJson(), NOW - 1_000))
         AnkiquestSettingsSync.switchOwner(prefs())
         signOut()
@@ -576,7 +549,6 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
         runBlocking {
             // Aldana's regression from the review of #419: the sync must not wait for the
             // preference listener to put the previous player's list away.
-            features = """["settings_sync","countdowns"]"""
             AnkiquestSettingsSync.switchOwner(prefs())
             save(SPANISH)
             AnkiquestSettingsSync.sync(targetContext, Trigger.START)
@@ -669,7 +641,6 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
     @Test
     fun `signing in does not publish the signed-out list`() =
         runBlocking {
-            features = """["settings_sync","countdowns"]"""
             AnkiquestSettingsSync.switchOwner(prefs())
             signOut()
             save(DRIVING)
@@ -781,19 +752,6 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
         }
 
     @Test
-    fun `no offer before the account's countdowns have synced`() =
-        runBlocking {
-            signInWithSignedOutList()
-            features = """["settings_sync"]"""
-            AnkiquestCapabilities.forgetMemory()
-
-            AnkiquestSettingsSync.sync(targetContext, Trigger.START)
-
-            assertNull(AnkiquestCountdownImport.pending(prefs()))
-            assertEquals(AnkiquestSettingsSync.Offer.AFTER_SYNC, AnkiquestSettingsSync.offer)
-        }
-
-    @Test
     fun `a failed sync offers nothing yet`() =
         runBlocking {
             signInWithSignedOutList()
@@ -808,7 +766,6 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
     @Test
     fun `nothing to add offers nothing`() =
         runBlocking {
-            features = """["settings_sync","countdowns"]"""
             stored.put("countdowns", entry(DRIVING.toJson(), NOW - 1_000))
             AnkiquestSettingsSync.switchOwner(prefs())
             signOut()

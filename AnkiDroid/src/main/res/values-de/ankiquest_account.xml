@@ -25,7 +25,6 @@
     <string name="ankiquest_provider_unlinked">Nicht verknüpft. Tippe zum Verknüpfen.</string>
     <string name="ankiquest_provider_unlink_confirm">%s trennen? Du kannst dich dann nicht mehr damit anmelden.</string>
     <string name="ankiquest_provider_unlink">Trennen</string>
-    <string name="ankiquest_provider_unsupported">Dieser Server kann das nur auf seiner Website. Bitte die Person, die ihn betreibt, ihn zu aktualisieren.</string>
     <string name="ankiquest_browser_opened">Schließe den Vorgang im Browser ab und kehre dann hierher zurück.</string>
     <string name="ankiquest_browser_foreign">Der Server hat eine Adresse auf einer anderen Website geschickt, deshalb wurde sie nicht geöffnet.</string>
     <string name="ankiquest_reauth_title">Melde dich zur Bestätigung erneut an</string>
