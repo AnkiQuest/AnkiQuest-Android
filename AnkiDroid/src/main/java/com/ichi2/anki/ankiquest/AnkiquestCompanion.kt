@@ -37,8 +37,8 @@ internal object AnkiquestCompanion {
         AKI("aki", R.string.ankiquest_companion_aki),
         ANKILOPE("ankilope", R.string.ankiquest_companion_ankilope),
 
-        /** Bluma, earned at a milestone like Ankilope ([AnkiquestUnlocks]); Art names her `cow`. */
-        COW("cow", R.string.ankiquest_companion_cow),
+        /** Bluma, earned at a milestone like Ankilope ([AnkiquestUnlocks]). */
+        BLUMA("bluma", R.string.ankiquest_companion_bluma),
 
         /** Anki-tan, earned by a streak ([AnkiquestUnlocks]); Shigeyuki's character, credited on the About screen. */
         ANKI_TAN("anki_tan", R.string.ankiquest_companion_anki_tan),
@@ -46,7 +46,13 @@ internal object AnkiquestCompanion {
         ;
 
         companion object {
-            fun of(id: String?): Choice = entries.firstOrNull { it.id == id } ?: AKI
+            /** Bluma's id before AnkiQuest-Art renamed her; a choice cached under it is hers. */
+            private const val OLD_BLUMA = "cow"
+
+            fun of(id: String?): Choice {
+                val known = if (id == OLD_BLUMA) BLUMA.id else id
+                return entries.firstOrNull { it.id == known } ?: AKI
+            }
         }
     }
 
@@ -300,7 +306,7 @@ internal object AnkiquestCompanion {
     private fun poses(choice: Choice): Map<AnkiquestPose, Int> =
         when (choice) {
             Choice.ANKILOPE -> ankilopePoses
-            Choice.COW -> blumaPoses
+            Choice.BLUMA -> blumaPoses
             Choice.ANKI_TAN -> ankiTanPoses
             Choice.AKI, Choice.NONE -> akiPoses
         }
