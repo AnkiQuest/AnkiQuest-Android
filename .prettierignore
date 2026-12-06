@@ -4,4 +4,6 @@ AnkiDroid/build/
 # Server data copied from AnkiQuest-Server master (docs/ankiquest-server-data.md), not committed.
 ankiquest-core/src/test/resources/ankiquest/*.json
 ankiquest-core/src/test/resources/ankiquest-api/*.json
-!ankiquest-core/src/test/resources/ankiquest-api/names.json
+# Machine-written: AnkiQuest-Sync writes the Art pin, and the API contract test checks names.json as it is.
+ankiquest-art.json
+ankiquest-core/src/test/resources/ankiquest-api/names.json
