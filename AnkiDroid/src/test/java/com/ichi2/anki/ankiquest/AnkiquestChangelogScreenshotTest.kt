@@ -19,6 +19,7 @@ import org.robolectric.RuntimeEnvironment
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /** The changelog's notes and both buttons stay readable on a narrow phone and at 200% text. */
 class AnkiquestChangelogScreenshotTest : ScreenshotTest() {
@@ -70,7 +71,7 @@ class AnkiquestChangelogScreenshotTest : ScreenshotTest() {
 
     private fun assertReadableActions(screen: Activity) {
         // Check the active theme's resolved colors, including the filled button's tint.
-        val background = screen.getColor(R.color.aq_home_background)
+        val background = screen.getColor(AnkiquestR.color.aq_home_background)
         val notes = screen.findViewById<TextView>(R.id.aq_changelog_notes)
         val linkColor = notes.linkTextColors.getColorForState(notes.drawableState, notes.linkTextColors.defaultColor)
         assertTextContrast(linkColor, background, "Release-note links")

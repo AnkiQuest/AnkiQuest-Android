@@ -35,7 +35,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CommonString
-import com.ichi2.anki.R
 import com.ichi2.anki.ankiquest.AndroidRwkvRam
 import com.ichi2.anki.ankiquest.Ankiquest
 import com.ichi2.anki.ankiquest.AnkiquestAccount
@@ -52,12 +51,12 @@ import com.ichi2.anki.ankiquest.AnkiquestDeckAdapter
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing
 import com.ichi2.anki.ankiquest.AnkiquestDeckTree
 import com.ichi2.anki.ankiquest.AnkiquestDialogOwner
-import com.ichi2.anki.ankiquest.AnkiquestHomeData
 import com.ichi2.anki.ankiquest.AnkiquestIcon
 import com.ichi2.anki.ankiquest.AnkiquestNotificationHealth
 import com.ichi2.anki.ankiquest.AnkiquestNotifier
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeReminder
 import com.ichi2.anki.ankiquest.AnkiquestPoll
+import com.ichi2.anki.ankiquest.AnkiquestPreferences
 import com.ichi2.anki.ankiquest.AnkiquestRwkv
 import com.ichi2.anki.ankiquest.AnkiquestSettingsSync
 import com.ichi2.anki.ankiquest.AnkiquestSharing
@@ -77,6 +76,8 @@ import com.ichi2.anki.ankiquest.RwkvPhase
 import com.ichi2.anki.ankiquest.RwkvRam
 import com.ichi2.anki.ankiquest.RwkvState
 import com.ichi2.anki.ankiquest.RwkvSwitch
+import com.ichi2.anki.ankiquest.message
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.ioDispatcher
 import com.ichi2.anki.launchCatchingTask
@@ -96,6 +97,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.Date
 import java.util.TimeZone
+import com.ichi2.anki.R as AnkiDroidR
 
 /**
  * AnkiQuest settings on one short screen: the account, what to be notified about, what friends hear
@@ -107,7 +109,7 @@ import java.util.TimeZone
  * and deck alerts on a profile, and telling friends about one deck in that deck's menu.
  */
 class AnkiquestSettingsFragment : SettingsFragment() {
-    override val preferenceResource = R.xml.preferences_ankiquest
+    override val preferenceResource = AnkiDroidR.xml.preferences_ankiquest
     override val analyticsScreenNameConstant = "prefs.ankiquest"
 
     private var running = false
@@ -175,7 +177,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     }
 
     /** The signed-in account that server settings belong to, or null on a phone that is not signed in. */
-    private fun signedIn(): HomeAccount? = AnkiquestHomeData.account()?.takeIf { it.token.isNotEmpty() }
+    private fun signedIn(): HomeAccount? = HomeAccount.current()?.takeIf { it.token.isNotEmpty() }
 
     private fun requireSignedIn(): HomeAccount = signedIn() ?: throw HomeAccountChanged()
 
@@ -275,7 +277,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         val publicHint = view.findViewById<TextView>(R.id.ankiquest_sign_in_public_hint)
         val status = view.findViewById<TextView>(R.id.ankiquest_sign_in_status)
         val prefs = AnkiDroidApp.sharedPrefs()
-        server.setText(prefs.getString(Ankiquest.PREF_URL, null)?.takeIf { it.isNotBlank() } ?: AnkiquestAccount.DEFAULT_SERVER)
+        server.setText(prefs.getString(AnkiquestPreferences.PREF_URL, null)?.takeIf { it.isNotBlank() } ?: AnkiquestAccount.DEFAULT_SERVER)
         user.setText(AnkiquestAccountSettings.signInUsername(server.text.toString()))
         var usernameEdited = false
         var updatingSuggestion = false
@@ -344,9 +346,9 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                     val signed = AnkiquestAccount.submit(credentials)
                     if (!isAdded) return@launch
                     prefs.edit {
-                        putString(Ankiquest.PREF_URL, signed.url)
-                        putString(Ankiquest.PREF_USER, signed.user)
-                        putString(Ankiquest.PREF_TOKEN, signed.token)
+                        putString(AnkiquestPreferences.PREF_URL, signed.url)
+                        putString(AnkiquestPreferences.PREF_USER, signed.user)
+                        putString(AnkiquestPreferences.PREF_TOKEN, signed.token)
                     }
                     dialog.dismiss()
                     showSnackbar(getString(R.string.ankiquest_sign_in_done, signed.user))
@@ -607,11 +609,11 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 AnkiquestUpdater.installed() ?: getString(R.string.ankiquest_local_build),
             )
         bindAction(R.string.ankiquest_check_updates_key) { AnkiquestUpdater.checkNow(requireActivity()) }
-        requirePreference<Preference>(R.string.ankiquest_countdowns_key).setOnPreferenceClickListener {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_countdowns_key).setOnPreferenceClickListener {
             startActivity(AnkiquestCountdownsActivity.intent(requireContext()))
             true
         }
-        requirePreference<Preference>(R.string.ankiquest_debug_info_key).setOnPreferenceClickListener {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_debug_info_key).setOnPreferenceClickListener {
             launchCatchingTask { DebugInfoService.copyReport(requireContext()) }
             true
         }
@@ -629,7 +631,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
 
     /** The switch is the reminder's off state; turning it on keeps a snooze or dismissal. */
     private fun bindOptimizeReminder() {
-        val reminder = requirePreference<SwitchPreferenceCompat>(R.string.ankiquest_optimize_reminder_key)
+        val reminder = requirePreference<SwitchPreferenceCompat>(AnkiDroidR.string.ankiquest_optimize_reminder_key)
         reminder.isChecked = AnkiquestOptimizeReminder.state() != AnkiquestOptimizeReminder.State.Off
         reminder.setOnPreferenceChangeListener { _, enabled ->
             val event = if (enabled == true) AnkiquestOptimizeReminder.Event.TURN_ON else AnkiquestOptimizeReminder.Event.TURN_OFF
@@ -647,7 +649,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
      * saves the switch, so the listener never lets the preference change itself.
      */
     private fun bindRwkv() {
-        requirePreference<SwitchPreferenceCompat>(R.string.ankiquest_rwkv_key).setOnPreferenceChangeListener { _, enabled ->
+        requirePreference<SwitchPreferenceCompat>(AnkiDroidR.string.ankiquest_rwkv_key).setOnPreferenceChangeListener { _, enabled ->
             if (enabled == true) {
                 runRwkv({ context, ram -> AnkiquestRwkv.enable(context, ram) }) { state ->
                     if (state is RwkvState.Refused) {
@@ -659,11 +661,11 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             }
             false
         }
-        requirePreference<Preference>(R.string.ankiquest_rwkv_models_key).setOnPreferenceClickListener {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_rwkv_models_key).setOnPreferenceClickListener {
             showRwkvImport()
             true
         }
-        requirePreference<Preference>(R.string.ankiquest_rwkv_guide_key).setOnPreferenceClickListener {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_rwkv_guide_key).setOnPreferenceClickListener {
             startActivity(AnkiquestChangelogActivity.guideIntent(requireContext()))
             true
         }
@@ -699,7 +701,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     }
 
     private fun showRwkv(state: RwkvState) {
-        val rwkv = findPreference<SwitchPreferenceCompat>(getString(R.string.ankiquest_rwkv_key)) ?: return
+        val rwkv = findPreference<SwitchPreferenceCompat>(getString(AnkiDroidR.string.ankiquest_rwkv_key)) ?: return
         rwkv.isChecked = state.switch == RwkvSwitch.ON
         rwkv.setSummary(AnkiquestRwkv.summary(state))
         showRwkvModels()
@@ -707,11 +709,11 @@ class AnkiquestSettingsFragment : SettingsFragment() {
 
     /** The imported models, as the lock file names them. */
     private fun showRwkvModels() {
-        val models = findPreference<Preference>(getString(R.string.ankiquest_rwkv_models_key)) ?: return
+        val models = findPreference<Preference>(getString(AnkiDroidR.string.ankiquest_rwkv_models_key)) ?: return
         val stored = AnkiquestRwkv.store(requireContext()).stored()
         models.summary =
             if (stored.isEmpty()) {
-                getString(R.string.ankiquest_rwkv_models_none)
+                getString(AnkiDroidR.string.ankiquest_rwkv_models_none)
             } else {
                 val words = RwkvOfferWords(requireContext())
                 stored.joinToString { words.name(it) }
@@ -722,10 +724,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     private fun showRwkvImport() {
         AlertDialog
             .Builder(requireContext())
-            .setTitle(R.string.ankiquest_rwkv_models_title)
-            .setMessage(getString(R.string.ankiquest_rwkv_import_message, RwkvLock.RELEASE))
-            .setPositiveButton(R.string.ankiquest_rwkv_import_download) { _, _ -> showRwkvDownload() }
-            .setNeutralButton(R.string.ankiquest_rwkv_import_choose) { _, _ -> rwkvModelPicker.launch(arrayOf(ANY_FILE)) }
+            .setTitle(AnkiDroidR.string.ankiquest_rwkv_models_title)
+            .setMessage(getString(AnkiDroidR.string.ankiquest_rwkv_import_message, RwkvLock.RELEASE))
+            .setPositiveButton(AnkiDroidR.string.ankiquest_rwkv_import_download) { _, _ -> showRwkvDownload() }
+            .setNeutralButton(AnkiDroidR.string.ankiquest_rwkv_import_choose) { _, _ -> rwkvModelPicker.launch(arrayOf(ANY_FILE)) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
@@ -744,7 +746,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             val adapter = RwkvOfferAdapter(requireContext(), list) { entry, override -> AnkiquestRwkv.override(entry, override) }
             AlertDialog
                 .Builder(requireContext())
-                .setTitle(R.string.ankiquest_rwkv_import_download)
+                .setTitle(AnkiDroidR.string.ankiquest_rwkv_import_download)
                 .setAdapter(adapter) { _, which -> downloadRwkv(adapter.list.offers[which].entry) }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
@@ -765,8 +767,12 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                     AnkiquestRwkv.download(context, entry) { file, phase ->
                         val text =
                             when (phase) {
-                                RwkvPhase.DOWNLOADING -> context.getString(R.string.ankiquest_rwkv_downloading, names.getValue(file))
-                                RwkvPhase.VERIFYING -> context.getString(R.string.ankiquest_rwkv_verifying)
+                                RwkvPhase.DOWNLOADING ->
+                                    context.getString(
+                                        AnkiDroidR.string.ankiquest_rwkv_downloading,
+                                        names.getValue(file),
+                                    )
+                                RwkvPhase.VERIFYING -> context.getString(AnkiDroidR.string.ankiquest_rwkv_verifying)
                             }
                         activity.runOnUiThread { dialog.setMessage(text) }
                     }
@@ -801,7 +807,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     private fun rwkvImportText(results: List<RwkvImport>): String {
         val imported = results.filterIsInstance<RwkvImport.Imported>().flatMap { it.entries }
         if (imported.isNotEmpty()) {
-            return getString(R.string.ankiquest_rwkv_imported, imported.joinToString { it.id.uppercase() })
+            return getString(AnkiDroidR.string.ankiquest_rwkv_imported, imported.joinToString { it.id.uppercase() })
         }
         val errors = results.filterIsInstance<RwkvImport.Rejected>().map { it.error }.toSet()
         // The most specific reason: an unknown file only when nothing else went wrong.
@@ -1024,7 +1030,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         if (key != null && AnkiquestSettingsSync.Setting.entries.any { it.pref == key }) {
             findPreference<SwitchPreferenceCompat>(key)?.let { it.isChecked = sharedPreferences.getBoolean(key, it.isChecked) }
         }
-        if (key in setOf(Ankiquest.PREF_URL, Ankiquest.PREF_USER, Ankiquest.PREF_TOKEN)) {
+        if (key in setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)) {
             pictureAccount = null
             pictureEditor?.dismiss()
             pictureEditor = null
@@ -1043,7 +1049,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             running = true
             preference.summary = getString(R.string.ankiquest_check_running)
             val context = requireContext()
-            val account = AnkiquestHomeData.account()
+            val account = HomeAccount.current()
             lifecycleScope.launch {
                 val message =
                     try {

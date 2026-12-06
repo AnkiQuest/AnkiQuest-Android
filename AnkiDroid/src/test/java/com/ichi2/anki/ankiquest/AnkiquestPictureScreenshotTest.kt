@@ -4,8 +4,8 @@ package com.ichi2.anki.ankiquest
 
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.ichi2.anki.R
 import com.ichi2.anki.ScreenshotTest
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.screenshotOptions
 import org.junit.After
 import org.junit.Test

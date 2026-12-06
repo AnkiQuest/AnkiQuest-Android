@@ -3,7 +3,7 @@
 package com.ichi2.anki.ankiquest
 
 import androidx.annotation.DrawableRes
-import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /** Where crash reports go and how their dialog looks: the AnkiQuest server, never ankidroid.org (#329). */
 internal object AnkiquestCrashReports {
@@ -12,5 +12,5 @@ internal object AnkiquestCrashReports {
 
     /** The report dialog's icon. */
     @DrawableRes
-    val ICON = R.drawable.aki_face
+    val ICON = AnkiquestR.drawable.aki_face
 }

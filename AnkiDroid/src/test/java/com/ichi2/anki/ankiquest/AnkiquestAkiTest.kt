@@ -286,7 +286,7 @@ class AnkiquestAkiTest : RobolectricTest() {
         assertTrue(bitmap.width <= 192 && bitmap.height <= 192)
         assertEquals(
             android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO,
-            AnkiquestAki.image(targetContext, com.ichi2.anki.R.drawable.aki_review).importantForAccessibility,
+            AnkiquestAki.image(targetContext, com.ichi2.anki.ankiquest.ui.R.drawable.aki_review).importantForAccessibility,
         )
     }
 
@@ -294,7 +294,7 @@ class AnkiquestAkiTest : RobolectricTest() {
     fun `the first freeze picture is scoped to the account and day`() {
         chooseCompanion(AnkiquestCompanion.Choice.AKI)
         val prefs = AnkiDroidApp.sharedPrefs()
-        val account = assertNotNull(AnkiquestHomeData.account(prefs))
+        val account = assertNotNull(HomeAccount.current(prefs))
         val fixture =
             JSONObject(
                 checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")).readText(),

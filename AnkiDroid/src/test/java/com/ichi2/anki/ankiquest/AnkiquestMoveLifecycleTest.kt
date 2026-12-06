@@ -49,7 +49,7 @@ class AnkiquestMoveLifecycleTest : RobolectricTest() {
         every { AnkiquestPoll.refreshNow(any()) } returns Unit
         provider.payload =
             AnkiquestMovePayload.encode(
-                mapOf(Ankiquest.PREF_TOKEN to "synthetic-moved-token"),
+                mapOf(AnkiquestPreferences.PREF_TOKEN to "synthetic-moved-token"),
                 AnkiquestMovePayload.Exclusions.of(targetContext),
             )
         provider.attachInfo(targetContext, ProviderInfo().apply { authority = AnkiquestMove.AUTHORITY })
@@ -72,7 +72,7 @@ class AnkiquestMoveLifecycleTest : RobolectricTest() {
         provider.release.countDown()
         awaitRead()
 
-        assertNull(prefs.getString(Ankiquest.PREF_TOKEN, null), "A reply to a closed setup screen must not write credentials")
+        assertNull(prefs.getString(AnkiquestPreferences.PREF_TOKEN, null), "A reply to a closed setup screen must not write credentials")
     }
 
     @Test
@@ -98,7 +98,7 @@ class AnkiquestMoveLifecycleTest : RobolectricTest() {
         accept()
         awaitRead()
 
-        assertEquals("synthetic-moved-token", prefs.getString(Ankiquest.PREF_TOKEN, null))
+        assertEquals("synthetic-moved-token", prefs.getString(AnkiquestPreferences.PREF_TOKEN, null))
         assertIs<State.Done>(state())
         assertTrue(ShadowDialog.getShownDialogs().any { it.isShowing })
     }

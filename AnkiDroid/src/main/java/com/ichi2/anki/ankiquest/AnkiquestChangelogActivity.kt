@@ -18,6 +18,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /**
  * The AnkiQuest changelog: this build's release notes, with Rate AnkiQuest and a link to all
@@ -47,7 +48,7 @@ class AnkiquestChangelogActivity : AnkiActivity(R.layout.activity_ankiquest_chan
         // The release this build is, and its notes; the guide page shows the RWKV help alone
         findViewById<TextView>(R.id.aq_changelog_release).apply {
             visibility = if (guide) View.GONE else View.VISIBLE
-            text = AnkiquestUpdater.installed() ?: getString(R.string.ankiquest_local_build)
+            text = AnkiquestUpdater.installed() ?: getString(AnkiquestR.string.ankiquest_local_build)
         }
         findViewById<TextView>(R.id.aq_changelog_notes).apply {
             val page = if (guide) AnkiquestReleaseNotes.Page.RWKV_GUIDE else AnkiquestReleaseNotes.Page.RELEASE_NOTES

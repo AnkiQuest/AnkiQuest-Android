@@ -122,9 +122,9 @@ class AnkiquestCrashReportTest : RobolectricTest() {
     fun `crash reports omit AnkiQuest credentials and account caches`() {
         val keys =
             listOf(
-                Ankiquest.PREF_URL,
-                Ankiquest.PREF_USER,
-                Ankiquest.PREF_TOKEN,
+                AnkiquestPreferences.PREF_URL,
+                AnkiquestPreferences.PREF_USER,
+                AnkiquestPreferences.PREF_TOKEN,
                 "ankiquestMomentsPending:account-scope",
                 "ankiquestWidgetLeaderboard:account-scope",
                 "ankiquestMoodIconProfile:account-scope",
@@ -162,8 +162,8 @@ class AnkiquestCrashReportTest : RobolectricTest() {
     @Test
     fun `reports leave out server addresses and credentials`() {
         AnkiDroidApp.sharedPrefs().edit {
-            putString(Ankiquest.PREF_URL, "https://$CUSTOM_HOST/")
-            putString(Ankiquest.PREF_TOKEN, TOKEN)
+            putString(AnkiquestPreferences.PREF_URL, "https://$CUSTOM_HOST/")
+            putString(AnkiquestPreferences.PREF_TOKEN, TOKEN)
         }
         val signature = AnkiquestCrashSignature.hash("synthetic crash")
         val report = CrashReportData()
@@ -215,8 +215,8 @@ class AnkiquestCrashReportTest : RobolectricTest() {
     @Test
     fun `preference names and values leave out server addresses and credentials`() {
         AnkiDroidApp.sharedPrefs().edit {
-            putString(Ankiquest.PREF_URL, "https://$CUSTOM_HOST/")
-            putString(Ankiquest.PREF_TOKEN, TOKEN)
+            putString(AnkiquestPreferences.PREF_URL, "https://$CUSTOM_HOST/")
+            putString(AnkiquestPreferences.PREF_TOKEN, TOKEN)
         }
         val report = CrashReportData()
         report.put(
@@ -260,7 +260,7 @@ class AnkiquestCrashReportTest : RobolectricTest() {
      */
     @Test
     fun `the signature matches the redacted trace`() {
-        AnkiDroidApp.sharedPrefs().edit { putString(Ankiquest.PREF_URL, "https://$CUSTOM_HOST") }
+        AnkiDroidApp.sharedPrefs().edit { putString(AnkiquestPreferences.PREF_URL, "https://$CUSTOM_HOST") }
         val crash = IOException("Unable to resolve host \"$CUSTOM_HOST\": Bearer $TOKEN")
 
         val (signature, trace) = signedTrace(crash)

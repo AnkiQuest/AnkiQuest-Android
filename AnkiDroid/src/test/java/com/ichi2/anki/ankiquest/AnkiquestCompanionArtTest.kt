@@ -3,7 +3,6 @@
 package com.ichi2.anki.ankiquest
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestCompanion.Choice
 import org.junit.Test
@@ -12,6 +11,7 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /**
  * Which exported copy each companion shows in each slot. The copies' bytes are checked against the
@@ -35,7 +35,11 @@ class AnkiquestCompanionArtTest : RobolectricTest() {
     @Test
     fun `the home widget shows each companion's own face`() {
         for (choice in drawn) {
-            assertEquals("${prefixes.getValue(choice)}face", name(AnkiquestCompanion.resource(R.drawable.aki_face, choice)), "$choice")
+            assertEquals(
+                "${prefixes.getValue(choice)}face",
+                name(AnkiquestCompanion.resource(AnkiquestR.drawable.aki_face, choice)),
+                "$choice",
+            )
         }
     }
 
@@ -54,14 +58,14 @@ class AnkiquestCompanionArtTest : RobolectricTest() {
     fun `every companion shows only its own exported copies`() {
         val scenes =
             listOf(
-                R.drawable.aki_nudge,
-                R.drawable.aki_backlog,
-                R.drawable.aki_place_1,
-                R.drawable.aki_place_2,
-                R.drawable.aki_place_3,
-                R.drawable.aki_challenge,
-                R.drawable.aki_challenge_won,
-                R.drawable.aki_challenge_lost,
+                AnkiquestR.drawable.aki_nudge,
+                AnkiquestR.drawable.aki_backlog,
+                AnkiquestR.drawable.aki_place_1,
+                AnkiquestR.drawable.aki_place_2,
+                AnkiquestR.drawable.aki_place_3,
+                AnkiquestR.drawable.aki_challenge,
+                AnkiquestR.drawable.aki_challenge_won,
+                AnkiquestR.drawable.aki_challenge_lost,
             )
         for (choice in drawn) {
             val prefix = prefixes.getValue(choice)
@@ -89,17 +93,17 @@ class AnkiquestCompanionArtTest : RobolectricTest() {
     @Test
     fun `missing core poses and extensions show their poses json fallback`() {
         // Bluma has every core pose and no extension yet.
-        assertEquals(R.drawable.bluma_streak, AnkiquestCompanion.art(AnkiquestPose.STREAK_LEGEND, Choice.COW))
-        assertEquals(R.drawable.bluma_happy, AnkiquestCompanion.art(AnkiquestPose.WINNER, Choice.COW))
-        assertEquals(R.drawable.bluma_frozen, AnkiquestCompanion.art(AnkiquestPose.FROZEN_3, Choice.COW))
-        assertEquals(R.drawable.bluma_neglected, AnkiquestCompanion.art(AnkiquestPose.DEAD, Choice.COW))
+        assertEquals(AnkiquestR.drawable.bluma_streak, AnkiquestCompanion.art(AnkiquestPose.STREAK_LEGEND, Choice.COW))
+        assertEquals(AnkiquestR.drawable.bluma_happy, AnkiquestCompanion.art(AnkiquestPose.WINNER, Choice.COW))
+        assertEquals(AnkiquestR.drawable.bluma_frozen, AnkiquestCompanion.art(AnkiquestPose.FROZEN_3, Choice.COW))
+        assertEquals(AnkiquestR.drawable.bluma_neglected, AnkiquestCompanion.art(AnkiquestPose.DEAD, Choice.COW))
 
         // Anki-tan's welcome is her hopeful master; her other extensions fall back.
-        assertEquals(R.drawable.anki_tan_hopeful, AnkiquestCompanion.art(AnkiquestPose.WELCOME, Choice.ANKI_TAN))
-        assertEquals(R.drawable.anki_tan_happy, AnkiquestCompanion.art(AnkiquestPose.REVIEW, Choice.ANKI_TAN))
-        assertEquals(R.drawable.anki_tan_sad, AnkiquestCompanion.art(AnkiquestPose.HURT, Choice.ANKI_TAN))
-        assertEquals(R.drawable.anki_tan_neglected, AnkiquestCompanion.art(AnkiquestPose.DEAD, Choice.ANKI_TAN))
-        assertEquals(R.drawable.anki_tan_streak, AnkiquestCompanion.art(AnkiquestPose.STREAK_MILESTONE, Choice.ANKI_TAN))
+        assertEquals(AnkiquestR.drawable.anki_tan_hopeful, AnkiquestCompanion.art(AnkiquestPose.WELCOME, Choice.ANKI_TAN))
+        assertEquals(AnkiquestR.drawable.anki_tan_happy, AnkiquestCompanion.art(AnkiquestPose.REVIEW, Choice.ANKI_TAN))
+        assertEquals(AnkiquestR.drawable.anki_tan_sad, AnkiquestCompanion.art(AnkiquestPose.HURT, Choice.ANKI_TAN))
+        assertEquals(AnkiquestR.drawable.anki_tan_neglected, AnkiquestCompanion.art(AnkiquestPose.DEAD, Choice.ANKI_TAN))
+        assertEquals(AnkiquestR.drawable.anki_tan_streak, AnkiquestCompanion.art(AnkiquestPose.STREAK_MILESTONE, Choice.ANKI_TAN))
     }
 
     private companion object {
