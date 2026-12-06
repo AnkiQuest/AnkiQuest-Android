@@ -2,6 +2,7 @@
 
 package com.ichi2.anki.ankiquest
 
+import com.ichi2.anki.common.time.TimeManager
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
@@ -148,7 +149,7 @@ internal class FriendPackCache(
                 dir.deleteRecursively()
                 return null
             }
-        dir.setLastModified(System.currentTimeMillis())
+        dir.setLastModified(TimeManager.time.intTimeMS())
         return InstalledPack(info, PackOrigin.IMPORTED, folder, sha256)
     }
 
@@ -167,7 +168,7 @@ internal class FriendPackCache(
         val pack = AnkiquestPackReader.read(bytes.inputStream(), names)
         val dir = File(root, sha256)
         FilePackFolder(dir).install(pack)
-        dir.setLastModified(System.currentTimeMillis())
+        dir.setLastModified(TimeManager.time.intTimeMS())
         trim(keep = sha256)
         return InstalledPack(pack.info, PackOrigin.IMPORTED, FilePackFolder(dir), sha256)
     }
