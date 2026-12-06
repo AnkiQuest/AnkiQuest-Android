@@ -8,7 +8,7 @@ The packages and classes are AnkiDroid's (`com.ichi2.anki.api.AddContentApi`, `c
 
 ```kotlin
 dependencies {
-    implementation("org.ankiquest:api:2.0.0-ankiquest.1") // instead of com.ichi2.anki:api
+    implementation("org.ankiquest:api:2.0.0-ankiquest.2") // instead of com.ichi2.anki:api
 }
 ```
 

@@ -7,7 +7,7 @@ plugins {
 
 // <AnkiDroid's api version>-ankiquest.<n>; the publish workflow checks the tag against it
 group = "org.ankiquest"
-version = "2.0.0-ankiquest.1"
+version = "2.0.0-ankiquest.2"
 
 configure<LibraryExtension> {
     namespace = "com.ichi2.anki.api"
