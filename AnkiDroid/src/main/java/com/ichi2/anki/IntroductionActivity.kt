@@ -15,7 +15,6 @@ import androidx.core.content.edit
 import androidx.core.os.BundleCompat
 import com.ichi2.anki.account.AccountActivity
 import com.ichi2.anki.account.LoginFragment
-import com.ichi2.anki.ankiquest.AnkiquestMoveImport
 import com.ichi2.anki.common.annotations.NeedsTest
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.introduction.CollectionPermissionScreenLauncher
@@ -25,6 +24,7 @@ import com.ichi2.anki.introduction.SetupCollectionFragment.Companion.REQUEST_COL
 import com.ichi2.anki.introduction.SetupCollectionFragment.Companion.RESULT_KEY
 import com.ichi2.anki.introduction.hasCollectionStoragePermissions
 import com.ichi2.anki.utils.ext.setFragmentResultListener
+import org.ankiquest.AnkiquestMoveImport
 import timber.log.Timber
 
 /**

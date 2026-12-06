@@ -305,7 +305,7 @@ jobs:
         run: >
           ./gradlew :AnkiDroid:testPlayDebugUnitTest
           -PankiquestUpdates=github
-          --tests 'com.ichi2.anki.ankiquest.AnkiquestUpdaterTest'
+          --tests 'org.ankiquest.AnkiquestUpdaterTest'
           --daemon
 
       - name: Save Gradle cache
