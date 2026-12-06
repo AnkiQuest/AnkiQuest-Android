@@ -844,6 +844,14 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
                 else -> mark
             }
         val clock = clock()
+        // The night rule's inputs follow the collection; the widget reads the kept copy.
+        try {
+            AnkiquestNight.refresh(startedAt)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "AnkiQuest night inputs")
+        }
         val stamps = AnkiquestReviewOffsets.read(prefs)
         val deckSource = if (onlyTest) null else AnkiquestDeckNames.source(owner)
 
@@ -947,7 +955,8 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
     internal fun easeResendKey(account: String) = "$PREF_EASE_RESEND:$account"
 
     /**
-     * Gives the upload mark that older versions kept for every account to the [account] it belongs to.
+     * Gives the device-wide upload mark to the [account] it belongs to. A device that has not uploaded
+     * since the mark became per account still has it, and a settings move to a new install carries it.
      *
      * It is only known to be [account]'s when no other account has completed an upload on this device.
      * Otherwise [account] starts afresh: its first upload is then silent, and the server keeps one copy

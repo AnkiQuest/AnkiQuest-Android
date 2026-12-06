@@ -50,13 +50,14 @@ Builds:
       - git fetch --no-tags https://github.com/ankidroid/Anki-Android.git main
       - echo "upstreamCommit=$(git merge-base HEAD FETCH_HEAD)" >> ../gradle.properties
       - echo "systemProp.universal-apk=true" >> ../gradle.properties
-      # The companion packs and launcher icons of the AnkiQuest-Art release that
-      # ankiquest-art.json pins, checked against its SHA-256 before the build and
+      # The companion packs and launcher icons of the Art release that
+      # ankiquest-art.json pins, from the repository it names (AnkiQuest-Art
+      # when it names none), checked against its SHA-256 before the build and
       # stored by hash in ../ankiquest-art, where BundleAnkiquestPacks looks first
       # (gradleprops ankiquestArtCache), so the build downloads no art itself.
       - mkdir -p ../ankiquest-art
       - sed -n 's/^ *"\(packs\.json\|pack-[a-z0-9_]*\.zip\|android-drawables\.zip\)":[[:space:]]*"\([0-9a-f]\{64\}\)".*/\2  \1/p' ../ankiquest-art.json > ../ankiquest-art/SHA256SUMS
-      - cd ../ankiquest-art && tag=$(sed -n 's/^ *"tag":[[:space:]]*"\(art-[0-9]*\)".*/\1/p' ../ankiquest-art.json) && while read -r sum name; do curl -fsSL --retry 3 -o "$name" "https://github.com/AnkiQuest/AnkiQuest-Art/releases/download/$tag/$name"; done < SHA256SUMS
+      - cd ../ankiquest-art && tag=$(sed -n 's/^ *"tag":[[:space:]]*"\(art-[0-9]*\)".*/\1/p' ../ankiquest-art.json) && repo=$(sed -n 's/^ *"repository":[[:space:]]*"\(AnkiQuest\/[A-Za-z0-9_-][A-Za-z0-9._-]*\)".*/\1/p' ../ankiquest-art.json) && while read -r sum name; do curl -fsSL --retry 3 -o "$name" "https://github.com/${repo:-AnkiQuest/AnkiQuest-Art}/releases/download/$tag/$name"; done < SHA256SUMS
       - cd ../ankiquest-art && sha256sum -c SHA256SUMS && while read -r sum name; do mv "$name" "$sum"; done < SHA256SUMS
     scanignore:
       - ankiquest-art
