@@ -20,6 +20,9 @@ function stepScript(name) {
     return script[1].split("\n").map(line => line.slice(10)).join("\n");
 }
 
+// The record of the shared rules release the APK was built with.
+const rulesRecord = '{\n  "tag": "rules-7",\n  "assets": {}\n}\n';
+
 // A temporary directory with synthetic signed outputs and a gh stand-in that records its arguments.
 function fakeBuild(t) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ankiquest-apk-"));
@@ -27,8 +30,12 @@ function fakeBuild(t) {
     const bin = path.join(dir, "bin");
     fs.mkdirSync(bin);
     fs.writeFileSync(path.join(bin, "gh"), "#!/bin/sh\nprintf '%s\\0' \"$@\" >> \"$GH_CAPTURE\"\n", { mode: 0o755 });
-    const apk = Buffer.from("synthetic signed universal APK");
-    fs.writeFileSync(path.join(dir, "AnkiQuest.apk"), apk);
+    // The universal APK is a zip with the shared rules record, as the build writes it.
+    const apk = path.join(dir, "apk");
+    fs.mkdirSync(path.join(apk, "assets/ankiquest"), { recursive: true });
+    fs.writeFileSync(path.join(apk, "assets/ankiquest/rules-release.json"), rulesRecord);
+    execFileSync("zip", ["-qr", "../AnkiQuest.apk", "assets"], { cwd: apk });
+    fs.rmSync(apk, { recursive: true });
     for (const abi of ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"]) {
         fs.writeFileSync(path.join(dir, "AnkiQuest-" + abi + ".apk"), "synthetic signed ABI APK");
     }
@@ -36,7 +43,7 @@ function fakeBuild(t) {
     const notes = path.join(dir, "AnkiDroid/src/main/assets/ankiquest");
     fs.mkdirSync(notes, { recursive: true });
     fs.writeFileSync(path.join(notes, "release-notes.md"), "Test release notes\n");
-    return { dir, apk };
+    return { dir };
 }
 
 // The new package's download names. AnkiDroid-Quest.apk stays with the old package's final
@@ -73,7 +80,7 @@ function runAssets(t) {
     return { dir, options, files: files[1].split("\n").filter(Boolean) };
 }
 
-test("release publishes the new download names without the legacy alias", (t) => {
+test("release publishes the new download names and the rules record without the legacy alias", (t) => {
     const { dir, options } = runAssets(t);
     const publish = stepScript("Publish release");
     execFileSync("bash", ["-euo", "pipefail", "-c", publish], options);
@@ -84,6 +91,10 @@ test("release publishes the new download names without the legacy alias", (t) =>
         assert.ok(args.slice(create).includes(name), name + " must be attached to the release");
     }
     assert.ok(!args.slice(create).includes(legacyApk), legacyApk + " must not be attached");
+
+    // The F-Droid build reads the rules tag from the record (docs/ankiquest-server-data.md, "F-Droid").
+    assert.ok(args.slice(create).includes("rules-release.json"), "rules-release.json must be attached");
+    assert.equal(fs.readFileSync(path.join(dir, "rules-release.json"), "utf8"), rulesRecord);
 });
 
 test("nightly publishes the new download names without the legacy alias", (t) => {
