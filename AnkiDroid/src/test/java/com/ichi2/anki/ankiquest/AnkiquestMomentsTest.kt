@@ -27,7 +27,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
@@ -49,15 +51,20 @@ class AnkiquestMomentsTest : RobolectricTest() {
     private val account = identity.notificationAccount
     private val prefs get() = targetContext.sharedPrefs()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     @Before
     fun signIn() {
         mockkObject(AnkiquestHomeData)
         every { AnkiquestHomeData.account(any()) } returns identity
+        AnkiquestTestPacks.useOfficial(folder.newFolder())
     }
 
     @After
     fun signOut() {
         unmockkObject(AnkiquestHomeData)
+        AnkiquestPacks.use(null)
     }
 
     private fun moment(
@@ -230,7 +237,7 @@ class AnkiquestMomentsTest : RobolectricTest() {
     fun `a moment about a companion this app draws is queued`() {
         // Bluma from the server's example, and Ankilope.
         val rows = JSONArray(example("notifications_companion"))
-        val bluma = (0 until rows.length()).map { rows.getJSONObject(it) }.first { it.optString("moment") == "companion:cow" }
+        val bluma = (0 until rows.length()).map { rows.getJSONObject(it) }.first { it.optString("moment") == "companion:bluma" }
         val ankilope = celebration(3, "companion", moment = "companion:ankilope")
         for (row in listOf(bluma, ankilope)) {
             assertEquals(Route.QUEUED, AnkiquestMoments.route(prefs, account, row, foreground = true), row.toString())
@@ -240,7 +247,7 @@ class AnkiquestMomentsTest : RobolectricTest() {
     @Test
     fun `every request names the companions this app draws`() {
         val request = AnkiquestApi.request(identity, "api/notifications/hill").build()
-        assertEquals("aki, ankilope, cow, anki_tan", request.header("X-AnkiQuest-Companion-Art"))
+        assertEquals("aki, ankilope, bluma, anki_tan", request.header("X-AnkiQuest-Companion-Art"))
     }
 
     private fun example(name: String): String =
@@ -248,9 +255,9 @@ class AnkiquestMomentsTest : RobolectricTest() {
 
     @Test
     fun `a companion moment shows the companion that joined`() {
-        assertEquals(AnkiquestCompanion.Choice.COW, AnkiquestMoments.joined(moment("companion:cow", Kind.COMPANION)))
+        assertEquals(AnkiquestCompanion.Choice.BLUMA, AnkiquestMoments.joined(moment("companion:bluma", Kind.COMPANION)))
         assertEquals(AnkiquestCompanion.Choice.ANKILOPE, AnkiquestMoments.joined(moment("companion:ankilope", Kind.COMPANION)))
-        assertEquals(R.drawable.aki_celebrate, AnkiquestMomentCard.art(moment("companion:cow", Kind.COMPANION)))
+        assertEquals(AnkiquestPose.HAPPY, AnkiquestMomentCard.art(moment("companion:bluma", Kind.COMPANION)))
 
         assertEquals(AnkiquestCompanion.Choice.ANKI_TAN, AnkiquestMoments.joined(moment("companion:anki_tan", Kind.COMPANION)))
 
@@ -383,7 +390,7 @@ class AnkiquestMomentsTest : RobolectricTest() {
         assertTrue(AnkiquestMoments.claimMinimum(targetContext, prefs, identity, server, met, NOW))
 
         val card = AnkiquestMoments.pending(prefs, account).single()
-        assertEquals(R.drawable.aki_streak_blazing, AnkiquestMomentCard.art(card))
+        assertEquals(AnkiquestPose.STREAK_BLAZING, AnkiquestMomentCard.art(card))
     }
 
     @Test

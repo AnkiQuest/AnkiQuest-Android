@@ -2,11 +2,15 @@
 
 package com.ichi2.anki.preferences
 
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
 import android.os.Looper
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE
 import androidx.core.view.children
@@ -15,6 +19,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.ankiquest.ANKILOPE
+import com.ichi2.anki.ankiquest.ANKI_TAN
 import com.ichi2.anki.ankiquest.Ankiquest
 import com.ichi2.anki.ankiquest.AnkiquestCapabilities
 import com.ichi2.anki.ankiquest.AnkiquestChibi
@@ -23,7 +29,10 @@ import com.ichi2.anki.ankiquest.AnkiquestCompanion.Choice
 import com.ichi2.anki.ankiquest.AnkiquestDebug
 import com.ichi2.anki.ankiquest.AnkiquestHomeData
 import com.ichi2.anki.ankiquest.AnkiquestMood.Mood
+import com.ichi2.anki.ankiquest.AnkiquestPacks
+import com.ichi2.anki.ankiquest.AnkiquestTestPacks
 import com.ichi2.anki.ankiquest.AnkiquestWidget
+import com.ichi2.anki.ankiquest.BLUMA
 import com.ichi2.anki.ankiquest.HomeAccountChanged
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -35,7 +44,9 @@ import io.mockk.unmockkObject
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
@@ -45,6 +56,7 @@ import org.robolectric.shadows.ShadowToast
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -95,8 +107,12 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
 
     private lateinit var controller: ActivityController<PreferencesActivity>
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     @Before
     fun prepare() {
+        AnkiquestTestPacks.useOfficial(folder.newFolder())
         AnkiDroidApp.sharedPrefs().edit {
             putString(Ankiquest.PREF_URL, "https://quest.example")
             putString(Ankiquest.PREF_USER, "member")
@@ -112,6 +128,7 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
 
     @After
     fun clearMocks() {
+        AnkiquestPacks.use(null)
         unmockkObject(AnkiquestHomeData, AnkiquestWidget, AnkiquestCapabilities)
     }
 
@@ -127,9 +144,9 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
         fragment.card("Bluma").performClick()
         idle()
 
-        assertEquals(Choice.COW, AnkiquestCompanion.choice())
+        assertEquals(Choice.BLUMA, AnkiquestCompanion.choice())
         assertEquals("Bluma", fragment.chosen())
-        coVerify { AnkiquestHomeData.saveCompanion(any(), "cow") }
+        coVerify { AnkiquestHomeData.saveCompanion(any(), "bluma") }
     }
 
     @Test
@@ -216,6 +233,28 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
         fragment.card("No companion").performClick()
         idle()
         assertFalse(fragment.status().isVisible)
+    }
+
+    @Test
+    fun `an imported companion is picked from its card`() {
+        // Regression: import counted the pack but offered no way to choose it.
+        val fragment = open()
+        val entry = fragment.requirePreference<Preference>(R.string.ankiquest_packs_import_key)
+        assertNotNull(entry.onPreferenceClickListener).onPreferenceClick(entry)
+        val request = assertNotNull(shadowOf(controller.get()).nextStartedActivityForResult)
+        val uri = "content://packs/mine.zip".toUri()
+        val pack = AnkiquestTestPacks.pack("mine", AnkiquestTestPacks.colours(Color.GREEN), name = "Mine")
+        shadowOf(targetContext.contentResolver).registerInputStream(uri, pack.inputStream())
+        shadowOf(controller.get()).receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(uri))
+        advanceRobolectricLooperUntil { AnkiquestPacks.library(targetContext).companion("mine") != null }
+        advanceRobolectricLooperUntil { fragment.cards().any { it.contentDescription == "Mine" } }
+
+        fragment.card("Mine").performClick()
+        idle()
+
+        assertEquals(Choice("mine"), AnkiquestCompanion.choice())
+        assertEquals("Mine", fragment.chosen())
+        coVerify(exactly = 0) { AnkiquestHomeData.saveCompanion(any(), "mine") }
     }
 
     private fun signIn(user: String) =
