@@ -3,4 +3,4 @@
 <!-- The launcher icons come from the pinned Art release at build time (AnkiquestArtTask). Only
      the quest build's src/quest/res uses them, so lint of other builds would call them unused. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/aki_face,@drawable/aki_icon_happy,@drawable/aki_icon_worried,@drawable/aki_icon_frozen,@drawable/aki_icon_sleepy,@drawable/anki_tan_icon,@drawable/anki_tan_icon_happy,@drawable/anki_tan_icon_worried,@drawable/anki_tan_icon_sleepy,@drawable/anki_tan_icon_mono,@drawable/ankilope_icon,@drawable/ankilope_icon_mono,@drawable/cow_icon,@drawable/cow_icon_mono" />
+    tools:keep="@drawable/aki_face,@drawable/aki_icon_happy,@drawable/aki_icon_worried,@drawable/aki_icon_frozen,@drawable/aki_icon_sleepy,@drawable/anki_tan_icon,@drawable/anki_tan_icon_happy,@drawable/anki_tan_icon_worried,@drawable/anki_tan_icon_sleepy,@drawable/anki_tan_icon_mono,@drawable/ankilope_icon,@drawable/ankilope_icon_mono,@drawable/bluma_icon,@drawable/bluma_icon_mono" />
