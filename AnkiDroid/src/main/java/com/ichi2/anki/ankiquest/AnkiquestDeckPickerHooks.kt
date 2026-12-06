@@ -11,7 +11,9 @@ import android.widget.LinearLayout
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.fragment.app.commit
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withResumed
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomnavigation.BottomNavigationView
@@ -262,7 +264,8 @@ object AnkiquestDeckPickerHooks {
      *
      * The local destination opens before any optional network work,
      * and an explicit Study action does not start a competing sync.
-     * When the deck list stays, Aki greets a player who has not met her on this device.
+     * When the deck list stays, Aki greets a player who has not met her on this device; otherwise
+     * the player may be reminded to optimize their presets.
      *
      * @return true if AnkiQuest handled startup, in which case the caller skips its own sync.
      */
@@ -271,14 +274,34 @@ object AnkiquestDeckPickerHooks {
         openReviewer: () -> Unit,
         backgroundSync: suspend () -> Unit,
     ): Boolean {
+        startRwkv(activity)
         val studyRequested = activity.intent.hasExtra(AnkiquestHomeActivity.EXTRA_STUDY_DECK)
         if (!handleEntry(activity, openReviewer)) {
             // The deck list stays in front, and upstream's intro, permission and changelog screens are done.
-            AnkiquestGreeting.offer(activity)
+            // The greeting goes first; the optimize reminder waits for a start without it.
+            if (AnkiquestGreeting.state() == AnkiquestGreeting.State.PENDING) {
+                AnkiquestGreeting.offer(activity)
+            } else {
+                AnkiquestOptimizeReminder.offer(activity)
+            }
             return false
         }
         if (!studyRequested) backgroundSync()
         return true
+    }
+
+    /**
+     * Starts a saved RWKV scheduler once the deck list is up, so the backend's read of the review
+     * history does not hold the collection before the first screen. The list is drawn with the
+     * standard counts meanwhile and redrawn with RWKV's once the backend has replayed the history.
+     */
+    private fun startRwkv(activity: DeckPicker) {
+        AnkiquestRwkv.startSaved(activity.applicationContext)
+        activity.lifecycleScope.launch {
+            activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                AnkiquestRwkv.running.collect { activity.viewModel.updateDeckList() }
+            }
+        }
     }
 
     /** Handles a Study action delivered to an already running [activity]. */

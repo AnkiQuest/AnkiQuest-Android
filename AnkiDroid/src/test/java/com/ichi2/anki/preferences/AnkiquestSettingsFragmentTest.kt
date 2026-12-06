@@ -32,10 +32,12 @@ import com.ichi2.anki.ankiquest.AnkiquestDeckSharing.Mode
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing.Setting
 import com.ichi2.anki.ankiquest.AnkiquestHomeData
 import com.ichi2.anki.ankiquest.AnkiquestNotifier
+import com.ichi2.anki.ankiquest.AnkiquestOptimizeReminder
 import com.ichi2.anki.ankiquest.AnkiquestPoll
 import com.ichi2.anki.ankiquest.AnkiquestRwkv
 import com.ichi2.anki.ankiquest.AnkiquestSharing
 import com.ichi2.anki.ankiquest.AnkiquestSubscriptions
+import com.ichi2.anki.ankiquest.AnkiquestUpdater
 import com.ichi2.anki.ankiquest.HomeAccount
 import com.ichi2.anki.ankiquest.IncomingSubscriptions
 import com.ichi2.anki.ankiquest.RwkvSwitch
@@ -65,6 +67,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val POST_NOTIFICATIONS_PERMISSION = "android.permission.POST_NOTIFICATIONS"
+private const val IDLE_TRIES = 250
+private const val IDLE_STEP_MS = 20L
 
 @RunWith(AndroidJUnit4::class)
 class AnkiquestSettingsFragmentTest : RobolectricTest() {
@@ -166,6 +170,52 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
 
             assertEquals(listOf("", "123456"), sent.map { it.code })
             assertEquals("device-token", AnkiDroidApp.sharedPrefs().getString(Ankiquest.PREF_TOKEN, null))
+        } finally {
+            unmockkObject(AnkiquestAccount)
+        }
+    }
+
+    /** How the player changes the sign-in after the server asked for a second factor. */
+    private enum class SignInChange { SERVER, USERNAME, CREATE }
+
+    @Test
+    fun `changing the server, username or create mode hides and clears the code`() {
+        AnkiquestAccountSettings.signOut(assertNotNull(HomeAccount.current()))
+        val sent = mutableListOf<AnkiquestAccount.Credentials>()
+        mockkObject(AnkiquestAccount)
+        try {
+            coEvery { AnkiquestAccount.submit(any(), any()) } answers {
+                sent += firstArg<AnkiquestAccount.Credentials>()
+                throw AnkiquestAccount.SecondFactorNeeded(AnkiquestAccount.SecondFactor.ASKED)
+            }
+            for (change in SignInChange.entries) {
+                sent.clear()
+                val fragment = open()
+                fragment.preference<Preference>(R.string.ankiquest_sign_in_key).performClick()
+                val dialog = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
+                val code = dialog.findViewById<EditText>(R.id.ankiquest_sign_in_code)!!
+                val submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                dialog.findViewById<EditText>(R.id.ankiquest_sign_in_password)!!.setText("right password")
+                submit.performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertTrue(code.isShown, "$change: the server asked for the code")
+                code.setText("123456")
+
+                // The code belonged to the account the server asked about.
+                when (change) {
+                    SignInChange.SERVER -> dialog.findViewById<EditText>(R.id.ankiquest_sign_in_server)!!.setText("https://other.example")
+                    SignInChange.USERNAME -> dialog.findViewById<EditText>(R.id.ankiquest_sign_in_user)!!.setText("someone-else")
+                    SignInChange.CREATE -> dialog.findViewById<CheckBox>(R.id.ankiquest_sign_in_create)!!.isChecked = true
+                }
+                assertFalse(code.isShown, "$change: the code field hides")
+                assertEquals("", code.text.toString(), "$change: the code is cleared")
+
+                // A code typed for the earlier account is not sent with the changed one.
+                submit.performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertEquals("", sent.last().code, "$change")
+                dialog.dismiss()
+            }
         } finally {
             unmockkObject(AnkiquestAccount)
         }
@@ -322,30 +372,57 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     }
 
     @Test
-    fun `RWKV switch is off by default and refuses to turn on without an engine`() {
+    fun `RWKV switch is off by default and refuses to turn on without a model`() {
         val rwkv = open().switch(R.string.ankiquest_rwkv_key)
-        assertFalse(rwkv.isVisible, "An unavailable scheduler must stay out of settings")
+        idle()
+        assertTrue(rwkv.isVisible)
         assertFalse(rwkv.isChecked)
         assertEquals(targetContext.getString(R.string.ankiquest_rwkv_off), rwkv.summary.toString())
 
-        // This build has no engine: the switch stays off and says why.
+        // No model is imported: the switch stays off and says why.
         rwkv.performClick()
-        idle()
+        idleUntil { rwkv.summary.toString() == targetContext.getString(R.string.ankiquest_rwkv_no_model) }
         assertFalse(rwkv.isChecked)
         assertEquals(RwkvSwitch.OFF, AnkiquestRwkv.switch())
-        assertEquals(targetContext.getString(R.string.ankiquest_rwkv_no_engine), rwkv.summary.toString())
+        assertEquals(targetContext.getString(R.string.ankiquest_rwkv_no_model), rwkv.summary.toString())
+    }
+
+    @Test
+    fun `the optimize reminder switch is its off state`() {
+        val reminder = open().switch(R.string.ankiquest_optimize_reminder_key)
+        assertTrue(reminder.isChecked)
+
+        reminder.performClick()
+        idleUntil { !reminder.isChecked }
+        assertEquals(AnkiquestOptimizeReminder.State.Off, AnkiquestOptimizeReminder.state())
+
+        reminder.performClick()
+        idleUntil { reminder.isChecked }
+        assertEquals(AnkiquestOptimizeReminder.State.On, AnkiquestOptimizeReminder.state())
+    }
+
+    @Test
+    fun `a snoozed optimize reminder shows its switch on and keeps the snooze`() {
+        AnkiquestOptimizeReminder.remember(AnkiquestOptimizeReminder.State.Snoozed(10))
+        val reminder = open().switch(R.string.ankiquest_optimize_reminder_key)
+        assertTrue(reminder.isChecked)
+        assertEquals(AnkiquestOptimizeReminder.State.Snoozed(10), AnkiquestOptimizeReminder.state())
     }
 
     @Test
     fun `a saved RWKV switch that is now blocked opens off`() {
         AnkiDroidApp.sharedPrefs().edit { putBoolean(AnkiquestRwkv.PREF_ENABLED, true) }
 
-        val rwkv = open().switch(R.string.ankiquest_rwkv_key)
-        idle()
-        assertFalse(rwkv.isVisible, "A saved switch must not expose an unavailable scheduler")
+        val fragment = open()
+        val rwkv = fragment.switch(R.string.ankiquest_rwkv_key)
+        idleUntil { !rwkv.isChecked }
         assertFalse(rwkv.isChecked)
         assertEquals(RwkvSwitch.OFF, AnkiquestRwkv.switch())
-        assertEquals(targetContext.getString(R.string.ankiquest_rwkv_no_engine), rwkv.summary.toString())
+        assertEquals(targetContext.getString(R.string.ankiquest_rwkv_no_model), rwkv.summary.toString())
+        assertEquals(
+            targetContext.getString(R.string.ankiquest_rwkv_models_none),
+            fragment.preference<Preference>(R.string.ankiquest_rwkv_models_key).summary.toString(),
+        )
     }
 
     @Test
@@ -695,6 +772,22 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     private fun undoButton(fragment: AnkiquestSettingsFragment): android.view.View? =
         fragment.requireActivity().findViewById(com.google.android.material.R.id.snackbar_action)
 
+    @Test
+    fun `update settings show only in a self-updating build`() {
+        mockkObject(AnkiquestUpdater)
+        try {
+            for (source in AnkiquestUpdater.Source.entries) {
+                every { AnkiquestUpdater.source() } returns source
+                val fragment = open()
+                val shown = source == AnkiquestUpdater.Source.GITHUB
+                assertEquals(shown, fragment.preference<ListPreference>(R.string.ankiquest_update_channel_key).isVisible, source.name)
+                assertEquals(shown, fragment.preference<Preference>(R.string.ankiquest_check_updates_key).isVisible, source.name)
+            }
+        } finally {
+            unmockkObject(AnkiquestUpdater)
+        }
+    }
+
     private fun open(): AnkiquestSettingsFragment {
         val intent = PreferencesActivity.getIntent(targetContext, AnkiquestSettingsFragment::class)
         val controller = Robolectric.buildActivity(PreferencesActivity::class.java, intent).setup()
@@ -705,6 +798,18 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    /** Idles the main looper until [condition] holds: the RWKV checks read the collection and the files off the main thread. */
+    private fun idleUntil(condition: () -> Boolean) {
+        repeat(IDLE_TRIES) {
+            idle()
+            if (condition()) {
+                return
+            }
+            Thread.sleep(IDLE_STEP_MS)
+        }
+        idle()
+    }
 
     private fun <T : Preference> AnkiquestSettingsFragment.preference(key: Int): T = findPreference(targetContext.getString(key))!!
 

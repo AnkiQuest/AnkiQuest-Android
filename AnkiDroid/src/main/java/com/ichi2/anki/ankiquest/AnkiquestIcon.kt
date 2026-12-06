@@ -29,7 +29,10 @@ import timber.log.Timber
 internal object AnkiquestIcon : DefaultLifecycleObserver {
     const val PREF_ENABLED = "ankiquestMoodIcon"
     private const val AKI = "aki"
+    private const val ANKILOPE = "ankilope"
+    private const val COW = "cow"
     private const val ANKI_TAN = "anki_tan"
+    private const val NONE = "none"
     private const val PREF_CURRENT = "ankiquestMoodIconCurrent"
     private const val PREF_LAST_PROFILE = "ankiquestMoodIconProfile"
 
@@ -58,7 +61,10 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
         SLEEPY,
     }
 
-    /** A launcher alias: one companion's face for one mood. Companions without their own faces use Aki's. */
+    /**
+     * A launcher alias: one companion's face for one mood, or the plain app icon for no companion.
+     * Unknown companions use Aki's.
+     */
     enum class Icon(
         val alias: String,
         val companion: String,
@@ -75,10 +81,17 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
         ANKI_TAN_HAPPY("AnkiquestIconAnkiTanHappy", ANKI_TAN, Mood.HAPPY),
         ANKI_TAN_WORRIED("AnkiquestIconAnkiTanWorried", ANKI_TAN, Mood.WORRIED),
         ANKI_TAN_SLEEPY("AnkiquestIconAnkiTanSleepy", ANKI_TAN, Mood.SLEEPY),
+
+        // Ankilope and Bluma (the cow) have only their faces so far.
+        ANKILOPE_DEFAULT("AnkiquestIconAnkilopeDefault", ANKILOPE, Mood.DEFAULT),
+        BLUMA_DEFAULT("AnkiquestIconBlumaDefault", COW, Mood.DEFAULT),
+
+        // No companion: AnkiDroid's own icon, which shows no character.
+        PLAIN("AnkiquestIconPlain", NONE, Mood.DEFAULT),
         ;
 
         companion object {
-            /** [companion]'s face for [mood], its default face when it has none for [mood], or Aki's. */
+            /** [companion]'s face for [mood], its default face when it has none for [mood], or Aki's for an unknown companion. */
             fun of(
                 companion: String,
                 mood: Mood,
@@ -95,26 +108,38 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
         now: Long,
     ): Mood {
         val server = AnkiquestDay.Server.profile(profile) ?: return Mood.DEFAULT
-        return mood(AnkiquestDay.judge(AnkiquestDay.carried(server, now), emptyList(), now))
+        return mood(AnkiquestDay.judge(AnkiquestDay.carried(server, now), emptyList(), now), AnkiquestMood.history(profile, now))
     }
 
     private fun ownMood(
         server: AnkiquestDay.Server?,
+        profile: JSONObject?,
         now: Long,
         prefs: SharedPreferences,
     ): Mood {
         if (server == null) return Mood.DEFAULT
-        return mood(AnkiquestDay.judgeOwn(AnkiquestDay.carried(server, now), now, prefs))
+        val day = AnkiquestDay.judgeOwn(AnkiquestDay.carried(server, now), now, prefs)
+        val current = profile?.takeIf { it.optLong("day_ends_at") == server.dayEndsAt }
+        return mood(day, AnkiquestMood.history(current, now))
     }
 
-    /** The icon for [day]'s mood, the player's own; the icon has one frozen face and none for hopeful. */
-    private fun mood(day: AnkiquestDay.Verdict?): Mood =
-        when (AnkiquestMood.today(day, 0, AnkiquestMood.Goal.OPEN)) {
+    /** The player's own [day] uses one frozen face and the default face for hopeful and almost. */
+    private fun mood(
+        day: AnkiquestDay.Verdict?,
+        history: AnkiquestMood.History,
+    ): Mood =
+        when (AnkiquestMood.today(day, history, AnkiquestMood.Goal.OPEN)) {
             AnkiquestMood.Mood.FIRE -> Mood.HAPPY
             AnkiquestMood.Mood.SAD -> Mood.WORRIED
-            AnkiquestMood.Mood.FROZEN_1, AnkiquestMood.Mood.FROZEN_2, AnkiquestMood.Mood.FROZEN_3 -> Mood.FROZEN
+            AnkiquestMood.Mood.FREEZE,
+            AnkiquestMood.Mood.FROZEN_1,
+            AnkiquestMood.Mood.FROZEN_2,
+            AnkiquestMood.Mood.FROZEN_3,
+            AnkiquestMood.Mood.THAWING,
+            -> Mood.FROZEN
             AnkiquestMood.Mood.ASLEEP -> Mood.SLEEPY
-            AnkiquestMood.Mood.HOPEFUL, AnkiquestMood.Mood.UNKNOWN -> Mood.DEFAULT
+            AnkiquestMood.Mood.NEGLECTED, AnkiquestMood.Mood.ABANDONED, AnkiquestMood.Mood.DEAD -> Mood.WORRIED
+            AnkiquestMood.Mood.HOPEFUL, AnkiquestMood.Mood.ALMOST, AnkiquestMood.Mood.UNKNOWN -> Mood.DEFAULT
         }
 
     fun enabled(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()): Boolean = prefs.getBoolean(PREF_ENABLED, true)
@@ -128,7 +153,7 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
             false
         }
 
-    /** Requests the mood for [profile], or the plain icon when off, and remembers [profile] for [showLastKnown]. */
+    /** Requests the mood for [profile], or the default face when off, and remembers [profile] for [showLastKnown]. */
     fun update(
         context: Context,
         profile: JSONObject?,
@@ -136,11 +161,11 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
         prefs: SharedPreferences = AnkiDroidApp.sharedPrefs(),
     ) {
         if (profile != null) remember(profile, prefs)
-        val mood = if (enabled(prefs)) ownMood(AnkiquestDay.Server.profile(profile), now, prefs) else Mood.DEFAULT
+        val mood = if (enabled(prefs)) ownMood(AnkiquestDay.Server.profile(profile), profile, now, prefs) else Mood.DEFAULT
         show(context, mood, prefs)
     }
 
-    /** Shows the mood, or the plain icon when off, after the setting changed outside the settings screen. */
+    /** Shows the mood, or the default face when off, after the setting changed outside the settings screen. */
     fun refresh(
         context: Context,
         now: Long,
@@ -155,7 +180,7 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
 
     /**
      * Requests the mood for the last profile without waiting for the next poll, as when the setting
-     * is turned on. Until a profile has been seen that is the plain icon.
+     * is turned on. Until a profile has been seen that is the default face.
      */
     fun showLastKnown(
         context: Context,
@@ -167,8 +192,9 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
         now: Long,
         prefs: SharedPreferences,
     ): Mood {
-        val server = AnkiquestDay.last(prefs) ?: AnkiquestDay.Server.profile(lastKnown(prefs))
-        return ownMood(server, now, prefs)
+        val profile = lastKnown(prefs)
+        val server = AnkiquestDay.last(prefs) ?: AnkiquestDay.Server.profile(profile)
+        return ownMood(server, profile, now, prefs)
     }
 
     /**
@@ -204,8 +230,13 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
                 .put("streak_state", profile.optString("streak_state"))
                 .put("day_ends_at", profile.optLong("day_ends_at"))
                 .put("goal_reached", profile.optJSONObject("goal")?.optBoolean("reached") == true)
-                // The streak widget's frozen mood needs the run of frozen days before today.
+                // The launcher and widget need the same day's history when redrawn from cache, and
+                // how yesterday ended for the night rule.
                 .put("frozen_days", AnkiquestMood.frozenRun(profile.optJSONArray("heatmap")))
+                .put("days_away", AnkiquestMood.awayRun(profile))
+                .put("yesterday", AnkiquestMood.yesterday(profile.optJSONArray("heatmap")).name.lowercase())
+                .put("freezes_enabled", profile.optBoolean("freezes_enabled"))
+                .put("stored_freezes", profile.optInt("stored_freezes"))
                 .put(
                     "goal",
                     profile.optJSONObject("goal")?.let { goal ->
@@ -323,7 +354,7 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
     internal fun current(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()): Icon? =
         Icon.entries.firstOrNull { it.name == prefs.getString(PREF_CURRENT, null) }
 
-    /** The setting that makes [icon]'s alias [on]: Aki's plain icon is enabled in the manifest, the others are not. */
+    /** The setting that makes [icon]'s alias [on]: Aki's default icon is enabled in the manifest, the others are not. */
     private fun wanted(
         icon: Icon,
         on: Boolean,

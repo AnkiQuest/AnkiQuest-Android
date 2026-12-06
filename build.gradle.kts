@@ -23,6 +23,7 @@ import kotlin.math.max
 
 // Top-level build file where you can add configuration options common to all subprojects/modules.
 plugins {
+    id("ankidroid.plugins.test-selection")
     // Use `id` to avoid classpath conflicts. Versions are pinned by buildSrc/.
     id("com.android.application") apply false
     id("com.android.library") apply false
@@ -38,6 +39,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") apply false
     alias(libs.plugins.ktlint.gradle.plugin) apply false
     alias(libs.plugins.keeper) apply false
+    alias(libs.plugins.vanniktech.maven.publish) apply false
 }
 
 registerJacocoLibraryVariants()
@@ -135,6 +137,10 @@ subprojects {
 
                 it.minHeapSize = "1g"
                 it.configureRobolectricJvm()
+
+                providers.environmentVariable("ANKIQUEST_ROBOLECTRIC_TMPDIR").orNull?.let { testTemp ->
+                    it.systemProperty("java.io.tmpdir", testTemp)
+                }
 
                 // A fork's Robolectric sandboxes each hold a copy of the Rust backend; the default 6 copies
                 // ran out on macOS, failing CardBrowserColumnTest setup. Copies are made only when needed.

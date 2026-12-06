@@ -156,6 +156,42 @@ class AnkiquestCompanionTest : RobolectricTest() {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a reimported pack of the same id and version replaces its decoded pictures`() {
+        // Regression: pictures were cached by id and version, so the replaced pack's stayed.
+        val library = AnkiquestPacks.library(targetContext)
+
+        fun install(colour: Int) = library.import(AnkiquestTestPacks.pack("mine", AnkiquestTestPacks.colours(colour)).inputStream())
+
+        fun shadow() =
+            requireNotNull(AnkiquestCompanion.silhouette(targetContext, AnkiquestPose.FACE, SIZE, Choice("mine")))
+                .let { Color.alpha(it[it.width / 2, it.height / 2]) }
+
+        install(MINE_COLOUR)
+        assertEquals(MINE_COLOUR, colour(AnkiquestPose.FACE, Choice("mine")))
+        val opaque = shadow()
+
+        val translucent = (MINE_COLOUR and 0xFFFFFF) or (0x40 shl 24)
+        install(translucent)
+        val replaced = Color.alpha(colour(AnkiquestPose.FACE, Choice("mine")))
+        assertEquals(0x40, replaced, "the picture is the reimported pack's")
+        assertTrue(shadow() < opaque, "the silhouette is the reimported pack's")
+
+        // Removed and imported again, the pack is a new copy too.
+        library.removeImported("mine")
+        assertNull(AnkiquestCompanion.bitmap(targetContext, AnkiquestPose.FACE, SIZE, Choice("mine")))
+        assertNull(AnkiquestCompanion.silhouette(targetContext, AnkiquestPose.FACE, SIZE, Choice("mine")))
+        install(MINE_COLOUR)
+        assertEquals(MINE_COLOUR, colour(AnkiquestPose.FACE, Choice("mine")))
+        assertEquals(opaque, shadow(), "the silhouette is the new copy's")
+
+        library.removeImported("mine")
+        install(translucent)
+        assertEquals(0x40, Color.alpha(colour(AnkiquestPose.FACE, Choice("mine"))))
+        assertTrue(shadow() < opaque)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a locked companion is drawn as a grey silhouette of its art`() {
         val art = requireNotNull(AnkiquestCompanion.bitmap(targetContext, AnkiquestPose.FACE, SIZE, Choice.ANKILOPE))
         val shadow = requireNotNull(AnkiquestCompanion.silhouette(targetContext, AnkiquestPose.FACE, SIZE, Choice.ANKILOPE))
@@ -178,11 +214,11 @@ class AnkiquestCompanionTest : RobolectricTest() {
 
     @Test
     fun `previews show face, fire and sad without repeating a picture`() {
-        val all = listOf(AnkiquestPose.FACE, AnkiquestPose.STREAK, AnkiquestPose.AT_RISK)
+        val all = listOf(AnkiquestPose.FACE, AnkiquestPose.STREAK, AnkiquestPose.SAD)
         assertEquals(all, AnkiquestCompanion.preview(targetContext, Choice.AKI))
 
         // Bluma's fire is her face picture, so it shows once.
-        assertEquals(listOf(AnkiquestPose.FACE, AnkiquestPose.AT_RISK), AnkiquestCompanion.preview(targetContext, Choice.COW))
+        assertEquals(listOf(AnkiquestPose.FACE, AnkiquestPose.SAD), AnkiquestCompanion.preview(targetContext, Choice.COW))
         assertEquals(emptyList(), AnkiquestCompanion.preview(targetContext, Choice("unicorn")))
     }
 
@@ -194,6 +230,23 @@ class AnkiquestCompanionTest : RobolectricTest() {
 
         // A companion newer than this app is kept; its pack may come with the next download.
         assertEquals("unicorn", AnkiquestCompanion.normalize("unicorn"))
+    }
+
+    @Test
+    fun `the compiled Anki-tan icons are credited before any pack is installed`() {
+        // Regression: the slim APK's About screen had no credit until the first download.
+        val credit = "Shigeyuki</a>"
+        AnkiquestPacks.use(AnkiquestTestPacks.library(folder.newFolder()))
+        assertEquals(1, AnkiquestPackCredits.html(targetContext).split(credit).size - 1)
+
+        // Her installed pack adds its notice, not a second credit.
+        val pack =
+            AnkiquestTestPacks.pack("anki_tan", AnkiquestTestPacks.colours(COW_COLOUR), name = "Anki-tan", notice = "Her notice")
+        AnkiquestPacks.use(AnkiquestTestPacks.library(folder.newFolder(), pack))
+        val html = AnkiquestPackCredits.html(targetContext)
+        assertEquals(1, html.split(credit).size - 1)
+        assertFalse("Companion art: Anki-tan" in html)
+        assertTrue("Her notice" in html)
     }
 
     @Test

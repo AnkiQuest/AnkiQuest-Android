@@ -73,17 +73,6 @@ async function replacechars(fileName: string): Promise<boolean> {
 }
 
 /**
- * Get file extension for the file
- *
- * @param f filename
- * @returns extension string
- */
-function fileExtFor(f: string): string {
-    if (f == "14-marketdescription") return ".txt";
-    else return ".xml";
-}
-
-/**
  * Create language resource directory in res/value dir
  *
  * @param directory name of the directory
@@ -198,17 +187,17 @@ export async function updateI18nFiles() {
             createDirIfNotExisting(valuesDirectory);
 
             // Copy localization files, mask chars and append gnu/gpl licence
-            for (const f of I18N_FILES) {
-                const fileExt = fileExtFor(f);
+            for (const filename of I18N_FILES) {
+                const { name, ext } = path.parse(filename);
                 const translatedContent = fs.readFileSync(
-                    TEMP_DIR + "/" + language + "/" + f + fileExt,
+                    path.join(TEMP_DIR, language, filename),
                     "utf-8",
                 );
                 anyError = !(await update(
                     valuesDirectory,
                     translatedContent,
-                    f,
-                    fileExt,
+                    name,
+                    ext,
                     language,
                 ));
             }

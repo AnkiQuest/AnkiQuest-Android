@@ -56,7 +56,7 @@ class AnkiquestRecordsActivityTest : RobolectricTest() {
         for (kind in AnkiquestRecords.Kind.entries) {
             assertTrue(records.hasText(records.getString(AnkiquestMeSections.recordLabel(kind))), kind.name)
         }
-        assertTrue(records.hasText(records.getString(R.string.aq_challenges_you, "Hill")), "the player's own name says so")
+        assertTrue(records.hasText(records.getString(R.string.aq_challenges_you, "hill")), "the player's own name says so")
         assertTrue(records.hasText("Cerro"))
         assertTrue(records.hasText("101 XP"))
         assertTrue(records.hasText("−70"), "how far behind the record a chaser is")
@@ -103,6 +103,22 @@ class AnkiquestRecordsActivityTest : RobolectricTest() {
     }
 
     @Test
+    fun `records unlocked by the first upload drop the line on the next load`() {
+        coEvery { AnkiquestRecords.scopes(identity) } returns listOf(AnkiquestRecords.Scope.CIRCLE, AnkiquestRecords.Scope.GLOBAL)
+        val empty = boards.map { it.copy(holders = emptyList()) }
+        coEvery { AnkiquestRecords.records(identity, any()) } returns AnkiquestRecords.Records(empty, AnkiquestLock.UPLOAD_FIRST)
+        val records = launch()
+        assertTrue(records.hasText(records.getString(R.string.aq_upload_first)))
+
+        // The upload reached the server, which now lists everyone's records.
+        coEvery { AnkiquestRecords.records(identity, any()) } returns AnkiquestRecords.Records(boards)
+        records.click(records.getString(R.string.aq_records_scope_global))
+
+        assertFalse(records.hasText(records.getString(R.string.aq_upload_first)))
+        assertTrue(records.hasText("Cerro"))
+    }
+
+    @Test
     fun `the boards can show everyone or one group`() {
         coEvery { AnkiquestRecords.scopes(identity) } returns
             listOf(AnkiquestRecords.Scope.CIRCLE, AnkiquestRecords.Scope.GLOBAL, club)
@@ -124,7 +140,7 @@ class AnkiquestRecordsActivityTest : RobolectricTest() {
         val records = launch()
         records.click("Spanish club")
         assertFalse(records.hasText(records.getString(R.string.aq_home_auth)))
-        assertTrue(records.hasText(records.getString(R.string.aq_challenges_you, "Hill")))
+        assertTrue(records.hasText(records.getString(R.string.aq_challenges_you, "hill")))
         coVerify { AnkiquestRecords.records(identity, null) }
     }
 

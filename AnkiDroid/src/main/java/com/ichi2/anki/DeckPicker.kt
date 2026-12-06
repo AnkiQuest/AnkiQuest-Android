@@ -863,7 +863,6 @@ open class DeckPicker :
 
         fun onDeckCountsChanged(unit: Unit) {
             updateDeckList()
-            tryShowStudyOptionsPanel()
         }
 
         fun onDestinationChanged(destination: Destination) {
@@ -995,10 +994,17 @@ open class DeckPicker :
             scrollToFocusedDeck()
         }
 
-        fun onDecksReloaded(param: Unit) {
+        fun onDecksReloaded(focusedDeckChanged: Boolean) {
             hideProgressBar()
             // TODO: Refresh deck metadata in the reminder pane
-            fragment?.refreshInterface()
+            // A changed selection already refreshes the panel via onFocusedDeckChanged.
+            if (!focusedDeckChanged) fragment?.refreshInterface()
+        }
+
+        fun onCreatedDeckSelected(param: Unit) {
+            updateDeckList()
+            tryShowStudyOptionsPanel()
+            invalidateOptionsMenu()
         }
 
         fun onStartupResponse(response: StartupResponse) {
@@ -1072,6 +1078,7 @@ open class DeckPicker :
         viewModel.flowOfFocusedDeck.collectInLifecycle(::onFocusedDeckChanged)
         viewModel.flowOfResizingDividerVisible.collectInLifecycle(::onResizingDividerVisibilityChanged)
         viewModel.flowOfDecksReloaded.collectInLifecycle(::onDecksReloaded)
+        viewModel.flowOfCreatedDeckSelected.collectInLifecycle(::onCreatedDeckSelected)
         viewModel.flowOfStartupResponse.filterNotNull().collectInLifecycle(::onStartupResponse)
         viewModel.flowOfShowContextMenu.collectInLifecycle(::showDeckPickerContextMenu)
         viewModel.flowOfShowRightClickContextMenu.collectInLifecycle(::showDeckPickerRightClickContextMenu)
@@ -2359,12 +2366,12 @@ open class DeckPicker :
         val study =
             withCol {
                 decks.select(did)
+                viewModel.focusedDeck = did
                 currentDeckStudyState()
             }
         deckListAdapter.updateSelectedDeck(did)
         // Also forget the last deck used by the Browser
         CardBrowser.clearLastDeckId()
-        viewModel.focusedDeck = did
 
         if (study.availability == StudyAvailability.CardsAvailable) {
             openReviewerOrStudyOptions(selectionType)
@@ -2475,13 +2482,7 @@ open class DeckPicker :
      * [StudyOptionsFragment] panel follow the new deck instead of the previously current deck, which
      * is often the hidden Default deck.
      */
-    private fun onDeckCreated(deckId: DeckId) =
-        launchCatchingTask {
-            viewModel.selectDeck(deckId).join()
-            updateDeckList()
-            tryShowStudyOptionsPanel()
-            invalidateOptionsMenu()
-        }
+    private fun onDeckCreated(deckId: DeckId) = viewModel.selectCreatedDeck(deckId)
 
     /**
      * Deletes the provided deck, child decks, and all cards inside.

@@ -173,11 +173,28 @@ internal object AnkiquestPacks {
  * for the About screen. Imported packs are a player's own files, so their text is escaped.
  */
 internal object AnkiquestPackCredits {
+    /** The official companion whose launcher icons every APK compiles. */
+    private const val ANKI_TAN = "anki_tan"
+
     /** One HTML line per companion, with its licence notice under it, each ending in a line break. */
-    fun html(context: Context): String =
-        AnkiquestPacks.library(context).companions().joinToString("") { pack ->
-            lines(pack.info) { name, credit, licence -> context.getString(R.string.ankiquest_about_companion, name, credit, licence) }
-        }
+    fun html(context: Context): String {
+        // Every APK compiles Anki-tan's launcher icons, so her credit never waits for a pack.
+        val ankiTan =
+            context.getString(
+                R.string.ankiquest_about_anki_tan,
+                context.getString(R.string.ankiquest_link_anki_tan),
+                context.getString(R.string.ankiquest_link_shigeyuki),
+                context.getString(R.string.ankiquest_link_cc_by_sa),
+            )
+        val packs =
+            AnkiquestPacks.library(context).companions().joinToString("") { pack ->
+                if (pack.info.id == ANKI_TAN && pack.origin != PackOrigin.IMPORTED) {
+                    return@joinToString notice(pack.info) + "<br>"
+                }
+                lines(pack.info) { name, credit, licence -> context.getString(R.string.ankiquest_about_companion, name, credit, licence) }
+            }
+        return "$ankiTan<br>$packs"
+    }
 
     /** [info]'s credit line, worded by [line] from its escaped name, credit and licence, then its notice. */
     fun lines(
@@ -185,14 +202,16 @@ internal object AnkiquestPackCredits {
         line: (String, String, String) -> String,
     ): String {
         val credit = line(escape(info.name), escape(info.credit), escape(info.licence))
-        val notice =
-            info.notice
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { "<br>" + escape(it).replace("\n", "<br>") }
-                .orEmpty()
-        return "$credit$notice<br>"
+        return "$credit${notice(info)}<br>"
     }
+
+    /** [info]'s licence notice on lines of its own, escaped; empty without one. */
+    private fun notice(info: PackInfo): String =
+        info.notice
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { "<br>" + escape(it).replace("\n", "<br>") }
+            .orEmpty()
 
     private fun escape(text: String): String = text.htmlEncode()
 }
@@ -258,16 +277,16 @@ internal class AssetPackFolder(
     private val assets: AssetManager,
     private val root: String,
 ) : PackFolder {
-    override fun ids(): List<String> =
-        try {
-            assets
-                .list(root)
-                .orEmpty()
-                .filter { PackFormat.validId(it) }
-                .sorted()
-        } catch (e: IOException) {
+    /** The index names the packs: listing assets answers folders or files depending on the platform. */
+    override fun ids(): List<String> {
+        val bytes = index() ?: return emptyList()
+        return try {
+            PackIndex.parse(bytes.decodeToString()).companions.map { it.id }
+        } catch (e: PackRefused) {
+            Timber.w(e, "AnkiQuest bundled pack index refused")
             emptyList()
         }
+    }
 
     override fun read(
         id: String,
