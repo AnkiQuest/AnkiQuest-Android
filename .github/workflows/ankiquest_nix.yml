@@ -3,7 +3,7 @@ name: ankiquest Nix
 # Builds and tests through the flake's dev shell inside the nixos/nix image.
 # That image has no /lib64 loader or /usr/lib, like NixOS, so anything Gradle
 # downloads that only runs on a usual Linux fails here as it would there.
-# The steps are AnkiQuest/Dev's shared nix-check.yml.
+# The steps are AnkiQuest/Infra's shared nix-check.yml.
 on:
   workflow_dispatch:
   pull_request:
@@ -37,10 +37,10 @@ concurrency:
 # No setup-gradle cache here: this only runs when Gradle files change, and those changes
 # change the cache key, so a cache would always miss.
 jobs:
-  # AnkiQuest/Dev's shared Nix check. Every command runs in the nixos/nix image.
+  # AnkiQuest/Infra's shared Nix check. Every command runs in the nixos/nix image.
   nixos:
     name: Build and test in the dev shell
-    uses: AnkiQuest/Dev/.github/workflows/nix-check.yml@master
+    uses: AnkiQuest/Infra/.github/workflows/nix-check.yml@master
     with:
       image: nixos/nix
       free-disk-space: true
