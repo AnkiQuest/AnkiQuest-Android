@@ -49,7 +49,7 @@ class AnkiquestIconAliasTest {
         val cases =
             listOf(
                 Triple("ankilope", "AnkiquestIconAnkilopeDefault", "ankilope_launcher"),
-                Triple("cow", "AnkiquestIconBlumaDefault", "cow_launcher"),
+                Triple("bluma", "AnkiquestIconBlumaDefault", "bluma_launcher"),
                 Triple("none", "AnkiquestIconPlain", plainIcon()),
                 Triple(AKI, "AnkiquestIconDefault", "ankiquest_launcher"),
             )
