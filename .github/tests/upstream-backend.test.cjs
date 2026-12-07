@@ -8,9 +8,11 @@ const test = require("node:test");
 // AnkiQuest-Android uses only org.ankiquest backend artifacts, never upstream's.
 const UPSTREAM_BACKEND_GROUP = "io.github.david-allison";
 
-// Files that name the group to reject it: this test and the Gradle resolution guard.
+// Files that name the group to reject it: this test, the Gradle resolution guard and
+// AGENTS.md, whose rules forbid the group. AGENTS.md comes from AnkiQuest/Agents.
 const GUARDS = [
     ".github/tests/upstream-backend.test.cjs",
+    "AGENTS.md",
     "buildSrc/src/main/kotlin/com/ichi2/anki/gradle/UpstreamBackendGuard.kt",
 ];
 

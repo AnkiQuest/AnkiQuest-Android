@@ -121,6 +121,19 @@ class AnkiquestFeedTest {
     }
 
     @Test
+    fun `a missing null or blank note adds nothing to a share`() {
+        val row = JSONObject().put("id", 1).put("kind", "share").put("body", "A caption")
+        for (value in listOf(null, JSONObject.NULL, "", " \t\n ")) {
+            row.put("note", value)
+            val item = requireNotNull(AnkiquestFeed.item(row))
+            assertEquals("A caption", item.text)
+            assertNull(item.note)
+        }
+        row.put("kind", "message").put("note", "Unused field")
+        assertNull(requireNotNull(AnkiquestFeed.item(row)).note)
+    }
+
+    @Test
     fun `rows without a usable id are skipped`() {
         val page =
             AnkiquestFeed.parsePage(

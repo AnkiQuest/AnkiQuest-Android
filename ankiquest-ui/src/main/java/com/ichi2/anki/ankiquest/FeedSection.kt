@@ -364,6 +364,7 @@ internal class FeedSection(
         views.text(panel, if (unread) getString(R.string.aq_feed_time_unread, time) else time, small = true)
         item.replyTo?.let { (title, body) -> quote(panel, title, body) }
         item.text?.let { views.text(panel, it) }
+        item.note?.let { views.text(panel, it) }
         account?.let { AnkiquestFeed.image(it, item) }?.let { url -> pictures[url] }?.let { picture ->
             panel.addView(
                 ImageView(this).apply {

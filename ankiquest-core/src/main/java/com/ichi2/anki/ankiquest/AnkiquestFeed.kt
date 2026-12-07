@@ -47,6 +47,8 @@ object AnkiquestFeed {
         val reacted: Boolean,
         /** The group a `group_invite` row invites the player to. */
         val group: Long? = null,
+        /** The sender's optional note on this share. */
+        val note: String? = null,
     ) {
         val unread: Boolean get() = readAt == null
 
@@ -54,16 +56,16 @@ object AnkiquestFeed {
         val invitation: Long? get() = group.takeIf { kind == GROUP_INVITE && actionRequired }
 
         /** A friend's win or deck completion, which can be cheered once. */
-        val cheerable: Boolean get() = sender.isNotEmpty() && (kind == "share" || kind == "completion")
+        val cheerable: Boolean get() = sender.isNotEmpty() && (kind == SHARE || kind == COMPLETION)
 
         /** A row from a person that has no reply yet; challenge news is answered on the goal itself. */
         val answerable: Boolean get() = sender.isNotEmpty() && !replied && challengeId == null
 
         /** The heading: a cheer names what was cheered, everything else its title. */
-        val heading: String get() = if (kind == "reaction" && body.isNotEmpty()) "$title: $body" else title
+        val heading: String get() = if (kind == REACTION && body.isNotEmpty()) "$title: $body" else title
 
         /** The body under the heading; a cheer has already said it there. */
-        val text: String? get() = body.takeIf { it.isNotEmpty() && kind != "reaction" }
+        val text: String? get() = body.takeIf { it.isNotEmpty() && kind != REACTION }
     }
 
     data class Page(
@@ -94,6 +96,10 @@ object AnkiquestFeed {
 
     /** A row inviting the player to a group, answered with [AnkiquestSocial.Change.AcceptInvite] or [AnkiquestSocial.Change.DeclineInvite]. */
     const val GROUP_INVITE = "group_invite"
+
+    private const val SHARE = "share"
+    private const val COMPLETION = "completion"
+    private const val REACTION = "reaction"
 
     /** The most ids `POST /api/activity/{user}/read` accepts at once. */
     private const val READ_BATCH = 200
@@ -297,7 +303,9 @@ object AnkiquestFeed {
         account: HomeAccount,
         item: Item,
     ): String? {
-        if (item.kind != "share") return null
+        if (item.kind != SHARE) {
+            return null
+        }
         val url = item.image?.toHttpUrlOrNull() ?: return null
         val server = account.server.toHttpUrlOrNull() ?: return null
         val same = url.scheme == server.scheme && url.host == server.host && url.port == server.port
@@ -329,6 +337,7 @@ object AnkiquestFeed {
     /** One row, or null for a row without a usable id. */
     fun item(json: JSONObject): Item? {
         val id = json.positive("id") ?: return null
+        val kind = json.text("kind")
         val replyTo =
             json.optJSONObject("reply_to")?.let { original ->
                 original.text("title") to original.text("body")
@@ -340,7 +349,7 @@ object AnkiquestFeed {
             createdAt = json.optLong("created_at"),
             sender = json.text("sender"),
             replied = json.optBoolean("replied"),
-            kind = json.text("kind"),
+            kind = kind,
             readAt = json.positive("read_at"),
             challengeId = json.positive("challenge_id"),
             actionRequired = json.optBoolean("action_required"),
@@ -348,6 +357,7 @@ object AnkiquestFeed {
             image = json.text("image").ifEmpty { null },
             reacted = json.optBoolean("reacted"),
             group = json.positive("group"),
+            note = json.text("note").takeIf { kind == SHARE && it.isNotBlank() },
         )
     }
 

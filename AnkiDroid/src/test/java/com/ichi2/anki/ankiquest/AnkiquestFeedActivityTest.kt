@@ -85,6 +85,41 @@ class AnkiquestFeedActivityTest : RobolectricTest() {
     }
 
     @Test
+    fun `a received share shows the friend's note once below the original caption`() {
+        val recipient = identity.copy(user = "cerro")
+        val recording = assertNotNull(javaClass.classLoader?.getResource("ankiquest-api/activity_share_note.json"))
+        val response = JSONObject(recording.readText(Charsets.UTF_8))
+        val share = response.getJSONArray("items").getJSONObject(0)
+        every { AnkiquestHomeData.account(any()) } returns recipient
+        coEvery { AnkiquestFeed.page(recipient, any(), any(), any()) } returns AnkiquestFeed.parsePage(response)
+
+        val feed = launch(recipient.notificationAccount)
+        val caption = share.getString("body")
+        val note = share.getString("note")
+        val row = feed.views<TextView>().single { it.text.toString() == caption }.parent as View
+        val texts =
+            row.allViews
+                .filterIsInstance<TextView>()
+                .map { it.text.toString() }
+                .toList()
+        assertEquals(1, texts.count { it == note })
+        assertEquals(texts.indexOf(caption) + 1, texts.indexOf(note))
+        coVerify(exactly = 1) { AnkiquestFeed.page(recipient, any(), any(), any()) }
+
+        every { AnkiquestHomeData.account(any()) } returns identity
+        val other = launch(recipient.notificationAccount)
+        assertTrue(other.hasText(other.getString(R.string.aq_home_account_route_changed)))
+        assertFalse(other.hasText(note))
+
+        every { AnkiquestHomeData.account(any()) } returns recipient
+        share.remove("note")
+        coEvery { AnkiquestFeed.page(recipient, any(), any(), any()) } returns AnkiquestFeed.parsePage(response)
+        val withoutNote = launch(recipient.notificationAccount)
+        assertTrue(withoutNote.hasText(caption))
+        assertFalse(withoutNote.hasText(note))
+    }
+
+    @Test
     fun `a locked feed asks to study and sync instead of saying all caught up`() {
         coEvery { AnkiquestFeed.page(identity, any(), any(), any()) } returns
             page.copy(items = emptyList(), attention = emptyList(), lock = AnkiquestLock.UPLOAD_FIRST)
