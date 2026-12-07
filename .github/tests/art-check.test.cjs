@@ -161,8 +161,8 @@ test("this repository commits no companion picture", () => {
     assert.deepEqual(art.committed(root), []);
 });
 
-test("the app build unpacks the pinned drawables into generated resources", () => {
-    const build = fs.readFileSync(path.join(root, "AnkiDroid/build.gradle.kts"), "utf8");
+test("the UI module's build unpacks the pinned drawables into generated resources", () => {
+    const build = fs.readFileSync(path.join(root, "ankiquest-ui/build.gradle.kts"), "utf8");
     assert.match(build, /tasks\.register<AnkiquestArtTask>/);
     assert.match(build, /variant\.sources\.res\?\.addGeneratedSourceDirectory\(art, AnkiquestArtTask::resDir\)/);
     assert.match(build, /gradleProperty\("ankiquestArtCache"\)/);
