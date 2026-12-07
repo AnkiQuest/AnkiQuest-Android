@@ -23,7 +23,7 @@ To test against a server change before it reaches `master`:
 ```sh
 node .github/ankiquest_server_data.cjs fetch --ref <branch, tag or full commit SHA>
 node .github/ankiquest_server_data.cjs fetch ../AnkiQuest-Server   # a local checkout
-./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'com.ichi2.anki.ankiquest.AnkiquestApiContractTest'
+./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'org.ankiquest.AnkiquestApiContractTest'
 ```
 
 The API contract workflow takes the same ref as its optional `server_ref`
