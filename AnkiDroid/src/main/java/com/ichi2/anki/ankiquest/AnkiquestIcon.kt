@@ -30,7 +30,7 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
     const val PREF_ENABLED = "ankiquestMoodIcon"
     private const val AKI = "aki"
     private const val ANKILOPE = "ankilope"
-    private const val COW = "cow"
+    private const val BLUMA = "bluma"
     private const val ANKI_TAN = "anki_tan"
     private const val NONE = "none"
     private const val PREF_CURRENT = "ankiquestMoodIconCurrent"
@@ -82,9 +82,9 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
         ANKI_TAN_WORRIED("AnkiquestIconAnkiTanWorried", ANKI_TAN, Mood.WORRIED),
         ANKI_TAN_SLEEPY("AnkiquestIconAnkiTanSleepy", ANKI_TAN, Mood.SLEEPY),
 
-        // Ankilope and Bluma (the cow) have only their faces so far.
+        // Ankilope and Bluma have only their faces so far.
         ANKILOPE_DEFAULT("AnkiquestIconAnkilopeDefault", ANKILOPE, Mood.DEFAULT),
-        BLUMA_DEFAULT("AnkiquestIconBlumaDefault", COW, Mood.DEFAULT),
+        BLUMA_DEFAULT("AnkiquestIconBlumaDefault", BLUMA, Mood.DEFAULT),
 
         // No companion: AnkiDroid's own icon, which shows no character.
         PLAIN("AnkiquestIconPlain", NONE, Mood.DEFAULT),
