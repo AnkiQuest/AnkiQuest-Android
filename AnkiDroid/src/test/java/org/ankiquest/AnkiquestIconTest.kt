@@ -91,8 +91,8 @@ class AnkiquestIconTest : RobolectricTest() {
 
     @Test
     fun `every companion shows its own icon`() {
-        // Ankilope and Bluma (the cow) showed Aki's faces (#313); no companion shows no one's.
-        for (companion in listOf("ankilope", "cow", "none")) {
+        // Ankilope and Bluma showed Aki's faces (#313); no companion shows no one's.
+        for (companion in listOf("ankilope", "bluma", "none")) {
             for (mood in Mood.entries) {
                 assertEquals(companion, Icon.of(companion, mood).companion, "$companion, ${mood.name}")
             }
