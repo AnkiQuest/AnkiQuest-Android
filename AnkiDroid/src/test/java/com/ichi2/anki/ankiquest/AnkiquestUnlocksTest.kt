@@ -178,7 +178,7 @@ class AnkiquestUnlocksTest : RobolectricTest() {
 
     @Test
     fun `Aki and no companion are always free`() {
-        for (found in listOf(null, Found.NONE, Found(setOf(Choice.COW.id), mapOf(Choice.ANKILOPE to progress(Choice.ANKILOPE, 2))))) {
+        for (found in listOf(null, Found.NONE, Found(setOf(Choice.BLUMA.id), mapOf(Choice.ANKILOPE to progress(Choice.ANKILOPE, 2))))) {
             assertEquals(Offer.Free, AnkiquestUnlocks.offer(Choice.AKI, found, Choice.NONE))
             assertEquals(Offer.Free, AnkiquestUnlocks.offer(Choice.NONE, found, Choice.AKI))
         }
@@ -187,11 +187,11 @@ class AnkiquestUnlocksTest : RobolectricTest() {
     @Test
     fun `a companion with progress is locked with its condition`() {
         val level = progress(Choice.ANKILOPE, 2)
-        val hours = progress(Choice.COW, 3)
-        val found = Found(emptySet(), mapOf(Choice.ANKILOPE to level, Choice.COW to hours))
+        val hours = progress(Choice.BLUMA, 3)
+        val found = Found(emptySet(), mapOf(Choice.ANKILOPE to level, Choice.BLUMA to hours))
 
         assertEquals(Offer.Locked(level), AnkiquestUnlocks.offer(Choice.ANKILOPE, found, Choice.AKI))
-        assertEquals(Offer.Locked(hours), AnkiquestUnlocks.offer(Choice.COW, found, Choice.AKI))
+        assertEquals(Offer.Locked(hours), AnkiquestUnlocks.offer(Choice.BLUMA, found, Choice.AKI))
         assertEquals(Milestone.LEVEL, level.milestone)
         assertEquals(Milestone.STUDY_HOURS, hours.milestone)
     }
@@ -205,16 +205,16 @@ class AnkiquestUnlocksTest : RobolectricTest() {
         val unlocked = Found(setOf(ANKI_TAN), emptyMap())
         assertEquals(Offer.Unlocked, AnkiquestUnlocks.offer(Choice.ANKI_TAN, unlocked, Choice.AKI))
 
-        // Like the cow, released servers never offered her.
+        // Like Bluma, released servers never offered her.
         assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.ANKI_TAN, Found.NONE, Choice.AKI))
         assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.ANKI_TAN, null, Choice.AKI))
     }
 
     @Test
     fun `an unlocked companion can be chosen`() {
-        val found = Found(setOf(Choice.ANKILOPE.id, Choice.COW.id), emptyMap())
+        val found = Found(setOf(Choice.ANKILOPE.id, Choice.BLUMA.id), emptyMap())
         assertEquals(Offer.Unlocked, AnkiquestUnlocks.offer(Choice.ANKILOPE, found, Choice.AKI))
-        assertEquals(Offer.Unlocked, AnkiquestUnlocks.offer(Choice.COW, found, Choice.AKI))
+        assertEquals(Offer.Unlocked, AnkiquestUnlocks.offer(Choice.BLUMA, found, Choice.AKI))
     }
 
     @Test
@@ -227,14 +227,14 @@ class AnkiquestUnlocksTest : RobolectricTest() {
     @Test
     fun `earned companions without progress stay hidden until unlocked`() {
         assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.ANKILOPE, Found.NONE, Choice.AKI))
-        assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.COW, Found.NONE, Choice.AKI))
-        assertEquals(Offer.Unlocked, AnkiquestUnlocks.offer(Choice.COW, Found(setOf(Choice.COW.id), emptyMap()), Choice.AKI))
+        assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.BLUMA, Found.NONE, Choice.AKI))
+        assertEquals(Offer.Unlocked, AnkiquestUnlocks.offer(Choice.BLUMA, Found(setOf(Choice.BLUMA.id), emptyMap()), Choice.AKI))
     }
 
     @Test
     fun `earned companions stay hidden until the server answers`() {
         assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.ANKILOPE, null, Choice.AKI))
-        assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.COW, null, Choice.AKI))
+        assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(Choice.BLUMA, null, Choice.AKI))
         assertNull(AnkiquestUnlocks.found(account))
         assertEquals(listOf(Choice.AKI, Choice.NONE), AnkiquestCompanion.offers(account, Choice.AKI).keys.toList())
     }
@@ -243,7 +243,7 @@ class AnkiquestUnlocksTest : RobolectricTest() {
     fun `the picker shows the server's unlocks and progress in order`() =
         runBlocking {
             serverHas(UNLOCKS, MILESTONES)
-            unlocks = setOf(Choice.COW.id)
+            unlocks = setOf(Choice.BLUMA.id)
             reached = 2
 
             AnkiquestUnlocks.sync(account)
@@ -252,14 +252,14 @@ class AnkiquestUnlocksTest : RobolectricTest() {
                 mapOf(
                     Choice.AKI to Offer.Free,
                     Choice.ANKILOPE to Offer.Locked(progress(Choice.ANKILOPE, 2)),
-                    Choice.COW to Offer.Unlocked,
+                    Choice.BLUMA to Offer.Unlocked,
                     Choice.ANKI_TAN to Offer.Locked(progress(Choice.ANKI_TAN, 2)),
                     Choice.NONE to Offer.Free,
                 ),
                 AnkiquestCompanion.offers(account, Choice.AKI),
             )
             assertEquals(
-                listOf(Choice.AKI, Choice.ANKILOPE, Choice.COW, Choice.ANKI_TAN, Choice.NONE),
+                listOf(Choice.AKI, Choice.ANKILOPE, Choice.BLUMA, Choice.ANKI_TAN, Choice.NONE),
                 AnkiquestCompanion.offers(account, Choice.AKI).keys.toList(),
             )
             assertTrue(requests.none { it.startsWith("POST /api/unlocks") }, "$requests")
@@ -269,16 +269,16 @@ class AnkiquestUnlocksTest : RobolectricTest() {
     fun `unlocks belong to the account`() =
         runBlocking {
             serverHas(UNLOCKS, MILESTONES)
-            unlocks = setOf(Choice.COW.id)
+            unlocks = setOf(Choice.BLUMA.id)
             AnkiquestUnlocks.sync(account)
-            assertEquals(setOf(Choice.COW), AnkiquestUnlocks.found(account)?.unlocks)
+            assertEquals(setOf(Choice.BLUMA), AnkiquestUnlocks.found(account)?.unlocks)
 
             assertNull(AnkiquestUnlocks.found(signIn("other")))
 
             // Signing in again with a new token keeps them: they belong to the player, not the token.
             AnkiDroidApp.sharedPrefs().edit(commit = true) { putString(AnkiquestPreferences.PREF_USER, "cerro") }
             AnkiDroidApp.sharedPrefs().edit(commit = true) { putString(AnkiquestPreferences.PREF_TOKEN, "renewed") }
-            assertEquals(setOf(Choice.COW), AnkiquestUnlocks.found(requireNotNull(HomeAccount.current()))?.unlocks)
+            assertEquals(setOf(Choice.BLUMA), AnkiquestUnlocks.found(requireNotNull(HomeAccount.current()))?.unlocks)
         }
 
     @Test
@@ -309,39 +309,39 @@ class AnkiquestUnlocksTest : RobolectricTest() {
     fun `an unlock and a choice from another device arrive without settings sync`() =
         runBlocking {
             serverHas(UNLOCKS, MILESTONES)
-            unlocks = setOf(Choice.COW.id)
-            companion = Choice.COW.id
+            unlocks = setOf(Choice.BLUMA.id)
+            companion = Choice.BLUMA.id
 
             assertTrue(AnkiquestCompanion.refresh(account))
 
-            assertEquals(Choice.COW, AnkiquestCompanion.choice())
-            assertEquals(Offer.Unlocked, AnkiquestCompanion.offers(account, Choice.COW)[Choice.COW])
+            assertEquals(Choice.BLUMA, AnkiquestCompanion.choice())
+            assertEquals(Offer.Unlocked, AnkiquestCompanion.offers(account, Choice.BLUMA)[Choice.BLUMA])
             assertTrue(requests.none { it.startsWith("POST") }, "$requests")
         }
 
     @Test
-    fun `an unlocked cow is saved on the server`() =
+    fun `an unlocked Bluma is saved on the server`() =
         runBlocking {
             serverHas(UNLOCKS, MILESTONES)
-            unlocks = setOf(Choice.COW.id)
+            unlocks = setOf(Choice.BLUMA.id)
 
-            assertEquals(Choice.COW, AnkiquestCompanion.choose(account, Choice.COW))
+            assertEquals(Choice.BLUMA, AnkiquestCompanion.choose(account, Choice.BLUMA))
 
-            assertEquals("cow", companion)
-            assertEquals(Choice.COW, AnkiquestCompanion.choice())
+            assertEquals("bluma", companion)
+            assertEquals(Choice.BLUMA, AnkiquestCompanion.choice())
         }
 
     @Test
     fun `unlocks that are not choices here are kept by id`() =
         runBlocking {
             serverHas(UNLOCKS, MILESTONES)
-            unlocks = setOf(Choice.COW.id, ANKI_TAN, ANKI_TAN_CHIBI)
+            unlocks = setOf(Choice.BLUMA.id, ANKI_TAN, ANKI_TAN_CHIBI)
 
             AnkiquestUnlocks.sync(account)
 
             val found = assertNotNull(AnkiquestUnlocks.found(account))
-            assertEquals(setOf(Choice.COW, Choice.ANKI_TAN), found.unlocks)
-            assertEquals(setOf(Choice.COW.id, ANKI_TAN, ANKI_TAN_CHIBI), found.ids)
+            assertEquals(setOf(Choice.BLUMA, Choice.ANKI_TAN), found.unlocks)
+            assertEquals(setOf(Choice.BLUMA.id, ANKI_TAN, ANKI_TAN_CHIBI), found.ids)
         }
 
     @Test

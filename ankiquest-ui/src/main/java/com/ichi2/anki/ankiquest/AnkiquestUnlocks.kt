@@ -8,7 +8,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Companions earned at milestones: Ankilope at a level, the cow (Bluma) by hours of study, Anki-tan
+ * Companions earned at milestones: Ankilope at a level, Bluma by hours of study, Anki-tan
  * by a streak. The server decides and keeps every unlock per account (`GET /api/unlocks/{user}`);
  * the app shows what it last answered. They are not settings: the settings-sync switch does not apply. The
  * conditions are the shared fixture `tests/fixtures/companion_unlock.json` in AnkiQuest-Server.
@@ -17,7 +17,7 @@ object AnkiquestUnlocks {
     private const val PREF_UNLOCKS = "ankiquestUnlocks"
 
     /** Companions earned at a milestone. */
-    private val EARNED = setOf(Choice.ANKILOPE, Choice.COW, Choice.ANKI_TAN)
+    private val EARNED = setOf(Choice.ANKILOPE, Choice.BLUMA, Choice.ANKI_TAN)
 
     /** What a milestone counts; [id] is the fixture's and the server's `kind`. */
     enum class Milestone(

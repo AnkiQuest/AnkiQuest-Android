@@ -93,10 +93,10 @@ class AnkiquestCompanionArtTest : RobolectricTest() {
     @Test
     fun `missing core poses and extensions show their poses json fallback`() {
         // Bluma has every core pose and no extension yet.
-        assertEquals(AnkiquestR.drawable.bluma_streak, AnkiquestCompanion.art(AnkiquestPose.STREAK_LEGEND, Choice.COW))
-        assertEquals(AnkiquestR.drawable.bluma_happy, AnkiquestCompanion.art(AnkiquestPose.WINNER, Choice.COW))
-        assertEquals(AnkiquestR.drawable.bluma_frozen, AnkiquestCompanion.art(AnkiquestPose.FROZEN_3, Choice.COW))
-        assertEquals(AnkiquestR.drawable.bluma_neglected, AnkiquestCompanion.art(AnkiquestPose.DEAD, Choice.COW))
+        assertEquals(AnkiquestR.drawable.bluma_streak, AnkiquestCompanion.art(AnkiquestPose.STREAK_LEGEND, Choice.BLUMA))
+        assertEquals(AnkiquestR.drawable.bluma_happy, AnkiquestCompanion.art(AnkiquestPose.WINNER, Choice.BLUMA))
+        assertEquals(AnkiquestR.drawable.bluma_frozen, AnkiquestCompanion.art(AnkiquestPose.FROZEN_3, Choice.BLUMA))
+        assertEquals(AnkiquestR.drawable.bluma_neglected, AnkiquestCompanion.art(AnkiquestPose.DEAD, Choice.BLUMA))
 
         // Anki-tan's welcome is her hopeful master; her other extensions fall back.
         assertEquals(AnkiquestR.drawable.anki_tan_hopeful, AnkiquestCompanion.art(AnkiquestPose.WELCOME, Choice.ANKI_TAN))
@@ -110,12 +110,12 @@ class AnkiquestCompanionArtTest : RobolectricTest() {
         /** Every companion with art, as the picker lists them. */
         val drawn = Choice.entries - Choice.NONE
 
-        /** Each companion's drawable prefix, as AnkiQuest-Art's exporter names them; Bluma's id is `cow`. */
+        /** Each companion's drawable prefix, as AnkiQuest-Art's exporter names them. */
         val prefixes =
             mapOf(
                 Choice.AKI to "aki_",
                 Choice.ANKILOPE to "ankilope_",
-                Choice.COW to "bluma_",
+                Choice.BLUMA to "bluma_",
                 Choice.ANKI_TAN to "anki_tan_",
             )
     }
