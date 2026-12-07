@@ -9,7 +9,7 @@ const test = require("node:test");
 const UPSTREAM_BACKEND_GROUP = "io.github.david-allison";
 
 // Files that name the group to reject it: this test, the Gradle resolution guard and
-// AGENTS.md, whose rules forbid the group. AGENTS.md comes from AnkiQuest/Agents.
+// AGENTS.md, whose rules forbid the group. AGENTS.md comes from AnkiQuest/Infra.
 const GUARDS = [
     ".github/tests/upstream-backend.test.cjs",
     "AGENTS.md",
