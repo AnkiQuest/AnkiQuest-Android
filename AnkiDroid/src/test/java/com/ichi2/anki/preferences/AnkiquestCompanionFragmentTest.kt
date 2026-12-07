@@ -127,9 +127,9 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
         fragment.card("Bluma").performClick()
         idle()
 
-        assertEquals(Choice.COW, AnkiquestCompanion.choice())
+        assertEquals(Choice.BLUMA, AnkiquestCompanion.choice())
         assertEquals("Bluma", fragment.chosen())
-        coVerify { AnkiquestHomeData.saveCompanion(any(), "cow") }
+        coVerify { AnkiquestHomeData.saveCompanion(any(), "bluma") }
     }
 
     @Test

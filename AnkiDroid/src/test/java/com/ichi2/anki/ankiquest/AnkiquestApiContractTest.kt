@@ -467,7 +467,7 @@ class AnkiquestApiContractTest : RobolectricTest() {
         assertEquals(row.getString("share_title"), moment.shareTitle)
         assertEquals(row.getLong("win"), moment.win)
         assertTrue(AnkiquestMomentCard.tellable(moment))
-        assertEquals(AnkiquestCompanion.Choice.COW, AnkiquestMoments.joined(moment))
+        assertEquals(AnkiquestCompanion.Choice.BLUMA, AnkiquestMoments.joined(moment))
     }
 
     @Test
