@@ -5,6 +5,7 @@
         "activity_locked",
         "activity_messages",
         "activity_older",
+        "activity_share_note",
         "capabilities",
         "challenge_action",
         "challenge_create",
@@ -59,7 +60,11 @@
         "unlocks_save",
         "upload"
     ],
-    "unused": ["conquest_tell", "deck_share", "share_to_friends"],
+    "unused": [
+        "conquest_tell",
+        "deck_share",
+        "share_to_friends"
+    ],
     "boards": [
         "leaderboard_day",
         "leaderboard_global",
