@@ -124,8 +124,8 @@ class AnkiquestApiContractTest : RobolectricTest() {
         runBlocking {
             val token = "recipient-test-token"
             AnkiDroidApp.sharedPrefs().edit {
-                putString(Ankiquest.PREF_USER, "cerro")
-                putString(Ankiquest.PREF_TOKEN, token)
+                putString(AnkiquestPreferences.PREF_USER, "cerro")
+                putString(AnkiquestPreferences.PREF_TOKEN, token)
             }
             val expected = JSONObject(example("activity_share_note")).getJSONArray("items").getJSONObject(0)
             val share = AnkiquestFeed.page(account).items.single()

@@ -90,7 +90,7 @@ class AnkiquestFeedActivityTest : RobolectricTest() {
         val recording = assertNotNull(javaClass.classLoader?.getResource("ankiquest-api/activity_share_note.json"))
         val response = JSONObject(recording.readText(Charsets.UTF_8))
         val share = response.getJSONArray("items").getJSONObject(0)
-        every { AnkiquestHomeData.account(any()) } returns recipient
+        every { HomeAccount.current(any()) } returns recipient
         coEvery { AnkiquestFeed.page(recipient, any(), any(), any()) } returns AnkiquestFeed.parsePage(response)
 
         val feed = launch(recipient.notificationAccount)
@@ -106,12 +106,12 @@ class AnkiquestFeedActivityTest : RobolectricTest() {
         assertEquals(texts.indexOf(caption) + 1, texts.indexOf(note))
         coVerify(exactly = 1) { AnkiquestFeed.page(recipient, any(), any(), any()) }
 
-        every { AnkiquestHomeData.account(any()) } returns identity
+        every { HomeAccount.current(any()) } returns identity
         val other = launch(recipient.notificationAccount)
         assertTrue(other.hasText(other.getString(R.string.aq_home_account_route_changed)))
         assertFalse(other.hasText(note))
 
-        every { AnkiquestHomeData.account(any()) } returns recipient
+        every { HomeAccount.current(any()) } returns recipient
         share.remove("note")
         coEvery { AnkiquestFeed.page(recipient, any(), any(), any()) } returns AnkiquestFeed.parsePage(response)
         val withoutNote = launch(recipient.notificationAccount)
