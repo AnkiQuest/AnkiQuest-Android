@@ -6,19 +6,18 @@ on:
   pull_request:
     paths:
       - ".github/workflows/ankiquest_*.yml"
-      - ".github/tests/*.test.cjs"
-      - ".github/wait_for_screenshot_baseline.js"
+      - ".github/tests/*.test.ts"
       - ".github/workflows/lint.yml"
       - ".github/workflows/screenshot_*.yml"
       - ".github/workflows/tests_*.yml"
-      - ".github/ankiquest_server_*.cjs"
-      - ".github/ankiquest_art_*.cjs"
+      - ".github/ankiquest-ci.yml"
+      - ".github/ankiquest_art_download.cjs"
       - ".github/actions/ankiquest-art-cache/action.yml"
       - ".github/ankiquest_api_released.sh"
       - "AnkiDroid/src/test/resources/ankiquest-api/names.json"
       - "AnkiDroid/src/quest/AndroidManifest.xml"
       - "docs/fdroid/*.yml"
-      # upstream-backend.test.cjs: files that could name a backend artifact
+      # upstream-backend.test.ts: files that could name a backend artifact
       - "gradle/**"
       - "**/*.gradle.kts"
       - "buildSrc/**"
@@ -28,19 +27,18 @@ on:
     branches: [master]
     paths:
       - ".github/workflows/ankiquest_*.yml"
-      - ".github/tests/*.test.cjs"
-      - ".github/wait_for_screenshot_baseline.js"
+      - ".github/tests/*.test.ts"
       - ".github/workflows/lint.yml"
       - ".github/workflows/screenshot_*.yml"
       - ".github/workflows/tests_*.yml"
-      - ".github/ankiquest_server_*.cjs"
-      - ".github/ankiquest_art_*.cjs"
+      - ".github/ankiquest-ci.yml"
+      - ".github/ankiquest_art_download.cjs"
       - ".github/actions/ankiquest-art-cache/action.yml"
       - ".github/ankiquest_api_released.sh"
       - "AnkiDroid/src/test/resources/ankiquest-api/names.json"
       - "AnkiDroid/src/quest/AndroidManifest.xml"
       - "docs/fdroid/*.yml"
-      # upstream-backend.test.cjs: files that could name a backend artifact
+      # upstream-backend.test.ts: files that could name a backend artifact
       - "gradle/**"
       - "**/*.gradle.kts"
       - "buildSrc/**"
@@ -64,4 +62,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Test repository workflows
-        run: node --test .github/tests/*.test.cjs
+        run: node --experimental-strip-types --test .github/tests/*.test.ts
+      - name: Install ankiquest-ci
+        working-directory: ${{ runner.temp }}
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
+      - name: Check the shared workflow rules
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" workflows'

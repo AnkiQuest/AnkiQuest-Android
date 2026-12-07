@@ -110,7 +110,7 @@ See [docs/ankiquest-api.md](docs/ankiquest-api.md).
 ```sh
 ./gradlew ktlintCheck
 ./gradlew :AnkiDroid:testPlayDebugUnitTest --tests '…'
-node --test .github/tests/*.test.cjs
+node --experimental-strip-types --test .github/tests/*.test.ts
 ```
 
 The GitHub release APK is built with:

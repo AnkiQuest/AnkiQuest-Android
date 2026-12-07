@@ -2,9 +2,8 @@
 name: ankiquest art check
 
 # No companion picture is committed: the build unpacks them from the android-drawables.zip of the
-# AnkiQuest-Art release ankiquest-art.json pins. This checks that zip's SHA-256 and entries, that no
-# companion picture is committed under AnkiDroid/src or docs, and that every companion drawable
-# the app names is in the release.
+# AnkiQuest-Art release ankiquest-art.json pins. The build checks that zip and fails on a drawable
+# it lacks; this checks that no companion picture is committed under AnkiDroid/src or docs.
 on:
   pull_request:
   # The merge queue runs it on its merge commit too.
@@ -32,6 +31,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check the app's companion art against the pinned release
-        shell: bash
-        run: node .github/ankiquest_art_check.cjs check
+      - name: Install ankiquest-ci
+        working-directory: ${{ runner.temp }}
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
+      - name: Check that no companion picture is committed
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" art-guard AnkiDroid/src docs'
