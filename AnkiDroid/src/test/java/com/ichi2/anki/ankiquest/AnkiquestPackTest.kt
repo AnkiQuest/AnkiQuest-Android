@@ -289,12 +289,12 @@ class AnkiquestPackTest {
     @Test
     fun `official companions follow the index order and imported ones come after`() {
         val akiPack = pack()
-        val cowPack = pack("cow")
-        val bundledPacks = bundled(index(1, linkedMapOf("cow" to cowPack, "aki" to akiPack)), akiPack, cowPack)
+        val blumaPack = pack("bluma")
+        val bundledPacks = bundled(index(1, linkedMapOf("bluma" to blumaPack, "aki" to akiPack)), akiPack, blumaPack)
         val library = library(bundledPacks)
         library.import(pack("zebra").inputStream())
         library.import(pack("bee").inputStream())
-        assertEquals(listOf("cow", "aki", "bee", "zebra"), library.companions().map { it.info.id })
+        assertEquals(listOf("bluma", "aki", "bee", "zebra"), library.companions().map { it.info.id })
         assertEquals(PackOrigin.IMPORTED, library.companion("bee")!!.origin)
     }
 
@@ -338,14 +338,14 @@ class AnkiquestPackTest {
         val downloaded =
             object : WritablePackFolder by disk {
                 override fun install(pack: Pack) {
-                    if (pack.info.id == "cow") {
-                        throw IOException("cannot write cow")
+                    if (pack.info.id == "bluma") {
+                        throw IOException("cannot write bluma")
                     }
                     disk.install(pack)
                 }
             }
         val library = AnkiquestPackLibrary(FilePackFolder(folder.newFolder()), downloaded, FilePackFolder(folder.newFolder()))
-        val packs = mapOf("aki" to pack(), "cow" to pack("cow"))
+        val packs = mapOf("aki" to pack(), "bluma" to pack("bluma"))
         assertEquals(emptyList(), library.companions())
 
         assertFailsWith<IOException> {
@@ -383,10 +383,10 @@ class AnkiquestPackTest {
     @Test
     fun `newer packs are downloaded and installed`() {
         val library = library(bundled(index(1, emptyMap()), pack(version = 1)))
-        val fetch = release(2, mapOf("aki" to pack(version = 2), "cow" to pack("cow", version = 2)))
+        val fetch = release(2, mapOf("aki" to pack(version = 2), "bluma" to pack("bluma", version = 2)))
         val result = AnkiquestPackDownload(library, fetch).update()
-        assertEquals(PackUpdate.Updated(listOf("aki", "cow")), result)
-        assertEquals(2, library.installedVersion("cow"))
+        assertEquals(PackUpdate.Updated(listOf("aki", "bluma")), result)
+        assertEquals(2, library.installedVersion("bluma"))
         assertEquals(PackOrigin.DOWNLOADED, library.companion("aki")!!.origin)
 
         // A second check asks only for the index.
@@ -412,9 +412,9 @@ class AnkiquestPackTest {
     fun `a pack that does not match its checksum installs nothing`() {
         val library = library()
         val good = pack("aki", version = 2)
-        val listed = mapOf("aki" to good, "cow" to pack("cow", version = 2))
+        val listed = mapOf("aki" to good, "bluma" to pack("bluma", version = 2))
         val fetch = release(2, listed)
-        val tampered = FakeFetch(fetch.assets + (AnkiquestPackDownload.assetUrl("art-2", "pack-cow.zip") to pack("cow", version = 3)))
+        val tampered = FakeFetch(fetch.assets + (AnkiquestPackDownload.assetUrl("art-2", "pack-bluma.zip") to pack("bluma", version = 3)))
         assertEquals(PackRefusal.CHECKSUM, refusal { AnkiquestPackDownload(library, tampered).update() })
         assertTrue(library.companions().isEmpty())
         assertNull(library.index())
@@ -422,7 +422,7 @@ class AnkiquestPackTest {
 
     @Test
     fun `a pack that is not the one the index lists is refused`() {
-        val other = pack("cow", version = 2)
+        val other = pack("bluma", version = 2)
         val fetch = release(2, mapOf("aki" to other), index(2, mapOf("aki" to other)))
         assertEquals(PackRefusal.BAD_INDEX, refusal { AnkiquestPackDownload(library(), fetch).update() })
     }

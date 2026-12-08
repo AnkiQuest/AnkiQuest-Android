@@ -286,7 +286,7 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
         val frozen =
             mapOf(
                 AnkiquestCompanion.Choice.ANKILOPE to R.drawable.ankilope_frozen,
-                AnkiquestCompanion.Choice.COW to R.drawable.bluma_frozen,
+                AnkiquestCompanion.Choice.BLUMA to R.drawable.bluma_frozen,
                 AnkiquestCompanion.Choice.ANKI_TAN to R.drawable.anki_tan_frozen,
             )
         val board = JSONArray().put(me(10, "protected", 0))

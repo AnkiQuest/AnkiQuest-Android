@@ -53,7 +53,7 @@ class AnkiquestCompanionScreenshotTest : ScreenshotTest() {
 
     /** Bluma chosen, Ankilope locked with its condition and progress. */
     @Test
-    fun bluma() = capture("bluma", Choice.COW)
+    fun bluma() = capture("bluma", Choice.BLUMA)
 
     private fun capture(
         name: String,

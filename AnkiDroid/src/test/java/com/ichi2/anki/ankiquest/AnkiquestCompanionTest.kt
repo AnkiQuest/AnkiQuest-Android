@@ -77,7 +77,7 @@ class AnkiquestCompanionTest : RobolectricTest() {
     @Test
     fun `every streak mood shows Ankilope's and Bluma's own pose`() {
         // Regression: a freeze used yesterday showed Ankilope's study pose although her frozen pose exists.
-        for ((choice, moodPoses) in mapOf(Choice.ANKILOPE to ankilopeMoodPoses, Choice.COW to blumaMoodPoses)) {
+        for ((choice, moodPoses) in mapOf(Choice.ANKILOPE to ankilopeMoodPoses, Choice.BLUMA to blumaMoodPoses)) {
             chooseCompanion(choice)
             for ((mood, expected) in moodPoses) {
                 for (streak in listOf(0, 1, 7, 30, 100, 365)) {
@@ -166,7 +166,9 @@ class AnkiquestCompanionTest : RobolectricTest() {
     @Test
     fun `a server value the app does not know falls back to Aki`() {
         assertEquals("aki", AnkiquestCompanion.normalize("unicorn"))
-        assertEquals("cow", AnkiquestCompanion.normalize("cow"))
+        assertEquals("bluma", AnkiquestCompanion.normalize("bluma"))
+        // A choice cached before AnkiQuest-Art renamed Bluma still shows her.
+        assertEquals("bluma", AnkiquestCompanion.normalize("cow"))
         assertEquals("anki_tan", AnkiquestCompanion.normalize("anki_tan"))
     }
 

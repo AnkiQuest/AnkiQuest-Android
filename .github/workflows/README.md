@@ -36,7 +36,7 @@ examples and shared fixtures into the test resources
 ([server data](../../docs/ankiquest-server-data.md)); `ankiquest_api_contract.yml`
 runs the API contract test against them.
 
-`ankiquest_labels.yml` runs AnkiQuest/Dev's shared labelling workflows; the
+`ankiquest_labels.yml` runs AnkiQuest/Infra's shared labelling workflows; the
 label set is `labels.json` there.
 
 ### Merge queue cancellation
