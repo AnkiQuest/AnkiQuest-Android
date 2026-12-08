@@ -123,6 +123,7 @@ class AnkiquestMoodTest : RobolectricTest() {
                 History(
                     frozenDays = today.getInt("frozen_days"),
                     daysAway = today.getInt("days_away"),
+                    streakLost = today.getBoolean("streak_lost"),
                     freezes = today.getInt("freezes"),
                     dayLeftMs = if (today.isNull("day_left_ms")) null else today.getLong("day_left_ms"),
                     night = night(case.getJSONObject("night")),
@@ -159,6 +160,25 @@ class AnkiquestMoodTest : RobolectricTest() {
                 case.getString("name"),
             )
         }
+    }
+
+    @Test
+    fun `every shared streak lost case matches`() {
+        for (case in fixtures.getJSONObject("streak_lost").getJSONArray("cases").objects()) {
+            assertEquals(case.getBoolean("expected"), AnkiquestMood.streakLost(case.optJSONArray("heatmap")), case.getString("name"))
+        }
+    }
+
+    @Test
+    fun `the evening after a lost streak hurts`() {
+        // Regression: the evening after a short day ended the streak, the companion slept.
+        val cell = { state: String -> JSONObject().put("frozen", false).put("state", state) }
+        val heatmap = JSONArray().put(cell("met")).put(cell("short")).put(cell("none"))
+        val evening = AnkiquestMood.Night("20:00", 4, listOf("08:40", "09:10", "09:00"), AnkiquestMood.yesterday(heatmap))
+        val history = History(streakLost = AnkiquestMood.streakLost(heatmap), night = evening)
+        val mood = AnkiquestMood.of(State.PENDING, 0, Stage.STARTED, 0, history, Goal.OPEN)
+        assertEquals(Mood.LOST, mood)
+        assertEquals(AnkiquestMood.Flame.NONE, AnkiquestMood.flame(mood, 0))
     }
 
     @Test
@@ -286,8 +306,12 @@ class AnkiquestMoodTest : RobolectricTest() {
 
     @Test
     fun `the flame is lit only once today counts`() {
-        val expected = cases("flames").associate { named<Mood>(it.getString("mood")) to named<AnkiquestMood.Flame>(it.getString("flame")) }
-        assertEquals(expected, Mood.entries.associateWith(AnkiquestMood::flame))
+        for (case in cases("flames")) {
+            val mood = named<Mood>(case.getString("mood"))
+            val streak = case.getInt("streak")
+            assertEquals(named<AnkiquestMood.Flame>(case.getString("flame")), AnkiquestMood.flame(mood, streak), "$mood $streak")
+        }
+        assertEquals(Mood.entries.toSet(), cases("flames").map { named<Mood>(it.getString("mood")) }.toSet())
     }
 
     @Test

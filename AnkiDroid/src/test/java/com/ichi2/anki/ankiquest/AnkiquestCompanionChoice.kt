@@ -35,6 +35,7 @@ internal val ankilopeMoodPoses =
         AnkiquestMood.Mood.THAWING to R.drawable.ankilope_frozen,
         AnkiquestMood.Mood.HOPEFUL to R.drawable.ankilope_hopeful,
         AnkiquestMood.Mood.ALMOST to R.drawable.ankilope_hopeful,
+        AnkiquestMood.Mood.LOST to R.drawable.ankilope_sad,
         AnkiquestMood.Mood.FIRE to R.drawable.ankilope_streak,
     )
 
@@ -54,6 +55,7 @@ internal val blumaMoodPoses =
         AnkiquestMood.Mood.THAWING to R.drawable.bluma_frozen,
         AnkiquestMood.Mood.HOPEFUL to R.drawable.bluma_hopeful,
         AnkiquestMood.Mood.ALMOST to R.drawable.bluma_hopeful,
+        AnkiquestMood.Mood.LOST to R.drawable.bluma_sad,
         AnkiquestMood.Mood.FIRE to R.drawable.bluma_streak,
     )
 
@@ -64,6 +66,8 @@ internal fun akiMoodArt(expected: JSONObject): String {
         when (pose) {
             "frozen_2", "frozen_3" -> "frozen"
             "abandoned", "dead" -> "neglected"
+            // No companion's hurt art ships yet: it falls back to sad.
+            "hurt" -> "sad"
             else -> pose
         }
     return "aki_$shown"
@@ -88,4 +92,5 @@ internal val ankiTanMoodPoses =
         AnkiquestMood.Mood.THAWING to R.drawable.anki_tan_frozen,
         AnkiquestMood.Mood.HOPEFUL to R.drawable.anki_tan_hopeful,
         AnkiquestMood.Mood.ALMOST to R.drawable.anki_tan_hopeful,
+        AnkiquestMood.Mood.LOST to R.drawable.anki_tan_sad,
     )

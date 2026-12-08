@@ -118,6 +118,15 @@ class AnkiquestAkiTest : RobolectricTest() {
     }
 
     @Test
+    fun `sad without a streak does not say a streak is waiting`() {
+        // streak_moods.json messages: the waiting line needs a streak; without one the decks decide.
+        val due = HomeLocal(listOf(HomeDeck(1, "Spanish", 0, 0, 4)), 1)
+        val card = AnkiquestAki.mood(due, profile("pending", 0).put("streak", 0))
+        assertEquals(AnkiquestMood.Mood.SAD, card.mood)
+        assertEquals(Message.REVIEW, card.message)
+    }
+
+    @Test
     fun `the waiting line reads as on the desktop add-on`() {
         // Wording and plural forms from the add-on's language.py (#356).
         val expected =
@@ -196,7 +205,7 @@ class AnkiquestAkiTest : RobolectricTest() {
             val today = case.getJSONObject("today")
             val expected = case.getJSONObject("expected")
             val profile = homeProfile(today, now) ?: continue
-            if (sleepsAtNight(today, expected)) {
+            if (sleepsAtNight(expected)) {
                 continue
             }
             val card = AnkiquestAki.mood(null, profile, now)
@@ -220,7 +229,7 @@ class AnkiquestAkiTest : RobolectricTest() {
         for (case in fixtures.getJSONArray("moods").objects()) {
             val today = case.getJSONObject("today")
             val profile = homeProfile(today, now) ?: continue
-            if (sleepsAtNight(today, case.getJSONObject("expected"))) {
+            if (sleepsAtNight(case.getJSONObject("expected"))) {
                 continue
             }
             val card = AnkiquestAki.mood(null, profile, now)
@@ -232,13 +241,10 @@ class AnkiquestAkiTest : RobolectricTest() {
     }
 
     /**
-     * Whether the fixture case is asleep by the night rule: asleep with a streak. Home reads the
+     * Whether the fixture case is asleep by the night rule: every asleep case is. Home reads the
      * night rule's inputs from the collection ([AnkiquestNight]); AnkiquestMoodTest checks those cases.
      */
-    private fun sleepsAtNight(
-        today: JSONObject,
-        expected: JSONObject,
-    ): Boolean = expected.getString("mood") == "asleep" && today.getInt("streak") > 0
+    private fun sleepsAtNight(expected: JSONObject): Boolean = expected.getString("mood") == "asleep"
 
     /**
      * A server profile that the Home card judges at [now] as the fixture's [today], or null for an
@@ -258,10 +264,16 @@ class AnkiquestAkiTest : RobolectricTest() {
         val serverState = if (state == "short") "pending" else state
         val frozen = today.getInt("frozen_days")
         val away = today.getInt("days_away")
+        val lost = today.getBoolean("streak_lost")
         val heatmap = JSONArray()
-        heatmap.put(JSONObject().put("state", "met"))
+
+        // A met day before the run, unless that would end a streak with yesterday the case doesn't have.
+        heatmap.put(JSONObject().put("state", if (away > 0 && !lost) "short" else "met"))
         repeat(frozen) { heatmap.put(JSONObject().put("frozen", true)) }
         repeat(away) { heatmap.put(JSONObject().put("state", "none")) }
+        if (lost && away == 0) {
+            heatmap.put(JSONObject().put("state", "short"))
+        }
         heatmap.put(JSONObject())
         val endsAt = if (today.isNull("day_left_ms")) Long.MAX_VALUE else now + today.getLong("day_left_ms")
         return JSONObject()

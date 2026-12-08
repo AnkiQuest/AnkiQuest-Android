@@ -138,7 +138,7 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
             AnkiquestMood.Mood.THAWING,
             -> Mood.FROZEN
             AnkiquestMood.Mood.ASLEEP -> Mood.SLEEPY
-            AnkiquestMood.Mood.NEGLECTED, AnkiquestMood.Mood.ABANDONED, AnkiquestMood.Mood.DEAD -> Mood.WORRIED
+            AnkiquestMood.Mood.NEGLECTED, AnkiquestMood.Mood.ABANDONED, AnkiquestMood.Mood.DEAD, AnkiquestMood.Mood.LOST -> Mood.WORRIED
             AnkiquestMood.Mood.HOPEFUL, AnkiquestMood.Mood.ALMOST, AnkiquestMood.Mood.UNKNOWN -> Mood.DEFAULT
         }
 
@@ -234,6 +234,7 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
                 // how yesterday ended for the night rule.
                 .put("frozen_days", AnkiquestMood.frozenRun(profile.optJSONArray("heatmap")))
                 .put("days_away", AnkiquestMood.awayRun(profile))
+                .put("streak_lost", AnkiquestMood.streakLost(profile.optJSONArray("heatmap")))
                 .put("yesterday", AnkiquestMood.yesterday(profile.optJSONArray("heatmap")).name.lowercase())
                 .put("freezes_enabled", profile.optBoolean("freezes_enabled"))
                 .put("stored_freezes", profile.optInt("stored_freezes"))
