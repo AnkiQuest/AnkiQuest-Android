@@ -52,7 +52,7 @@
     <string name="aq_profile_freezes">Gels de série</string>
     <string name="aq_profile_freezes_count">%1$d/3</string>
     <string name="aq_profile_freezes_ready">Prêts à protéger la série</string>
-    <string name="aq_profile_freezes_paused">Protection en pause</string>
+    <string name="aq_profile_freezes_paused">Protection désactivée</string>
     <string name="aq_profile_reviews_today">Révisions aujourd’hui</string>
     <string name="aq_profile_xp_today">XP aujourd’hui</string>
     <string name="aq_profile_periods">XP par période</string>
