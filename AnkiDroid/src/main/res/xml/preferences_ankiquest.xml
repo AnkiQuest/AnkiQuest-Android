@@ -86,6 +86,12 @@
             android:title="@string/ankiquest_show_global_title"
             android:summary="@string/ankiquest_show_global_summary"
             app:isPreferenceVisible="false" />
+        <SwitchPreferenceCompat
+            android:key="@string/ankiquest_global_circle_key"
+            android:persistent="false"
+            android:title="@string/ankiquest_global_circle_title"
+            android:summary="@string/ankiquest_global_circle_summary"
+            app:isPreferenceVisible="false" />
         <Preference
             android:key="@string/ankiquest_moments_decks_key"
             android:persistent="false"

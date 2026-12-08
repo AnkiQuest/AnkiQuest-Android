@@ -20,6 +20,7 @@
     <string name="ankiquest_streak_cue_key" translatable="false">ankiquestStreakCue</string>
     <string name="ankiquest_share_moments_key" translatable="false">ankiquestShareMoments</string>
     <string name="ankiquest_show_global_key" translatable="false">ankiquestShowGlobal</string>
+    <string name="ankiquest_global_circle_key" translatable="false">ankiquestGlobalCircle</string>
     <string name="ankiquest_connection_key" translatable="false">ankiquestConnection</string>
     <string name="ankiquest_sync_settings_key" translatable="false">ankiquestSyncSettings</string>
 
@@ -49,6 +50,8 @@
     <string name="ankiquest_share_moments_summary">Friends can hear about your goals, streaks and achievements. Turn off to keep them to yourself.</string>
     <string name="ankiquest_show_global_title" maxLength="41">Show me on the global leaderboard</string>
     <string name="ankiquest_show_global_summary">Signed-in players see your name, avatar, level, XP and streak. Public profiles are visible to signed-out visitors too. Friends and group members see more. This switch controls the leaderboard only.</string>
+    <string name="ankiquest_global_circle_title" maxLength="41">Show friends and groups on Global</string>
+    <string name="ankiquest_global_circle_summary">Your friends and group mates appear on your Global board even with private profiles. Only your board changes.</string>
 
     <string name="ankiquest_health_problem_title" maxLength="41">AnkiQuest can’t alert you</string>
     <string name="ankiquest_health_problem_summary">Notifications are turned off on this phone. Tap to fix it.</string>

@@ -21,6 +21,9 @@ internal object AnkiquestBoards {
     /** The deck setting present on servers with explicit leaderboard scopes. */
     const val GLOBAL_SETTING = "global_leaderboard"
 
+    /** Whether the player sees their friends and group mates on Global; absent on older servers. */
+    const val CIRCLE_SETTING = "global_circle"
+
     /** The leaderboard periods, in the order the website's tabs show them; [path] is their web page. */
     enum class Period(
         val query: String,
