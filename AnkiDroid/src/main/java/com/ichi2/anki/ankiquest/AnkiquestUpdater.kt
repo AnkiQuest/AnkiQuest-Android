@@ -15,6 +15,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.DeckPicker
@@ -83,7 +84,26 @@ object AnkiquestUpdater {
     internal enum class Download { OWN, MOVED, UNREADABLE }
 
     /** How a download ended, which decides the dialog shown afterwards. */
-    private enum class Finish { CANCELLED, INSTALLING, MOVED, FAILED }
+    private enum class Finish { CANCELLED, INSTALLING, WAITING, MOVED, FAILED }
+
+    /** Whether any of the app's screens is in front: Android opens the installer only then. */
+    internal enum class Screen { IN_FRONT, AWAY }
+
+    /** What a finished download does with its APK. */
+    internal enum class Handoff {
+        /** Opens the installer now. */
+        OPEN,
+
+        /** Keeps the APK until the app comes back to the front, and posts a notification that opens it. */
+        WAIT,
+    }
+
+    /** Android blocks activities started from the background, so the installer waits for the app. */
+    internal fun handoff(screen: Screen): Handoff =
+        when (screen) {
+            Screen.IN_FRONT -> Handoff.OPEN
+            Screen.AWAY -> Handoff.WAIT
+        }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val client =
@@ -104,6 +124,11 @@ object AnkiquestUpdater {
         class Downloading(
             val release: Release,
             var percent: Int = 0,
+        ) : UpdateState
+
+        /** Downloaded while the app was off screen: the installer opens when it comes back. */
+        class Downloaded(
+            val file: File,
         ) : UpdateState
     }
 
@@ -202,6 +227,11 @@ object AnkiquestUpdater {
             return
         }
         cleanOnce(activity)
+        val running = synchronized(downloadFiles) { state as? UpdateState.Downloading }
+        if (running != null) {
+            showProgress(activity, running)
+            return
+        }
         checkOnResume(activity, BuildConfig.ANKIQUEST_RELEASE)
     }
 
@@ -483,6 +513,10 @@ object AnkiquestUpdater {
         }
 
         val app = activity.applicationContext
+        watchReturn()
+
+        // The service keeps the process running, so leaving the app does not stall the download.
+        AnkiquestUpdateService.start(app, release.name)
         scope.launch {
             var output: File? = null
             var finish = Finish.CANCELLED
@@ -492,6 +526,7 @@ object AnkiquestUpdater {
                 synchronized(downloadFiles) { deleteDownloads(file) }
                 fetch(release, file) { done ->
                     synchronized(downloadFiles) { attempt.percent = done }
+                    AnkiquestUpdateService.update(app, release.name, done)
                     withContext(Dispatchers.Main) {
                         progress?.update(app.getString(R.string.ankiquest_update_downloading, done))
                     }
@@ -502,10 +537,7 @@ object AnkiquestUpdater {
                     when (classify(app.packageName, archiveInfo(app, file)?.packageName)) {
                         Download.UNREADABLE -> Finish.FAILED
                         Download.MOVED -> Finish.MOVED
-                        Download.OWN -> {
-                            install(app, file)
-                            Finish.INSTALLING
-                        }
+                        Download.OWN -> install(app, file, release)
                     }
             } catch (e: CancellationException) {
                 throw e
@@ -513,32 +545,119 @@ object AnkiquestUpdater {
                 Timber.w(e, "ankiquest update download failed")
                 finish = Finish.FAILED
             } finally {
-                if (finish != Finish.INSTALLING) {
+                if (finish != Finish.INSTALLING && finish != Finish.WAITING) {
                     synchronized(downloadFiles) { output?.let(::deleteDownloads) }
                 }
+                AnkiquestUpdateService.stop(app)
                 withContext(NonCancellable + Dispatchers.Main) {
                     val host = progress?.attached()
                     finishProgress()
-                    synchronized(downloadFiles) { state = UpdateState.Idle }
+                    synchronized(downloadFiles) {
+                        state = output?.takeIf { finish == Finish.WAITING }?.let { UpdateState.Downloaded(it) } ?: UpdateState.Idle
+                    }
+                    // A dialog waits on its activity; off screen, a notification says it too.
                     if (host != null) {
                         showFinish(host, finish)
+                    }
+                    if (screen() == Screen.AWAY) {
+                        tellAway(app, finish)
                     }
                 }
             }
         }
     }
 
+    private fun screen(): Screen =
+        if (ProcessLifecycleOwner
+                .get()
+                .lifecycle.currentState
+                .isAtLeast(Lifecycle.State.STARTED)
+        ) {
+            Screen.IN_FRONT
+        } else {
+            Screen.AWAY
+        }
+
+    /** Opens the installer, or leaves it for when the app comes back ([watchReturn]). */
     private suspend fun install(
         app: Context,
         file: File,
-    ) = withContext(Dispatchers.Main) {
-        val host = progress?.attached()
+        release: Release,
+    ): Finish =
+        withContext(Dispatchers.Main) {
+            when (handoff(screen())) {
+                Handoff.OPEN -> {
+                    (progress?.attached() ?: app).startActivity(installIntent(app, file))
+                    Finish.INSTALLING
+                }
+                Handoff.WAIT -> {
+                    AnkiquestUpdateService.tell(
+                        app,
+                        app.getString(R.string.ankiquest_update_ready_title, release.name),
+                        app.getString(R.string.ankiquest_update_ready_text),
+                        installIntent(app, file),
+                    )
+                    Finish.WAITING
+                }
+            }
+        }
+
+    private fun installIntent(
+        app: Context,
+        file: File,
+    ): Intent {
         val uri = FileProvider.getUriForFile(app, AnkiquestGallery.authority(app), file)
-        val install =
-            Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        (host ?: app).startActivity(install)
+        return Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    private var watching = false
+
+    /** Opens the installer for a download that finished off screen once any screen of the app is back. */
+    private fun watchReturn() {
+        if (watching) {
+            return
+        }
+        watching = true
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            LifecycleEventObserver { _, event ->
+                if (event != Lifecycle.Event.ON_START) return@LifecycleEventObserver
+                val waiting =
+                    synchronized(downloadFiles) {
+                        (state as? UpdateState.Downloaded)?.also { state = UpdateState.Idle }
+                    } ?: return@LifecycleEventObserver
+                val app = AnkiDroidApp.instance
+                AnkiquestUpdateService.clear(app)
+                if (waiting.file.exists()) {
+                    app.startActivity(installIntent(app, waiting.file))
+                }
+            },
+        )
+    }
+
+    /** A failed or moved download that ended off screen is told in a notification. */
+    private fun tellAway(
+        app: Context,
+        finish: Finish,
+    ) {
+        when (finish) {
+            Finish.CANCELLED, Finish.INSTALLING, Finish.WAITING -> return
+            Finish.FAILED ->
+                AnkiquestUpdateService.tell(
+                    app,
+                    app.getString(R.string.app_name),
+                    app.getString(R.string.ankiquest_update_failed),
+                    app.packageManager.getLaunchIntentForPackage(app.packageName) ?: return,
+                )
+            Finish.MOVED ->
+                AnkiquestUpdateService.tell(
+                    app,
+                    app.getString(R.string.ankiquest_moved_title),
+                    app.getString(R.string.ankiquest_moved_message),
+                    Intent(Intent.ACTION_VIEW, RELEASES_URL.toUri()),
+                )
+        }
     }
 
     private fun showFinish(
@@ -546,7 +665,7 @@ object AnkiquestUpdater {
         finish: Finish,
     ) {
         when (finish) {
-            Finish.CANCELLED, Finish.INSTALLING -> return
+            Finish.CANCELLED, Finish.INSTALLING, Finish.WAITING -> return
             Finish.FAILED ->
                 AlertDialog
                     .Builder(host)
@@ -606,7 +725,7 @@ object AnkiquestUpdater {
         versionOf: (File) -> Long? = { archiveVersionCode(context, it) },
     ) {
         synchronized(downloadFiles) {
-            if (state is UpdateState.Downloading) {
+            if (state is UpdateState.Downloading || state is UpdateState.Downloaded) {
                 return
             }
             val file = apkFile(context)
