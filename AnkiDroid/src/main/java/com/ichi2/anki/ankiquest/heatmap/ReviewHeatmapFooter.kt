@@ -19,7 +19,7 @@ object ReviewHeatmapFooter {
     fun attach(
         activity: DeckPicker,
         deckAdapter: DeckAdapter,
-    ): RecyclerView.Adapter<*> {
+    ): ConcatAdapter {
         val heatmapViewModel = ViewModelProvider(activity)[ReviewHeatmapViewModel::class.java]
         val heatmapAdapter =
             ReviewHeatmapAdapter(
