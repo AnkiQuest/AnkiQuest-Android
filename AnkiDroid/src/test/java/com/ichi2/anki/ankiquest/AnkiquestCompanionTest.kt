@@ -127,7 +127,10 @@ class AnkiquestCompanionTest : RobolectricTest() {
     @Test
     fun `the picker shows the installed companions with their packs' names`() {
         assertEquals("Bluma", AnkiquestCompanion.name(targetContext, Choice.BLUMA))
-        assertEquals(targetContext.getString(AnkiquestR.string.ankiquest_companion_none), AnkiquestCompanion.name(targetContext, Choice.NONE))
+        assertEquals(
+            targetContext.getString(AnkiquestR.string.ankiquest_companion_none),
+            AnkiquestCompanion.name(targetContext, Choice.NONE),
+        )
         assertEquals(listOf("aki", "ankilope", "bluma"), AnkiquestCompanion.drawn)
     }
 
