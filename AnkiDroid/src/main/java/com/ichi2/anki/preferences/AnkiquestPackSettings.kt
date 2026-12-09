@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /**
  * The companion screen's pack entries: "Download companions" fetches the packs of the latest
@@ -76,7 +77,7 @@ internal class AnkiquestPackSettings(
         fragment.lifecycleScope.launch {
             val message =
                 try {
-                    when (val result = withContext(Dispatchers.IO) { AnkiquestPacks.download(context).update() }) {
+                    when (val result = withContext(Dispatchers.IO) { AnkiquestPacks.update(context) }) {
                         PackUpdate.UpToDate -> fragment.getString(R.string.ankiquest_packs_up_to_date)
                         is PackUpdate.Updated -> fragment.getString(R.string.ankiquest_packs_downloaded, names(result.ids))
                     }
@@ -136,7 +137,7 @@ internal class AnkiquestPackSettings(
     private fun tell(message: String) {
         AlertDialog
             .Builder(fragment.requireContext())
-            .setTitle(R.string.ankiquest_companion_title)
+            .setTitle(AnkiquestR.string.ankiquest_companion_title)
             .setMessage(message)
             .setPositiveButton(android.R.string.ok, null)
             .show()

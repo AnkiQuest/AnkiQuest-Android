@@ -447,9 +447,9 @@ class AnkiquestOptimizeReminderTest : RobolectricTest() {
     private fun signIn(user: String) {
         val prefs = AnkiDroidApp.sharedPrefs()
         prefs.edit(commit = true) {
-            putString(Ankiquest.PREF_URL, "https://ankiquest.test")
-            putString(Ankiquest.PREF_USER, user)
-            putString(Ankiquest.PREF_TOKEN, "$user-token")
+            putString(AnkiquestPreferences.PREF_URL, "https://ankiquest.test")
+            putString(AnkiquestPreferences.PREF_USER, user)
+            putString(AnkiquestPreferences.PREF_TOKEN, "$user-token")
         }
         AnkiquestSettingsSync.switchOwner(prefs)
     }

@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /**
  * Inviting someone to a group, from Friends and from another player's profile: sharing a group's
@@ -24,8 +25,8 @@ internal object AnkiquestGroupInvite {
         val send =
             Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.aq_friends_invite_share_text, group.name, link))
-        context.startActivity(Intent.createChooser(send, context.getString(R.string.aq_friends_share_link)))
+                .putExtra(Intent.EXTRA_TEXT, context.getString(AnkiquestR.string.aq_friends_invite_share_text, group.name, link))
+        context.startActivity(Intent.createChooser(send, context.getString(AnkiquestR.string.aq_friends_share_link)))
     }
 
     /**
@@ -47,7 +48,7 @@ internal object AnkiquestGroupInvite {
         }
 
         return MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.aq_profile_invite_pick)
+            .setTitle(AnkiquestR.string.aq_profile_invite_pick)
             .setItems(groups.map { it.name }.toTypedArray()) { _, which -> chosen(groups[which]) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

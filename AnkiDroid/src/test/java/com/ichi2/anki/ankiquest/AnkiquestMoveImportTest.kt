@@ -67,16 +67,16 @@ class AnkiquestMoveImportTest : RobolectricTest() {
     @Test
     fun `an AnkiWeb login means the collection follows by sync`() {
         val prefs = target("with-ankiweb")
-        val result = read(prefs, payload(mapOf("hkey" to "synthetic-host-key", Ankiquest.PREF_TOKEN to "synthetic-token")))
+        val result = read(prefs, payload(mapOf("hkey" to "synthetic-host-key", AnkiquestPreferences.PREF_TOKEN to "synthetic-token")))
         assertEquals(Result.Imported(Next.SYNC), result)
-        assertEquals("synthetic-token", prefs.getString(Ankiquest.PREF_TOKEN, null))
+        assertEquals("synthetic-token", prefs.getString(AnkiquestPreferences.PREF_TOKEN, null))
         assertEquals("synthetic-host-key", prefs.getString("hkey", null))
     }
 
     @Test
     fun `without an AnkiWeb login the collection follows by export`() {
         val prefs = target("without-ankiweb")
-        assertEquals(Result.Imported(Next.EXPORT), read(prefs, payload(mapOf(Ankiquest.PREF_TOKEN to "synthetic-token"))))
+        assertEquals(Result.Imported(Next.EXPORT), read(prefs, payload(mapOf(AnkiquestPreferences.PREF_TOKEN to "synthetic-token"))))
     }
 
     @Test

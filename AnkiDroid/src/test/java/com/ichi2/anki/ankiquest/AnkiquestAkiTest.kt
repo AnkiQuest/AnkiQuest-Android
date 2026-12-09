@@ -292,7 +292,7 @@ class AnkiquestAkiTest : RobolectricTest() {
     fun `the first freeze picture is scoped to the account and day`() {
         chooseCompanion(AnkiquestCompanion.Choice.AKI)
         val prefs = AnkiDroidApp.sharedPrefs()
-        val account = assertNotNull(AnkiquestHomeData.account(prefs))
+        val account = assertNotNull(HomeAccount.current(prefs))
         val fixture =
             JSONObject(
                 checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")).readText(),
