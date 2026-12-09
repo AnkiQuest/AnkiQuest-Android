@@ -115,6 +115,36 @@ jobs:
           done
           cp AnkiDroid/build/outputs/bundle/playRelease/AnkiDroid-play-release.aab AnkiQuest.aab
 
+      # The slim APK: the universal APK without the bundled companion packs, which it downloads in
+      # the app from the pinned release. Only assets differ, so Gradle reuses the compiled code.
+      - name: Assemble slim
+        env:
+          RELEASE: ${{ steps.release.outputs.number }}
+          NIGHTLY: ${{ steps.release.outputs.nightly }}
+          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true --stacktrace -PankiquestUpdates=github \
+            -PankiquestArt=download -Pankiquest -PcustomName="AnkiQuest" -PankiquestRelease="$RELEASE" \
+            -PankiquestNightly="$NIGHTLY" -PupstreamCommit="$UPSTREAM_SHA"
+          cp AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-universal-release.apk AnkiQuest-slim.apk
+
+      # Each APK says which kind it is in assets/ankiquest/art.json, which its updater follows.
+      - name: Companion packs
+        run: |
+          for apk in AnkiQuest.apk AnkiQuest-*.apk; do
+            case "$apk" in AnkiQuest-slim.apk) kind=slim ;; *) kind=full ;; esac
+            packs=$(unzip -Z1 "$apk" | grep -c '^assets/ankiquest/packs/.*/companion\.json$' || true)
+            build=$(unzip -p "$apk" assets/ankiquest/art.json)
+            if ! jq -e --arg kind "$kind" --arg tag "$(jq -r .tag ankiquest-art.json)" \
+              --arg sha "$(jq -r '.assets["packs.json"]' ankiquest-art.json)" \
+              '.apk == $kind and .tag == $tag and .packs_sha256 == $sha' <<< "$build" > /dev/null \
+              || { [ "$kind" = full ] && [ "$packs" -eq 0 ]; } || { [ "$kind" = slim ] && [ "$packs" -ne 0 ]; }; then
+              echo "::error::$apk is not a $kind APK of the pinned art release ($packs packs): $build"
+              exit 1
+            fi
+          done
+
       # F-Droid rebuilds each release from docs/fdroid/recipe.yml and publishes our APK when its
       # rebuild matches it apart from the signature (Binaries in the recipe). The Gradle inputs
       # are the recipe's (fdroid.test.cjs): no self-updater, universal APK. Package and Sign
@@ -235,7 +265,7 @@ jobs:
           # org.ankiquest.ankidroid publishes no AnkiDroid-Quest.apk: that name is for updaters of
           # the old package, whose final release is quest-24. Its updater finds AnkiQuest.apk here
           # and shows the move notice instead of installing another package.
-          files=(AnkiQuest-arm64-v8a.apk AnkiQuest.apk AnkiQuest-armeabi-v7a.apk AnkiQuest-x86_64.apk AnkiQuest-x86.apk AnkiQuest.aab)
+          files=(AnkiQuest-arm64-v8a.apk AnkiQuest.apk AnkiQuest-armeabi-v7a.apk AnkiQuest-x86_64.apk AnkiQuest-x86.apk AnkiQuest-slim.apk AnkiQuest.aab)
           for file in "${files[@]}"; do
             jq -n --arg name "$file" --argjson size "$(stat -c %s "$file")" '{name: $name, size: $size}'
           done | jq -s . > assets.json
@@ -252,6 +282,7 @@ jobs:
             echo "- \`AnkiQuest.apk\`: every device. Pick this if unsure."
             echo "- \`AnkiQuest-armeabi-v7a.apk\`: older 32-bit phones."
             echo "- \`AnkiQuest-x86_64.apk\`, \`AnkiQuest-x86.apk\`: emulators and Chromebooks."
+            echo "- \`AnkiQuest-slim.apk\`: every device, smaller; downloads the companions on first start."
             echo "- \`AnkiQuest.aab\`: app bundle for Google Play, not for installing."
           } > downloads.md
 
