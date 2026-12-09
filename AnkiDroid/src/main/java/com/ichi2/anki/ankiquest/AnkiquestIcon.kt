@@ -120,7 +120,14 @@ internal object AnkiquestIcon : DefaultLifecycleObserver {
         if (server == null) return Mood.DEFAULT
         val day = AnkiquestDay.judgeOwn(AnkiquestDay.carried(server, now), now, prefs)
         val current = profile?.takeIf { it.optLong("day_ends_at") == server.dayEndsAt }
-        return mood(day, AnkiquestMood.history(current, now))
+        // A waiting streak keeps its worried icon. Without a streak, use the saved night window.
+        val night =
+            if (day != null && (day.streak ?: 0) == 0) {
+                AnkiquestNight.inputs(AnkiquestMood.yesterday(profile, now), now, prefs)
+            } else {
+                null
+            }
+        return mood(day, AnkiquestMood.history(current, now).copy(night = night))
     }
 
     /** The player's own [day] uses one frozen face and the default face for hopeful and almost. */
