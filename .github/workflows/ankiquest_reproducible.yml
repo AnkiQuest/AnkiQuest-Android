@@ -3,7 +3,7 @@ name: ankiquest reproducible build
 
 # Builds the release APKs and app bundle we ship twice from the same commit, on two
 # runners, in two checkout directories and two time zones, and compares them with
-# diffoscope. F-Droid and IzzyOnDroid rebuild our APKs and expect the same bytes (#352).
+# diffoscope. F-Droid rebuilds our APKs and expects the same bytes (#352).
 # This checks that two CI builds match. Rebuilding a shipped release also needs its
 # -PankiquestRelease and -PankiquestNightly values and the signature copied from the
 # release APK; #352 tracks that.
