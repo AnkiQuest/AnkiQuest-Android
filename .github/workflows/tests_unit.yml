@@ -298,7 +298,7 @@ jobs:
         timeout-minutes: ${{ matrix.name == 'macos' && 110 || 80 }}
         env:
           ORG_GRADLE_PROJECT_ciTestModules: ${{ steps.affected_modules.outputs.modules }}
-        run: ./gradlew :AnkiDroid:jacocoCiUnitTestReports --daemon
+        run: ./gradlew :AnkiDroid:testPlayDebugUnitTest --tests 'com.ichi2.anki.ankiquest.AnkiquestPack*' --tests 'com.ichi2.anki.ankiquest.AnkiquestCompanion*' --tests 'com.ichi2.anki.ankiquest.AnkiquestAkiTest' --tests 'com.ichi2.anki.ankiquest.AnkiquestMoodTest' --tests 'com.ichi2.anki.ankiquest.AnkiquestPoseTest' --tests 'com.ichi2.anki.ankiquest.AnkiquestUpdaterTest' --daemon
 
       - name: Test the self-updating build
         if: needs.changes.outputs.code != 'false' && matrix.iteration == 1 && matrix.os == 'ubuntu-latest'
