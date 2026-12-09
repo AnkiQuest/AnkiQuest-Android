@@ -105,7 +105,7 @@ internal object AnkiquestSettingsSync {
         OPTIMIZE_REMINDER(
             "optimize_reminder",
             AnkiquestOptimizeReminder.PREF_STATE,
-            AnkiquestOptimizeReminder.State.On,
+            AnkiquestOptimizeRule.State.On,
             Storage.OPTIMIZE_REMINDER,
         ),
         DONATION_PROMPT("donation_prompt", "ankiquestDonationPrompt", DonationPrompt.Unasked, Storage.DONATION_PROMPT),
@@ -117,7 +117,7 @@ internal object AnkiquestSettingsSync {
                 Storage.BOOLEAN -> value is Boolean
                 Storage.NUMBER_TEXT -> value is Int && range?.contains(value) != false
                 Storage.COUNTDOWNS -> value is AnkiquestCountdowns.Countdowns
-                Storage.OPTIMIZE_REMINDER -> value is AnkiquestOptimizeReminder.State
+                Storage.OPTIMIZE_REMINDER -> value is AnkiquestOptimizeRule.State
                 Storage.DONATION_PROMPT -> value is DonationPrompt
             }
 
@@ -134,7 +134,7 @@ internal object AnkiquestSettingsSync {
         fun encode(value: Any): Any =
             when (storage) {
                 Storage.COUNTDOWNS -> (value as AnkiquestCountdowns.Countdowns).toJson()
-                Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.encode(value as AnkiquestOptimizeReminder.State)
+                Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.encode(value as AnkiquestOptimizeRule.State)
                 Storage.DONATION_PROMPT -> (value as DonationPrompt).toJson()
                 Storage.BOOLEAN, Storage.NUMBER_TEXT -> value
             }
