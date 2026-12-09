@@ -213,7 +213,7 @@ class AnkiquestAkiTest : RobolectricTest() {
         val companions = AnkiquestPacks.library(targetContext).companions()
         val bundled =
             targetContext.assets
-                .list(AnkiquestPacks.ASSETS)
+                .list(AnkiquestPackFixture.ASSETS)
                 .orEmpty()
                 .toList()
         assertTrue(companions.isNotEmpty(), "the build bundles the pinned packs; assets hold $bundled")

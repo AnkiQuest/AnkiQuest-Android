@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference
  */
 object AnkiquestPacks {
     /** Where the full build puts its bundled packs and their index, inside assets. */
-    private const val ASSETS = "ankiquest/packs"
+    internal const val ASSETS = "ankiquest/packs"
 
     /** Where downloaded and imported packs live, inside the app's files. */
     private const val STORAGE = "ankiquest/packs"

@@ -8,6 +8,7 @@ import java.io.File
 object AnkiquestPackFixture {
     const val VERSION = PackFormat.VERSION
     const val INDEX = PackFormat.PACK_INDEX
+    const val ASSETS = AnkiquestPacks.ASSETS
 
     fun library(
         root: File,
