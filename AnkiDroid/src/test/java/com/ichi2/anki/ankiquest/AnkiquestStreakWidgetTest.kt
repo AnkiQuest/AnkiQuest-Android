@@ -245,7 +245,8 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
                     .apply(targetContext, FrameLayout(targetContext))
             val drawable = widget.findViewById<ImageView>(R.id.ankiquest_streak_companion).drawable
             val shown = assertNotNull((drawable as? BitmapDrawable)?.bitmap, size.name)
-            val blazing = assertNotNull(AnkiquestArt.bitmap(targetContext, R.drawable.aki_streak_blazing, minOf(shown.width, shown.height)))
+            val blazing =
+                assertNotNull(AnkiquestCompanion.bitmap(targetContext, AnkiquestPose.STREAK_BLAZING, minOf(shown.width, shown.height)))
             assertTrue(shown.sameAs(blazing), "$size shows the blazing pose")
         }
     }
@@ -274,23 +275,18 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
                 .apply(targetContext, FrameLayout(targetContext))
         val drawable = widget.findViewById<ImageView>(R.id.ankiquest_streak_companion).drawable
         val shown = assertNotNull((drawable as? BitmapDrawable)?.bitmap)
-        val frozen = assertNotNull(AnkiquestArt.bitmap(targetContext, R.drawable.aki_frozen, minOf(shown.width, shown.height)))
+        val frozen = assertNotNull(AnkiquestCompanion.bitmap(targetContext, AnkiquestPose.FROZEN_2, minOf(shown.width, shown.height)))
         assertTrue(shown.sameAs(frozen))
     }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `a freeze used yesterday shows each companion's own frozen pose on every widget`() {
+    fun `a protected streak shows each companion's own freeze pose on every widget`() {
         // Regressions: the transparent widget showed Ankilope's study pose with "Streak protected";
-        // Anki-tan showed her face on every widget and Bluma showed Ankilope recoloured.
-        val frozen =
-            mapOf(
-                AnkiquestCompanion.Choice.ANKILOPE to R.drawable.ankilope_frozen,
-                AnkiquestCompanion.Choice.BLUMA to R.drawable.bluma_frozen,
-                AnkiquestCompanion.Choice.ANKI_TAN to R.drawable.anki_tan_frozen,
-            )
+        // Anki-tan showed her face on every widget and Bluma showed Ankilope recoloured. A protected
+        // day before any study is the freeze mood: each pack's freeze picture, or its frozen one.
         val board = JSONArray().put(me(10, "protected", 0))
-        for ((choice, pose) in frozen) {
+        for (choice in with(AnkiquestCompanion.Choice) { listOf(ANKILOPE, BLUMA, ANKI_TAN) }) {
             chooseCompanion(choice)
             for (style in AnkiquestStreakWidget.Style.entries) {
                 for (size in AnkiquestStreakWidget.Size.entries) {
@@ -298,19 +294,14 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
                         AnkiquestStreakWidget
                             .views(targetContext, board, "hill", size, style = style)
                             .apply(targetContext, FrameLayout(targetContext))
-                    val name = "$choice $style $size"
-                    if (size == AnkiquestStreakWidget.Size.LARGE || size == AnkiquestStreakWidget.Size.HUGE) {
-                        assertPose(widget, pose, name)
-                        continue
-                    }
-                    val drawable = widget.findViewById<ImageView>(R.id.ankiquest_streak_companion).drawable
-                    assertEquals(pose, shadowOf(drawable).createdFromResId, name)
+                    assertPose(widget, AnkiquestPose.FREEZE, "$choice $style $size")
                 }
             }
         }
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `after a counted day the companion sleeps until the usual first study time`() {
         // The night rule: yesterday counted, the streak waits, and it is before the usual time
         // (08:00 without history), so the widget's companion is asleep; after it, sad.
@@ -339,28 +330,25 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
         AnkiquestIcon.update(targetContext, profile, morning, prefs)
         AnkiquestNight.remember(4, emptyList(), prefs)
 
-        val shown = { now: Long ->
-            val widget =
-                AnkiquestStreakWidget
-                    .views(targetContext, JSONArray().put(row), "hill", AnkiquestStreakWidget.Size.MEDIUM, now)
-                    .apply(targetContext, FrameLayout(targetContext))
-            shadowOf(widget.findViewById<ImageView>(R.id.ankiquest_streak_companion).drawable).createdFromResId
+        val widget = { now: Long ->
+            AnkiquestStreakWidget
+                .views(targetContext, JSONArray().put(row), "hill", AnkiquestStreakWidget.Size.MEDIUM, now)
+                .apply(targetContext, FrameLayout(targetContext))
         }
-        assertEquals(AnkiquestMood.pose(AnkiquestMood.Mood.ASLEEP, 12), shown(morning))
-        assertEquals(AnkiquestMood.pose(AnkiquestMood.Mood.SAD, 12), shown(morning + 3 * 3_600_000))
+        assertPose(widget(morning), AnkiquestMood.pose(AnkiquestMood.Mood.ASLEEP, 12), "before the usual time")
+        assertPose(widget(morning + 3 * 3_600_000), AnkiquestMood.pose(AnkiquestMood.Mood.SAD, 12), "after it")
     }
 
     /** The companion [widget] shows is [pose]. */
     private fun assertPose(
         widget: View,
-        pose: Int,
+        pose: AnkiquestPose,
         message: String,
     ) {
         val drawable = widget.findViewById<ImageView>(R.id.ankiquest_streak_companion).drawable
         val shown = assertNotNull((drawable as? BitmapDrawable)?.bitmap, message)
-        val expected = assertNotNull(AnkiquestArt.bitmap(targetContext, pose, minOf(shown.width, shown.height)))
-        val name = targetContext.resources.getResourceEntryName(pose)
-        assertTrue(shown.sameAs(expected), "$message: not $name")
+        val expected = assertNotNull(AnkiquestCompanion.bitmap(targetContext, pose, minOf(shown.width, shown.height)))
+        assertTrue(shown.sameAs(expected), "$message: not ${pose.id}")
     }
 
     @Test
@@ -500,18 +488,25 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `every streak pose covers the huge layout on a dense screen`() {
         val shown = shownPx(AnkiquestStreakWidget.Size.HUGE)
-        // Every pose the big layouts rotate through, and Ankilope's and Bluma's for each mood.
-        val aki =
+        // Every pose the big layouts rotate through, as Aki, Ankilope and Bluma's packs draw it.
+        val poses =
             AnkiquestMood.Mood.entries
                 .flatMap { mood -> listOf(0, 1, 7, 30, 100).flatMap { AnkiquestMood.poses(mood, it) } }
                 .toSet()
-        assertEquals(12, aki.size)
-        val poses = aki + ankilopeMoodPoses.values + blumaMoodPoses.values
-        for (pose in poses) {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeResource(targetContext.resources, pose, bounds)
-            val name = targetContext.resources.getResourceEntryName(pose)
-            assertTrue(minOf(bounds.outWidth, bounds.outHeight) >= shown, "$name is ${bounds.outWidth} px for $shown px")
+        // Ten moods with one pose each (thawing and almost share frozen's and hopeful's), unknown's
+        // face, and the five fire tiers.
+        assertEquals(16, poses.size)
+        val library = AnkiquestPacks.library(targetContext)
+        for (companion in listOf("aki", "ankilope", "bluma")) {
+            for (pose in poses) {
+                val bytes = assertNotNull(library.picture(companion, pose.id), "$companion ${pose.id}")
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                assertTrue(
+                    minOf(bounds.outWidth, bounds.outHeight) >= shown,
+                    "$companion ${pose.id} is ${bounds.outWidth} px for $shown px",
+                )
+            }
         }
     }
 

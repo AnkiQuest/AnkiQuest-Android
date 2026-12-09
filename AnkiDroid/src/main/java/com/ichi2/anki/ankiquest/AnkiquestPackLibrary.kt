@@ -22,7 +22,14 @@ internal class InstalledPack(
     val info: PackInfo,
     val origin: PackOrigin,
     private val folder: PackFolder,
+    copy: Int,
 ) {
+    /**
+     * What decoded pictures of this installed copy are cached under. An import replaces a pack of
+     * the same id even at the same version, so the copy's number is part of it.
+     */
+    val key = "$origin:${info.id}:${info.version}:$copy"
+
     /** The bytes of [file] in this pack, or null when it cannot be read. */
     fun file(file: String): ByteArray? = folder.read(info.id, file)
 }
@@ -37,6 +44,9 @@ internal class AnkiquestPackLibrary(
     private val downloaded: WritablePackFolder,
     private val imported: WritablePackFolder,
 ) {
+    /** How often the installed packs changed; numbers the copies read since, see [InstalledPack.key]. */
+    private var copy = 0
+
     /** What the folders held when last read; null until read or after a change. */
     private var snapshot: Snapshot? = null
 
@@ -123,6 +133,7 @@ internal class AnkiquestPackLibrary(
     @Synchronized
     fun changed() {
         snapshot = null
+        copy++
     }
 
     @Synchronized
@@ -178,7 +189,7 @@ internal class AnkiquestPackLibrary(
             val bytes = folder.read(id, PackFormat.PACK_INDEX) ?: return@mapNotNull null
             try {
                 val info = PackInfo.parse(bytes.decodeToString(), names)
-                InstalledPack(info, origin, folder).takeIf { info.id == id }
+                InstalledPack(info, origin, folder, copy).takeIf { info.id == id }
             } catch (e: PackRefused) {
                 Timber.w(e, "AnkiQuest pack %s ignored", id)
                 null

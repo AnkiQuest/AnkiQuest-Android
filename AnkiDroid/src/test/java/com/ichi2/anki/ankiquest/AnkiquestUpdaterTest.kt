@@ -68,7 +68,7 @@ class AnkiquestUpdaterTest : RobolectricTest() {
         mockkObject(AnkiquestUpdater, recordPrivateCalls = true)
         try {
             every { AnkiquestUpdater.source() } returns AnkiquestUpdater.Source.GITHUB
-            every { AnkiquestUpdater["available"]() } answers {
+            every { AnkiquestUpdater["available"](any<ApkKind>()) } answers {
                 requested.countDown()
                 check(response.await(10, TimeUnit.SECONDS))
                 release
@@ -229,10 +229,10 @@ class AnkiquestUpdaterTest : RobolectricTest() {
         mockkObject(AnkiquestUpdater, recordPrivateCalls = true)
         try {
             every { AnkiquestUpdater.source() } returns AnkiquestUpdater.Source.NONE
-            every { AnkiquestUpdater["available"]() } answers { error("checked for updates") }
+            every { AnkiquestUpdater["available"](any<ApkKind>()) } answers { error("checked for updates") }
             assertEquals("Off", runBlocking { AnkiquestUpdater.checkNow(activity) })
             AnkiquestUpdater.maybeCheck(mockk<DeckPicker>(relaxed = true))
-            verify(exactly = 0) { AnkiquestUpdater["available"]() }
+            verify(exactly = 0) { AnkiquestUpdater["available"](any<ApkKind>()) }
             verify(exactly = 0) { AnkiquestUpdater["cleanOnce"](any<Context>()) }
         } finally {
             unmockkObject(AnkiquestUpdater)
@@ -268,6 +268,23 @@ class AnkiquestUpdaterTest : RobolectricTest() {
         assertEquals("Nightly quest-17+3 (1a2b3c4)", nightly.name)
         assertEquals("https://github.com/AnkiQuest/AnkiQuest-Android/releases/download/nightly/AnkiQuest.apk", nightly.apkUrl)
         assertNull(AnkiquestUpdater.parseNightly(JSONObject(nightlyJson.toString()).put("version_code", 0)))
+    }
+
+    @Test
+    fun `a slim install updates to the slim APK and a full one never does`() {
+        val json = JSONObject(nightlyJson.toString())
+        val names = listOf("AnkiQuest-arm64-v8a.apk", "AnkiQuest.apk", "AnkiQuest-slim.apk")
+        json.put("assets", JSONArray(names.map { JSONObject().put("name", it).put("size", it.length) }))
+        val arm = listOf("arm64-v8a")
+        val slim = AnkiquestUpdater.parseNightly(json, arm, 50_017_000L, ApkKind.SLIM)!!
+        assertEquals("https://github.com/AnkiQuest/AnkiQuest-Android/releases/download/nightly/AnkiQuest-slim.apk", slim.apkUrl)
+        assertEquals("AnkiQuest-slim.apk".length.toLong(), slim.apkSize)
+        for (abis in listOf(arm, listOf("riscv64"))) {
+            assertTrue("slim" !in AnkiquestUpdater.parseNightly(json, abis, 50_017_000L, ApkKind.FULL)!!.apkUrl, "$abis")
+        }
+
+        // A release without a slim APK updates a slim install to a full one.
+        assertEquals("AnkiQuest.apk", AnkiquestUpdater.pickApk(listOf("AnkiQuest.apk"), arm, 50_017_000L, ApkKind.SLIM))
     }
 
     @Test
