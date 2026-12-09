@@ -42,7 +42,6 @@ class AnkiquestGlobalHidesUiTest : RobolectricTest() {
         mockkObject(AnkiquestHomeData, AnkiquestSocial, AnkiquestBoards, AnkiquestAvatars, AnkiquestGlobalHides)
         every { AnkiquestHomeData.account(any()) } answers { account }
         coEvery { AnkiquestSocial.overview(any()) } throws IOException("overview unavailable")
-        coEvery { AnkiquestBoards.hasScopes(any()) } returns true
         coEvery { AnkiquestBoards.weekEnds(any()) } returns null
         coEvery { AnkiquestAvatars.refresh(any()) } returns Unit
         coEvery { AnkiquestGlobalHides.load(any()) } answers { hidden }

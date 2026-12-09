@@ -40,7 +40,6 @@ class AnkiquestGlobalHidesScreenshotTest : ScreenshotTest() {
         mockkObject(AnkiquestHomeData, AnkiquestSocial, AnkiquestBoards, AnkiquestAvatars, AnkiquestGlobalHides)
         every { AnkiquestHomeData.account(any()) } returns identity
         coEvery { AnkiquestSocial.overview(any()) } returns AnkiquestSocial.parse(JSONObject("""{"groups":[]}"""))
-        coEvery { AnkiquestBoards.hasScopes(any()) } returns true
         coEvery { AnkiquestBoards.weekEnds(any()) } returns null
         coEvery { AnkiquestAvatars.refresh(any()) } returns Unit
         coEvery { AnkiquestGlobalHides.load(any()) } returns emptyList()

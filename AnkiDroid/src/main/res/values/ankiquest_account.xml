@@ -36,7 +36,6 @@
     <string name="ankiquest_provider_unlinked">Not linked. Tap to link.</string>
     <string name="ankiquest_provider_unlink_confirm">Unlink %s? You will no longer be able to sign in with it.</string>
     <string name="ankiquest_provider_unlink">Unlink</string>
-    <string name="ankiquest_provider_unsupported">This server can only do this on its website. Ask whoever runs it to update it.</string>
     <string name="ankiquest_browser_opened">Finish in the browser, then come back here.</string>
     <string name="ankiquest_browser_foreign">The server sent an address on another site, so it was not opened.</string>
     <string name="ankiquest_reauth_title">Sign in again to confirm it’s you</string>

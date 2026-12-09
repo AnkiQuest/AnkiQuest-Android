@@ -48,7 +48,6 @@ class AnkiquestLeaderboardScopesTest : RobolectricTest() {
         }
         coEvery { AnkiquestBoards.weekEnds(any()) } returns null
         coEvery { AnkiquestAvatars.refresh(any()) } returns Unit
-        coEvery { AnkiquestBoards.hasScopes(any()) } returns true
         coEvery { AnkiquestGlobalHides.load(any()) } returns emptyList()
     }
 
@@ -205,28 +204,6 @@ class AnkiquestLeaderboardScopesTest : RobolectricTest() {
     }
 
     @Test
-    fun `an old server hides scope choices and keeps the original request`() {
-        coEvery { AnkiquestBoards.hasScopes(identity) } returns false
-        val screen = launch().get()
-        assertFalse(screen.getString(R.string.ankiquest_widget_who_global) in labels(screen))
-        assertFalse(screen.getString(R.string.aq_board_scope_group) in labels(screen))
-        coVerify(exactly = 1) { AnkiquestBoards.leaderboard(identity, AnkiquestBoards.Period.WEEK) }
-    }
-
-    @Test
-    fun `an optional scope failure leaves Friends usable and can recover on refresh`() {
-        coEvery { AnkiquestBoards.hasScopes(identity) } throws IOException("offline")
-        answer.put(AnkiquestBoardsTest.row("ana", 90, 5))
-        val screen = launch().get()
-        assertTrue("Ana" in labels(screen))
-        assertFalse(screen.getString(R.string.ankiquest_widget_who_global) in labels(screen))
-        coEvery { AnkiquestBoards.hasScopes(identity) } returns true
-        screen.findViewById<View>(R.id.aq_feed_refresh).performClick()
-        screen.awaitBoard()
-        assertTrue(screen.getString(R.string.ankiquest_widget_who_global) in labels(screen))
-    }
-
-    @Test
     fun `a late Global answer cannot replace a newer period`() {
         val waiting = CompletableDeferred<AnkiquestBoards.Leaderboard>()
         coEvery { AnkiquestBoards.leaderboard(identity, AnkiquestBoards.Period.WEEK, AnkiquestBoards.Source.Global) } coAnswers {
@@ -273,35 +250,6 @@ class AnkiquestLeaderboardScopesTest : RobolectricTest() {
             assertFalse(screen.getString(R.string.aq_board_group_unavailable) in labels(screen))
         } finally {
             waiting.complete(Unit)
-        }
-    }
-
-    @Test
-    fun `a late old account capability result never enables its Global choice`() {
-        val waiting = CompletableDeferred<Boolean>()
-        coEvery { AnkiquestBoards.hasScopes(identity) } coAnswers { withContext(NonCancellable) { waiting.await() } }
-        val controller =
-            startActivityControllerNormallyOpenCollectionWithIntent(
-                AnkiquestFriendsActivity::class.java,
-                AnkiquestFriendsSections.boardIntent(targetContext, "month"),
-            )
-        try {
-            val next = identity.copy(user = "other", token = "other-token")
-            account = next
-            coEvery { AnkiquestBoards.hasScopes(next) } returns false
-            controller
-                .pause()
-                .stop()
-                .start()
-                .resume()
-            controller.get().awaitBoard()
-            waiting.complete(true)
-            advanceRobolectricLooper()
-            assertFalse(controller.get().getString(R.string.ankiquest_widget_who_global) in labels(controller.get()))
-            coVerify(exactly = 0) { AnkiquestBoards.leaderboard(identity, any(), any()) }
-            coVerify { AnkiquestBoards.leaderboard(next, AnkiquestBoards.Period.WEEK) }
-        } finally {
-            waiting.complete(true)
         }
     }
 

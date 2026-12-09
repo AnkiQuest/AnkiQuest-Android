@@ -40,12 +40,20 @@ internal object AnkiquestCapabilities {
     internal val REQUIRED =
         setOf(
             "activity",
+            "app_sign_in",
             "companion_unlocks",
+            "countdowns",
             "global_leaderboard_hide",
+            "group_invites",
+            "messages",
+            "review_offsets",
+            "settings_sync",
             "share_deck_moment",
             "share_moments",
             "share_notification",
             "share_place",
+            "share_undo_send",
+            "two_factor",
         )
 
     @VisibleForTesting
@@ -100,7 +108,8 @@ internal object AnkiquestCapabilities {
     /**
      * Asks [account]'s server for its features; when it cannot be reached, answers the ones it last
      * reported. When the server names a main address other than the saved one, the account moves
-     * there once its token works there ([AnkiquestServerMove]).
+     * there once its token works there ([AnkiquestServerMove]). Quest-24 and quest-25 left accounts
+     * at an old address when they were offline or the proof failed; this retries on every refresh.
      */
     suspend fun refresh(account: HomeAccount): Set<String> =
         withContext(Dispatchers.IO) {
@@ -131,7 +140,7 @@ internal object AnkiquestCapabilities {
         return (0 until features.length()).mapNotNull { features.opt(it) as? String }.filter { it.isNotEmpty() }.toSet()
     }
 
-    /** The features and the main address ([AnkiquestServerMove.mainAddress]) [account]'s server reports. */
+    /** The features, the main address ([AnkiquestServerMove.mainAddress]) and the API version [account]'s server reports. */
     private fun fetch(account: HomeAccount): Reply {
         val request = AnkiquestApi.request(account.url("api/capabilities"), "", account.language).build()
         return try {

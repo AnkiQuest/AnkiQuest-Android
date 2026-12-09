@@ -210,15 +210,14 @@ class AnkiquestApiContractTest : RobolectricTest() {
     }
 
     @Test
-    fun `capabilities give the features and, from servers that name it, an https main address`() {
-        val answer = JSONObject(example("capabilities"))
-        assertTrue("devices" in AnkiquestCapabilities.parse(answer.toString()))
-        // Servers before AnkiQuest/AnkiQuest-Desktop#171 do not name a main address.
-        if (answer.has("public_url")) {
-            assertEquals("https://anki.example.test", AnkiquestServerMove.mainAddress(answer))
-        } else {
-            assertNull(AnkiquestServerMove.mainAddress(answer))
-        }
+    fun `capabilities name an https main address for accounts saved at an old one`() {
+        assertEquals("https://anki.example.test", AnkiquestServerMove.mainAddress(JSONObject(example("capabilities"))))
+    }
+
+    @Test
+    fun `the current server reports every feature the app requires`() {
+        val features = AnkiquestCapabilities.parse(example("capabilities"))
+        assertEquals(emptySet<String>(), AnkiquestCapabilities.REQUIRED - features)
     }
 
     @Test
@@ -358,7 +357,6 @@ class AnkiquestApiContractTest : RobolectricTest() {
     fun `the Global listing switch is offered from the settings and saved with the server's answer`() =
         runBlocking {
             val global = AnkiquestBoards.GLOBAL_SETTING
-            assertTrue(AnkiquestBoards.hasScopes(account))
             assertEquals(true, Ankiquest.notificationSwitches().opt(global) as? Boolean)
             assertTrue(Ankiquest.setNotificationSwitch(global, true).getBoolean(global))
             assertTrue("POST /api/decks/hill" in requests)
