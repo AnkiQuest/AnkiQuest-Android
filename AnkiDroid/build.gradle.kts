@@ -115,7 +115,7 @@ val upstreamCommitHash =
 /**
  * Where the build gets its updates: -PankiquestUpdates=github|none, default none.
  * Only the GitHub release builds (ankiquest_apk.yml) pass github. Store builds (F-Droid,
- * IzzyOnDroid, Play) and local builds stay none, so they never update themselves and do not
+ * Play) and local builds stay none, so they never update themselves and do not
  * request REQUEST_INSTALL_PACKAGES. See AnkiquestUpdater.Source.
  */
 val ankiquestUpdates =
