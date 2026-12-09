@@ -53,7 +53,7 @@ internal object AnkiquestSettingsSync {
     private const val SIGNED_OUT = ""
 
     /** The preferences that say who is signed in. */
-    private val ACCOUNT_PREFS = setOf(Ankiquest.PREF_URL, Ankiquest.PREF_USER, Ankiquest.PREF_TOKEN)
+    private val ACCOUNT_PREFS = setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)
 
     /** How a preference keeps its value on this phone. */
     private enum class Storage {
@@ -90,10 +90,10 @@ internal object AnkiquestSettingsSync {
             Storage.NUMBER_TEXT,
             0..12,
         ),
-        SESSION_SUMMARY("session_summary", AnkiquestNavigation.PREF_SESSION_SUMMARY, true, Storage.BOOLEAN),
+        SESSION_SUMMARY("session_summary", AnkiquestPreferences.PREF_SESSION_SUMMARY, true, Storage.BOOLEAN),
         MOOD_ICON("mood_icon", AnkiquestIcon.PREF_ENABLED, true, Storage.BOOLEAN),
         OPEN_TODAY("open_today", AnkiquestNavigation.PREF_OPEN_TODAY, false, Storage.BOOLEAN),
-        ASK_TO_SHARE_DECKS("ask_to_share_decks", AnkiquestDeckShare.PREF_ASK, true, Storage.BOOLEAN),
+        ASK_TO_SHARE_DECKS("ask_to_share_decks", AnkiquestPreferences.PREF_ASK_DECK_SHARE, true, Storage.BOOLEAN),
         STREAK_CUE("streak_cue", AnkiquestStreakCue.PREF_ENABLED, true, Storage.BOOLEAN),
         COUNTDOWNS(
             "countdowns",
@@ -309,7 +309,7 @@ internal object AnkiquestSettingsSync {
 
     /** Whose private settings [prefs] are for: the signed-in [HomeAccount.notificationAccount], or [SIGNED_OUT]. */
     fun ownerOf(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()): String =
-        AnkiquestHomeData.account(prefs)?.takeIf { it.token.isNotEmpty() }?.notificationAccount ?: SIGNED_OUT
+        HomeAccount.current(prefs)?.takeIf { it.token.isNotEmpty() }?.notificationAccount ?: SIGNED_OUT
 
     /**
      * Runs [edit] on the private settings of [owner], from [ownerOf] when the player acted. Under the
@@ -361,7 +361,7 @@ internal object AnkiquestSettingsSync {
     ): Boolean =
         synchronized(lock) {
             switchOwner(prefs)
-            if (AnkiquestHomeData.account(prefs)?.scope != account?.scope || AnkiquestCountdowns.read(prefs) != before) {
+            if (HomeAccount.current(prefs)?.scope != account?.scope || AnkiquestCountdowns.read(prefs) != before) {
                 return false
             }
             AnkiquestCountdowns.write(prefs, after)
@@ -492,7 +492,7 @@ internal object AnkiquestSettingsSync {
         context: Context,
         trigger: Trigger,
     ) {
-        val account = AnkiquestHomeData.account()?.takeIf { it.token.isNotEmpty() } ?: return
+        val account = HomeAccount.current()?.takeIf { it.token.isNotEmpty() } ?: return
 
         // With the switch off this phone's list is the account's, so the offer need not wait.
         when (gate(account)) {
@@ -634,7 +634,7 @@ internal object AnkiquestSettingsSync {
         prefs: SharedPreferences = AnkiDroidApp.sharedPrefs(),
     ): Gate =
         when {
-            AnkiquestHomeData.account(prefs)?.scope != account.scope -> Gate.ACCOUNT_CHANGED
+            HomeAccount.current(prefs)?.scope != account.scope -> Gate.ACCOUNT_CHANGED
             !enabled(prefs) -> Gate.SWITCHED_OFF
             else -> Gate.OPEN
         }

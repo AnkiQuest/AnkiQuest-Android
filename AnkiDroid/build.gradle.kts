@@ -449,6 +449,9 @@ android {
         enable = true
     }
 
+    // AnkiQuest: the pinned server examples and shared fixtures live with :ankiquest-core.
+    sourceSets["test"].resources.srcDir("../ankiquest-core/src/test/resources")
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
     }
@@ -924,6 +927,8 @@ dependencies {
 
     // modules
     implementation(project(":anki-common"))
+    implementation(project(":ankiquest-core"))
+    implementation(project(":ankiquest-ui"))
     implementation(project(":common"))
     implementation(project(":common:android"))
     implementation(project(":compat"))
@@ -993,6 +998,7 @@ dependencies {
     // build via AnkiDroidApp.
     implementation(libs.leakcanary.android)
 
+    testImplementation(testFixtures(project(":ankiquest-core")))
     testImplementation(testFixtures(project(":libanki")))
     testImplementation(testFixtures(project(":common")))
     testImplementation(testFixtures(project(":common:android")))

@@ -17,23 +17,23 @@ import androidx.core.view.children
 import androidx.preference.Preference
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.ANKILOPE
 import com.ichi2.anki.ankiquest.ANKI_TAN
-import com.ichi2.anki.ankiquest.Ankiquest
 import com.ichi2.anki.ankiquest.AnkiquestCapabilities
 import com.ichi2.anki.ankiquest.AnkiquestChibi
 import com.ichi2.anki.ankiquest.AnkiquestCompanion
 import com.ichi2.anki.ankiquest.AnkiquestCompanion.Choice
+import com.ichi2.anki.ankiquest.AnkiquestCompanions
 import com.ichi2.anki.ankiquest.AnkiquestDebug
-import com.ichi2.anki.ankiquest.AnkiquestHomeData
 import com.ichi2.anki.ankiquest.AnkiquestMood.Mood
 import com.ichi2.anki.ankiquest.AnkiquestPacks
+import com.ichi2.anki.ankiquest.AnkiquestPreferences
 import com.ichi2.anki.ankiquest.AnkiquestTestPacks
 import com.ichi2.anki.ankiquest.AnkiquestWidget
 import com.ichi2.anki.ankiquest.BLUMA
 import com.ichi2.anki.ankiquest.HomeAccountChanged
+import com.ichi2.anki.ankiquest.ui.R
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -59,6 +59,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.ichi2.anki.R as AnkiDroidR
 
 /**
  * The companion screen with the server's unlocks example: Bluma unlocked, Ankilope locked at a level
@@ -114,22 +115,22 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
     fun prepare() {
         AnkiquestTestPacks.useOfficial(folder.newFolder())
         AnkiDroidApp.sharedPrefs().edit {
-            putString(Ankiquest.PREF_URL, "https://quest.example")
-            putString(Ankiquest.PREF_USER, "member")
-            putString(Ankiquest.PREF_TOKEN, "test-token")
+            putString(AnkiquestPreferences.PREF_URL, "https://quest.example")
+            putString(AnkiquestPreferences.PREF_USER, "member")
+            putString(AnkiquestPreferences.PREF_TOKEN, "test-token")
         }
-        mockkObject(AnkiquestHomeData, AnkiquestWidget, AnkiquestCapabilities)
+        mockkObject(AnkiquestCompanions, AnkiquestWidget, AnkiquestCapabilities)
         every { AnkiquestWidget.requestUpdate(any()) } just runs
         coEvery { AnkiquestCapabilities.current(any()) } returns setOf("companion_unlocks", "companion_milestones")
-        coEvery { AnkiquestHomeData.unlocks(any()) } answers { JSONObject(unlocksExample) }
-        coEvery { AnkiquestHomeData.companion(any()) } returns "aki"
-        coEvery { AnkiquestHomeData.saveCompanion(any(), any()) } answers { secondArg() }
+        coEvery { AnkiquestCompanions.unlocks(any()) } answers { JSONObject(unlocksExample) }
+        coEvery { AnkiquestCompanions.choice(any()) } returns "aki"
+        coEvery { AnkiquestCompanions.choose(any(), any()) } answers { secondArg() }
     }
 
     @After
     fun clearMocks() {
         AnkiquestPacks.use(null)
-        unmockkObject(AnkiquestHomeData, AnkiquestWidget, AnkiquestCapabilities)
+        unmockkObject(AnkiquestCompanions, AnkiquestWidget, AnkiquestCapabilities)
     }
 
     @Test
@@ -146,7 +147,7 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
 
         assertEquals(Choice.BLUMA, AnkiquestCompanion.choice())
         assertEquals("Bluma", fragment.chosen())
-        coVerify { AnkiquestHomeData.saveCompanion(any(), "bluma") }
+        coVerify { AnkiquestCompanions.choose(any(), "bluma") }
     }
 
     @Test
@@ -167,12 +168,12 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
         idle()
 
         assertEquals(Choice.AKI, AnkiquestCompanion.choice())
-        coVerify(exactly = 0) { AnkiquestHomeData.saveCompanion(any(), any()) }
+        coVerify(exactly = 0) { AnkiquestCompanions.choose(any(), any()) }
     }
 
     @Test
     fun `Ankilope chosen before milestones stays a choice`() {
-        coEvery { AnkiquestHomeData.companion(any()) } returns "ankilope"
+        coEvery { AnkiquestCompanions.choice(any()) } returns "ankilope"
         val fragment = open()
         assertEquals(listOf("Aki", "Ankilope", "Bluma", lockedAnkiTan, "No companion"), fragment.cards().map { it.contentDescription })
         assertEquals("Ankilope", fragment.chosen())
@@ -189,12 +190,12 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
         }
 
         assertNull(ShadowToast.getLatestToast())
-        coVerify(exactly = 0) { AnkiquestHomeData.saveUnlock(any(), any()) }
+        coVerify(exactly = 0) { AnkiquestCompanions.unlock(any(), any()) }
     }
 
     @Test
     fun `a save refused for a changed account shows no error`() {
-        coEvery { AnkiquestHomeData.saveCompanion(any(), any()) } answers {
+        coEvery { AnkiquestCompanions.choose(any(), any()) } answers {
             signIn("another-member")
             throw HomeAccountChanged()
         }
@@ -210,17 +211,17 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
 
     @Test
     fun `the previous account's error is gone when another account returns to the screen`() {
-        coEvery { AnkiquestHomeData.companion(any()) } throws IOException("offline")
+        coEvery { AnkiquestCompanions.choice(any()) } throws IOException("offline")
         val fragment = open()
         assertTrue(fragment.status().isVisible)
 
-        coEvery { AnkiquestHomeData.companion(any()) } returns "aki"
+        coEvery { AnkiquestCompanions.choice(any()) } returns "aki"
         signIn("another-member")
         controller.pause().resume()
         idle()
 
         assertFalse(fragment.status().isVisible)
-        coVerify { AnkiquestHomeData.companion(match { it.user == "another-member" }) }
+        coVerify { AnkiquestCompanions.choice(match { it.user == "another-member" }) }
     }
 
     @Test
@@ -239,7 +240,7 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
     fun `an imported companion is picked from its card`() {
         // Regression: import counted the pack but offered no way to choose it.
         val fragment = open()
-        val entry = fragment.requirePreference<Preference>(R.string.ankiquest_packs_import_key)
+        val entry = fragment.requirePreference<Preference>(AnkiDroidR.string.ankiquest_packs_import_key)
         assertNotNull(entry.onPreferenceClickListener).onPreferenceClick(entry)
         val request = assertNotNull(shadowOf(controller.get()).nextStartedActivityForResult)
         val uri = "content://packs/mine.zip".toUri()
@@ -254,13 +255,13 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
 
         assertEquals(Choice("mine"), AnkiquestCompanion.choice())
         assertEquals("Mine", fragment.chosen())
-        coVerify(exactly = 0) { AnkiquestHomeData.saveCompanion(any(), "mine") }
+        coVerify(exactly = 0) { AnkiquestCompanions.choose(any(), "mine") }
     }
 
     private fun signIn(user: String) =
         AnkiDroidApp.sharedPrefs().edit(commit = true) {
-            putString(Ankiquest.PREF_USER, user)
-            putString(Ankiquest.PREF_TOKEN, "token-$user")
+            putString(AnkiquestPreferences.PREF_USER, user)
+            putString(AnkiquestPreferences.PREF_TOKEN, "token-$user")
         }
 
     private fun AnkiquestCompanionFragment.status() = requirePreference<Preference>(R.string.ankiquest_companion_status_key)
@@ -270,7 +271,10 @@ class AnkiquestCompanionFragmentTest : RobolectricTest() {
         controller = Robolectric.buildActivity(PreferencesActivity::class.java, intent).setup()
         saveControllerForCleanup(controller)
         idle()
-        val fragment = (controller.get().fragment as PreferencesFragment).childFragmentManager.findFragmentById(R.id.settings_container)
+        val fragment =
+            (controller.get().fragment as PreferencesFragment).childFragmentManager.findFragmentById(
+                AnkiDroidR.id.settings_container,
+            )
         return fragment as AnkiquestCompanionFragment
     }
 
