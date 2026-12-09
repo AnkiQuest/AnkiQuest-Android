@@ -2,7 +2,6 @@
 
 package com.ichi2.anki.ankiquest
 
-import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
 import androidx.core.content.getSystemService
@@ -21,6 +20,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+
+/** Manifest.permission.POST_NOTIFICATIONS is API 33; this test runs on SDK 34, but lint checks against minSdk 24. */
+private const val POST_NOTIFICATIONS_PERMISSION = "android.permission.POST_NOTIFICATIONS"
 
 // Off screen, Android freezes an app without a foreground service, and a locked device sleeps
 // without a wake lock: either stalls the update download until it fails.
@@ -46,7 +48,7 @@ class AnkiquestUpdateServiceTest : RobolectricTest() {
 
     @Test
     fun `progress is posted on the service's notification while it runs`() {
-        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(POST_NOTIFICATIONS_PERMISSION)
         setupNotificationChannels(targetContext)
         val manager = targetContext.getSystemService<NotificationManager>()!!
         val controller =
