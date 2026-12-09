@@ -64,6 +64,7 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
                     keys(
                         R.string.ankiquest_share_moments_key,
                         R.string.ankiquest_show_global_key,
+                        R.string.ankiquest_global_circle_key,
                         R.string.ankiquest_moments_decks_key,
                         R.string.ankiquest_deck_share_ask_key,
                     ),
