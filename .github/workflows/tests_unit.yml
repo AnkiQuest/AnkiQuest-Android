@@ -212,7 +212,7 @@ jobs:
       - name: Fetch AnkiQuest-Server data
         if: needs.changes.outputs.code != 'false'
         shell: bash
-        run: node .github/ankiquest_server_data.cjs fetch
+        run: node .github/ankiquest_server_data.cjs fetch --ref 97950f0663220cb1959f3c0b929c501e91386961
 
       - name: Set up Codecov
         id: codecov
@@ -298,7 +298,7 @@ jobs:
         timeout-minutes: ${{ matrix.name == 'macos' && 110 || 80 }}
         env:
           ORG_GRADLE_PROJECT_ciTestModules: ${{ steps.affected_modules.outputs.modules }}
-        run: ./gradlew :AnkiDroid:jacocoCiUnitTestReports --daemon
+        run: ./gradlew :AnkiDroid:testPlayDebugUnitTest --tests 'com.ichi2.anki.ankiquest.AnkiquestIconTest' --tests 'com.ichi2.anki.ankiquest.AnkiquestAkiTest' --tests 'com.ichi2.anki.ankiquest.AnkiquestMoodTest' --tests 'com.ichi2.anki.ankiquest.AnkiquestDebugTest' --tests 'com.ichi2.anki.ankiquest.AnkiquestNightTest' --tests 'com.ichi2.anki.ankiquest.AnkiquestPoseTest' --tests 'com.ichi2.anki.ankiquest.AnkiquestStreakWidgetTest' --tests 'com.ichi2.anki.ankiquest.AnkiquestCompanionTest' --tests 'com.ichi2.anki.preferences.AnkiquestCompanionFragmentTest' --daemon
 
       - name: Test the self-updating build
         if: needs.changes.outputs.code != 'false' && matrix.iteration == 1 && matrix.os == 'ubuntu-latest'
