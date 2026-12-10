@@ -55,7 +55,7 @@ AnkiQuest adds XP, streaks, daily quests, friends and leaderboards to Anki. Clie
 <div style="display:flex;">
 
 1. Create an account on an AnkiQuest server, such as [ankiquest.org](https://ankiquest.org). To run your own, see [AnkiQuest-Server](https://github.com/AnkiQuest/AnkiQuest-Server).
-2. Download an APK from [Releases](https://github.com/AnkiQuest/AnkiQuest-Android/releases/latest): `AnkiQuest-arm64-v8a.apk` for most phones, or `AnkiQuest.apk`, which runs on every device, if unsure. `AnkiQuest-armeabi-v7a.apk` is for older 32-bit phones, `AnkiQuest-x86_64.apk` and `AnkiQuest-x86.apk` for emulators and Chromebooks. `AnkiQuest.aab` is for Google Play and does not install. The app installs next to AnkiDroid as "AnkiQuest" (package `org.ankiquest.ankidroid`) and offers later releases itself, for the same device type. Sync your collection through AnkiWeb as usual.
+2. Download an APK from [Releases](https://github.com/AnkiQuest/AnkiQuest-Android/releases/latest): `AnkiQuest-arm64-v8a.apk` for most phones, or `AnkiQuest.apk`, which runs on every device, if unsure. `AnkiQuest-armeabi-v7a.apk` is for older 32-bit phones, `AnkiQuest-x86_64.apk` and `AnkiQuest-x86.apk` for emulators and Chromebooks. `AnkiQuest-slim.apk` runs on every device and is smaller: it downloads the companions on first start (or from **Settings → ankiquest → Study companion → Download companions**) and updates to the slim APK. `AnkiQuest.aab` is for Google Play and does not install. The app installs next to AnkiDroid as "AnkiQuest" (package `org.ankiquest.ankidroid`) and offers later releases itself, for the same device type. Sync your collection through AnkiWeb as usual.
 3. Open **Settings → ankiquest → Account → Sign in or create account**.
 
 <a href="http://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/AnkiQuest/AnkiQuest-Android">
@@ -113,6 +113,7 @@ See [docs/ankiquest-api.md](docs/ankiquest-api.md).
 node --test .github/tests/*.test.cjs
 ```
 
+Every build draws the companions from the AnkiQuest-Art release that `ankiquest-art.json` pins: it bundles that release's companion packs ([format](https://github.com/AnkiQuest/AnkiQuest-Art/blob/master/docs/packs.md)) and takes the launcher icons' pictures from its `android-drawables.zip`, each downloaded once, checked against the pin's SHA-256 and cached in `~/.gradle/caches/ankiquest-art` (or `-PankiquestArtCache=<dir>`). The app has no companion pictures of its own. `-PankiquestArt=download` builds the slim APK without the packs; it downloads them on first start and checks `packs.json` against the SHA-256 in its `assets/ankiquest/art.json`.
 The GitHub release APK is built with:
 
 ```sh
@@ -120,7 +121,7 @@ SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ./gradlew :AnkiDroid:assembleFull
   -Duniversal-apk=true -Pankiquest -PcustomName="AnkiQuest" -PankiquestUpdates=github
 ```
 
-`-PankiquestUpdates=github` builds in the self-updater, which installs new releases from GitHub and requests `REQUEST_INSTALL_PACKAGES`. Without it (`none`, the default) the app neither checks for updates nor requests the permission: use that for store builds (F-Droid, IzzyOnDroid, Play), whose store updates them. Rebuilding the release APK for comparison takes `github`, as in `ankiquest_reproducible.yml`.
+`-PankiquestUpdates=github` builds in the self-updater, which installs new releases from GitHub and requests `REQUEST_INSTALL_PACKAGES`. Without it (`none`, the default) the app neither checks for updates nor requests the permission: use that for store builds (F-Droid, Play), whose store updates them. Rebuilding the release APK for comparison takes `github`, as in `ankiquest_reproducible.yml`.
 
 AnkiQuest code is in `AnkiDroid/src/main/java/com/ichi2/anki/ankiquest/`; [AGENTS.md](AGENTS.md) has the rules. Pull requests are welcome [here](https://github.com/AnkiQuest/AnkiQuest-Android/pulls). Changes that are not about AnkiQuest belong [upstream](https://github.com/ankidroid/Anki-Android); see AnkiDroid's [contribution guide](https://github.com/ankidroid/Anki-Android/wiki/Contributing).
 
