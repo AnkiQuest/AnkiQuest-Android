@@ -495,7 +495,8 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
                 .toSet()
         // Ten moods with one pose each (thawing and almost share frozen's and hopeful's), unknown's
         // face, and the five fire tiers.
-        assertEquals(16, poses.size)
+        assertEquals(16, (poses - AnkiquestPose.HURT).size)
+        assertContains(poses, AnkiquestPose.HURT)
         val library = AnkiquestPacks.library(targetContext)
         for (companion in listOf("aki", "ankilope", "bluma")) {
             for (pose in poses) {
