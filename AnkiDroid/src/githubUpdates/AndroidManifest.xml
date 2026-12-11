@@ -5,4 +5,12 @@
 
     <!-- AnkiquestUpdater installs downloaded releases -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+        <!-- Keeps AnkiquestUpdater's download running while the app is off screen -->
+        <service
+            android:name="com.ichi2.anki.ankiquest.AnkiquestUpdateService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+    </application>
 </manifest>

@@ -252,6 +252,20 @@ class AnkiquestUpdaterTest : RobolectricTest() {
         assertEquals(AnkiquestUpdater.source() == AnkiquestUpdater.Source.GITHUB, requested)
     }
 
+    // Without the service, Android freezes the app off screen and the download stalls.
+    @Test
+    fun `only a self-updating build declares the download service`() {
+        val info = targetContext.packageManager.getPackageInfo(targetContext.packageName, PackageManager.GET_SERVICES)
+        val declared = info.services.orEmpty().any { it.name == AnkiquestUpdateService::class.java.name }
+        assertEquals(AnkiquestUpdater.source() == AnkiquestUpdater.Source.GITHUB, declared)
+    }
+
+    @Test
+    fun `a download that finishes off screen waits for the app to open the installer`() {
+        assertEquals(AnkiquestUpdater.Handoff.OPEN, AnkiquestUpdater.handoff(AnkiquestUpdater.Screen.IN_FRONT))
+        assertEquals(AnkiquestUpdater.Handoff.WAIT, AnkiquestUpdater.handoff(AnkiquestUpdater.Screen.AWAY))
+    }
+
     private val nightlyJson =
         JSONObject()
             .put("release", 17)

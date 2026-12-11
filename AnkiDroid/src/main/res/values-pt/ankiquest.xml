@@ -108,6 +108,8 @@
     <string name="ankiquest_update_later">@string/button_backup_later</string>
     <string name="ankiquest_update_downloading">A transferir… %1$d%%</string>
     <string name="ankiquest_update_failed">Não foi possível transferir a atualização. Será oferecida novamente mais tarde.</string>
+    <string name="ankiquest_update_ready_title">%1$s transferida</string>
+    <string name="ankiquest_update_ready_text">Toca para instalar. A tua coleção mantém-se.</string>
     <string name="ankiquest_moved_title">O AnkiQuest mudou para uma nova aplicação</string>
     <string name="ankiquest_moved_message">Instale o novo AnkiQuest a partir da página da versão. Se as duas aplicações usarem a mesma pasta do AnkiDroid, force a paragem desta aplicação nas definições do Android antes de abrir a coleção na nova. Se usarem pastas diferentes, sincronize com o AnkiWeb ou exporte a coleção aqui e importe-a na nova aplicação.</string>
     <string name="ankiquest_moved_open">Abrir a página da versão</string>
