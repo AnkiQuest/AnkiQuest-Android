@@ -547,6 +547,12 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             read = { switches().opt(global) as? Boolean },
             save = { Ankiquest.setNotificationSwitch(global, it).getBoolean(global) },
         )
+        val circle = AnkiquestBoards.CIRCLE_SETTING
+        bindServerToggle(
+            R.string.ankiquest_global_circle_key,
+            read = { switches().opt(circle) as? Boolean },
+            save = { Ankiquest.setNotificationSwitch(circle, it).getBoolean(circle) },
+        )
         bindAction(R.string.ankiquest_moments_decks_key) { account ->
             if (account == null || account.token.isEmpty()) {
                 return@bindAction null

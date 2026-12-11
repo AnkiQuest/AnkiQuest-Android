@@ -366,6 +366,12 @@ class AnkiquestApiContractTest : RobolectricTest() {
         }
 
     @Test
+    fun `the switch for friends on Global is read from the settings`() =
+        runBlocking {
+            assertEquals(true, Ankiquest.notificationSwitches().opt(AnkiquestBoards.CIRCLE_SETTING) as? Boolean)
+        }
+
+    @Test
     fun `a rank change is announced`() =
         runBlocking {
             AnkiquestNotifier.onLeaderboard(targetContext)
