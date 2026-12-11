@@ -187,8 +187,8 @@ jobs:
 
       # Every published APK is signed with the AnkiQuest key alone, on every scheme, no test key and
       # no rotation lineage. apksigner replaces the fallback key's signature Gradle wrote. The
-      # bundle is jar-signed with the AnkiQuest key as its upload key until Play has an upload key
-      # of its own (#319).
+      # bundle is jar-signed with the AnkiQuest key too; the play job signs a copy with the Play
+      # upload key.
       - name: Sign with the AnkiQuest release key
         id: sign
         env:
@@ -378,3 +378,108 @@ jobs:
           files: |
             ${{ steps.assets.outputs.files }}
             nightly.json
+
+  # Google Play (#319, #554): each quest-* release goes to the closed testing track. That track
+  # also holds the closed test a new personal developer account runs before production access.
+  # Moving a release to production stays a manual step in the Play Console.
+  #
+  # Play signs the APKs it delivers with the AnkiQuest key (Play App Signing, enrolled by hand
+  # at the first upload), so Play, GitHub and F-Droid installs update each other.
+  # The bundle sent to Play is signed with a separate upload key instead, which Play can replace
+  # if it leaks; the AnkiQuest key itself never goes to Play from here.
+  #
+  # The first upload is manual: the Play Developer API can't create the app or enroll the
+  # signing key. Until the release environment holds PLAY_UPLOAD_KEYSTORE (the .jks in base64,
+  # key alias "upload"), PLAY_UPLOAD_KEY_PASSWORD and PLAY_SERVICE_ACCOUNT_JSON, this job only
+  # says so. Separate from build, so a failed upload can be re-run alone and can't touch the
+  # GitHub release.
+  play:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/quest-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+    env:
+      HAS_PLAY: ${{ secrets.PLAY_UPLOAD_KEYSTORE != '' && secrets.PLAY_UPLOAD_KEY_PASSWORD != '' && secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - name: Skip without Play secrets
+        if: env.HAS_PLAY != 'true'
+        run: echo "::notice::No Play upload key or service account in the release environment; upload AnkiQuest.aab from the release by hand"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAS_PLAY == 'true'
+        with:
+          persist-credentials: false
+          sparse-checkout: AnkiDroid/src/main/assets/ankiquest/release-notes.md
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+        if: env.HAS_PLAY == 'true'
+        with:
+          distribution: "jetbrains"
+          java-version: "21"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.HAS_PLAY == 'true'
+        with:
+          name: ankiquest
+          path: dist
+
+      # The release's AnkiQuest.aab carries the AnkiQuest key's jar signature. Play takes the
+      # upload key's instead; refuse an upload key that is the AnkiQuest key.
+      - name: Sign with the upload key
+        if: env.HAS_PLAY == 'true'
+        env:
+          PLAY_UPLOAD_KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
+          PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+          RELEASE_CERTIFICATE_SHA256: b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d
+        run: |
+          keystore=$(mktemp "$RUNNER_TEMP/upload.XXXXXX.jks")
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$PLAY_UPLOAD_KEYSTORE" | base64 -d > "$keystore"
+          cp dist/AnkiQuest.aab play.aab
+          zip -q -d play.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
+          jarsigner -keystore "$keystore" -storepass:env PLAY_UPLOAD_KEY_PASSWORD \
+            -keypass:env PLAY_UPLOAD_KEY_PASSWORD play.aab upload
+          jarsigner -verify play.aab > /dev/null
+          digests=$(keytool -printcert -jarfile play.aab | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')
+          if [ "$(printf '%s\n' "$digests" | grep -c .)" -ne 1 ]; then
+            echo "::error::play.aab must carry exactly one signature, the upload key's"
+            exit 1
+          fi
+          if [ "$digests" = "$RELEASE_CERTIFICATE_SHA256" ]; then
+            echo "::error::PLAY_UPLOAD_KEYSTORE holds the AnkiQuest key; Play needs a separate upload key"
+            exit 1
+          fi
+
+      # Play shows at most 500 characters: the release's headings and a link to the full notes.
+      - name: What's new
+        if: env.HAS_PLAY == 'true'
+        run: |
+          mkdir whatsnew
+          link="All changes: https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+          headings=$(sed -n 's/^\*\*\([^*]*\)\*\*.*/\1/p' AnkiDroid/src/main/assets/ankiquest/release-notes.md \
+            | sed 's/\.$//' | paste -sd, - | sed 's/,/, /g')
+          text="AnkiQuest ${GITHUB_REF_NAME#quest-}: $headings."$'\n'"$link"
+          if [ -z "$headings" ] || [ "${#text}" -gt 500 ]; then
+            text=$link
+          fi
+          printf '%s\n' "$text" > whatsnew/whatsnew-en-US
+          cat whatsnew/whatsnew-en-US
+
+      # status completed: closed testers get the release once Play's review passes.
+      - name: Upload to the closed testing track
+        if: env.HAS_PLAY == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: org.ankiquest.ankidroid
+          releaseFiles: play.aab
+          releaseName: ${{ github.ref_name }}
+          track: alpha
+          status: completed
+          whatsNewDirectory: whatsnew
