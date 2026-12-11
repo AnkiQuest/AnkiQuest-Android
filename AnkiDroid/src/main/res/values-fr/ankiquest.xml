@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="ankiquest_dashboard_title">Classement</string>
-    <string name="ankiquest_streak_protection_summary">Activée par défaut. Termine les trois missions quotidiennes pendant que la protection est active pour gagner un gel de série par jour Anki, jusqu’à 3. Un gel protège automatiquement chaque jour terminé sans révisions. La désactivation suspend le gain et l’utilisation, mais conserve les gels gagnés.</string>
+    <string name="ankiquest_streak_protection_summary">Activée par défaut. Termine les trois missions quotidiennes pour gagner un gel de série par jour Anki, jusqu’à 3. Un gel protège automatiquement chaque jour terminé sans révisions. La désactiver retire les gels de tout ton historique et les jours qu’ils ont sauvés comptent comme manqués ; la réactiver les rétablit.</string>
     <string name="ankiquest_avatar_title">Photo de profil</string>
     <string name="ankiquest_avatar_summary">Choisis une photo pour ton profil, le classement et les widgets.</string>
     <string name="ankiquest_avatar_choose">Choisir l\'image</string>

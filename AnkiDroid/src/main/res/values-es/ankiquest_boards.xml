@@ -52,7 +52,7 @@
     <string name="aq_profile_freezes">Protectores de racha</string>
     <string name="aq_profile_freezes_count">%1$d/3</string>
     <string name="aq_profile_freezes_ready">Listos para proteger la racha</string>
-    <string name="aq_profile_freezes_paused">Protección en pausa</string>
+    <string name="aq_profile_freezes_paused">Protección desactivada</string>
     <string name="aq_profile_reviews_today">Repasos hoy</string>
     <string name="aq_profile_xp_today">XP hoy</string>
     <string name="aq_profile_periods">XP por periodo</string>

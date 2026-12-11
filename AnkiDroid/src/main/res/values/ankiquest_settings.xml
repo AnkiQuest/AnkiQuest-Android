@@ -60,8 +60,8 @@
 
     <string name="aq_goal_change" maxLength="28">Change goal</string>
     <string name="aq_profile_deck_alerts_start">Get deck alerts from %1$s again</string>
-    <string name="aq_profile_freezes_pause" maxLength="41">Pause streak protection</string>
-    <string name="aq_profile_freezes_resume" maxLength="41">Resume streak protection</string>
+    <string name="aq_profile_freezes_pause" maxLength="41">Turn off streak protection</string>
+    <string name="aq_profile_freezes_resume" maxLength="41">Turn on streak protection</string>
     <string name="ankiquest_streak_cue_title" maxLength="41">Streak cue while reviewing</string>
     <string name="ankiquest_sync_settings_title" maxLength="41">Sync settings</string>
     <string name="ankiquest_sync_settings_summary">Keep AnkiQuest settings the same on all your devices. This switch applies only to this device.</string>
