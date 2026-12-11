@@ -60,6 +60,7 @@ fun AnkiquestMood.companionLine(
             Mood.NEGLECTED -> R.string.ankiquest_companion_mood_neglected
             Mood.ABANDONED -> R.string.ankiquest_companion_mood_abandoned
             Mood.DEAD -> R.string.ankiquest_companion_mood_dead
+            Mood.LOST -> R.string.ankiquest_companion_mood_lost
             else -> return null
         }
     return context.getString(text)

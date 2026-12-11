@@ -37,10 +37,10 @@ object AnkiquestMood {
         /** Nothing is known about today. */
         UNKNOWN,
 
-        /** No streak to lose; or, at night, a comfortable companion asleep until the player wakes ([Night]). */
+        /** At night, a comfortable companion or one without a streak, asleep until the player wakes ([Night]). */
         ASLEEP,
 
-        /** A streak and no study yet today. */
+        /** A streak and no study yet today; or, by day, no streak and no study yet. */
         SAD,
 
         /** A freeze is in effect or will keep the streak at the upcoming rollover. */
@@ -66,6 +66,9 @@ object AnkiquestMood {
         NEGLECTED,
         ABANDONED,
         DEAD,
+
+        /** A streak ended with yesterday, and under half of today's minimum studied. */
+        LOST,
     }
 
     /** The flame beside the streak number: lit only once today counts, as Duolingo's. */
@@ -125,11 +128,12 @@ object AnkiquestMood {
 
     /**
      * The streak history and freeze supply for the day whose mood is being shown, and the night
-     * rule's inputs ([night], null outside it).
+     * rule's inputs ([night], null outside it). [streakLost] says a streak ended with yesterday.
      */
     data class History(
         val frozenDays: Int = 0,
         val daysAway: Int = 0,
+        val streakLost: Boolean = false,
         val freezes: Int = 0,
         val dayLeftMs: Long? = null,
         val night: Night? = null,
@@ -145,6 +149,7 @@ object AnkiquestMood {
         return History(
             frozenDays = profile.optInt("frozen_days", frozenRun(heatmap)),
             daysAway = profile.optInt("days_away", awayRun(heatmap, Studied.of(profile))),
+            streakLost = profile.optBoolean("streak_lost", streakLost(heatmap)),
             freezes = if (profile.optBoolean("freezes_enabled")) profile.optInt("stored_freezes") else 0,
             dayLeftMs = end - now,
         )
@@ -292,14 +297,8 @@ object AnkiquestMood {
             }
         }
 
-        // Without a streak, days away only matter until the first new review.
         if (streak == 0) {
-            return when {
-                reviews == 0 -> away(history.daysAway, rules)
-                reviews < rules.hopefulReviews -> Mood.ASLEEP
-                progress == Stage.THREE_QUARTERS -> Mood.ALMOST
-                else -> Mood.HOPEFUL
-            }
+            return noStreak(state, reviews, progress, history, rules)
         }
         if (reviews == 0 && rules.freezePending(history)) {
             return Mood.FREEZE
@@ -311,17 +310,47 @@ object AnkiquestMood {
         }
     }
 
+    /**
+     * The mood without a streak: days away before the first review, then a streak that ended with
+     * yesterday, then asleep at night and sad by day.
+     */
+    private fun noStreak(
+        state: State,
+        reviews: Int,
+        progress: Stage,
+        history: History,
+        rules: Rules,
+    ): Mood {
+        val away = away(history.daysAway, rules)
+        if (reviews == 0 && away != null) {
+            return away
+        }
+        if (history.streakLost) {
+            return when (progress) {
+                Stage.STARTED, Stage.QUARTER -> Mood.LOST
+                Stage.HALF -> Mood.HOPEFUL
+                Stage.THREE_QUARTERS -> Mood.ALMOST
+            }
+        }
+        return when {
+            reviews < rules.hopefulReviews -> if (nightWindow(state, history.night)) Mood.ASLEEP else Mood.SAD
+            progress == Stage.THREE_QUARTERS -> Mood.ALMOST
+            else -> Mood.HOPEFUL
+        }
+    }
+
     /** Whether the night rule puts a comfortable companion to sleep: no review yet, in the window, the streak alive and yesterday counted. */
     private fun sleeps(
         state: State,
         streak: Int,
         night: Night?,
-    ): Boolean {
-        if (night == null || state != State.PENDING) {
-            return false
-        }
-        return streak > 0 && night.yesterday == Yesterday.COUNTED && night.window()
-    }
+    ): Boolean = streak > 0 && nightWindow(state, night) && night?.yesterday == Yesterday.COUNTED
+
+    /** Whether no review has come yet today and now is in the night window. */
+    private fun nightWindow(
+        state: State,
+        night: Night?,
+    ): Boolean = night != null && state == State.PENDING && night.window()
 
     /** Minutes after the study day's rollover for a local `HH:MM` [time]. */
     fun afterRollover(
@@ -347,15 +376,16 @@ object AnkiquestMood {
         return recent[(recent.size - 1) / 2]
     }
 
+    /** The away level for [days] without reviews, or null below the first one. */
     private fun away(
         days: Int,
         rules: Rules,
-    ): Mood =
+    ): Mood? =
         when {
             days >= rules.deadDays -> Mood.DEAD
             days >= rules.abandonedDays -> Mood.ABANDONED
             days >= rules.neglectedDays -> Mood.NEGLECTED
-            else -> Mood.ASLEEP
+            else -> null
         }
 
     /** The frozen mood for [days] frozen days in a row, using [rules]' thresholds. */
@@ -440,17 +470,25 @@ object AnkiquestMood {
     /** The flame for [mood], so the flame says what Aki would even with no companion shown. */
     fun flame(mood: Mood): Flame =
         when (mood) {
-            Mood.UNKNOWN, Mood.ASLEEP, Mood.NEGLECTED, Mood.ABANDONED, Mood.DEAD -> Flame.NONE
+            Mood.UNKNOWN, Mood.ASLEEP, Mood.NEGLECTED, Mood.ABANDONED, Mood.DEAD, Mood.LOST -> Flame.NONE
             Mood.SAD, Mood.HOPEFUL, Mood.ALMOST -> Flame.UNLIT
             Mood.FREEZE, Mood.FROZEN_1, Mood.FROZEN_2, Mood.FROZEN_3, Mood.THAWING -> Flame.ICY
             Mood.FIRE -> Flame.LIT
         }
 
-    /** The flame for [mood] with a [streak]: asleep with a streak is the night's, unlit (`night.flame`). */
+    /**
+     * The flame for [mood] with a [streak]: asleep with a streak is the night's, unlit
+     * (`night.flame`), and sad without a streak has none.
+     */
     fun flame(
         mood: Mood,
         streak: Int,
-    ): Flame = if (mood == Mood.ASLEEP && streak > 0) Flame.UNLIT else flame(mood)
+    ): Flame =
+        when {
+            mood == Mood.ASLEEP && streak > 0 -> Flame.UNLIT
+            mood == Mood.SAD && streak == 0 -> Flame.NONE
+            else -> flame(mood)
+        }
 
     /**
      * The pose for [mood] with a [streak] of that many days, as the shared fixture names it; the
@@ -469,6 +507,7 @@ object AnkiquestMood {
             Mood.NEGLECTED -> AnkiquestPose.NEGLECTED
             Mood.ABANDONED -> AnkiquestPose.ABANDONED
             Mood.DEAD -> AnkiquestPose.DEAD
+            Mood.LOST -> AnkiquestPose.HURT
             // thawing and almost are moods with no pose of their own (AnkiQuest-Server#45).
             Mood.FROZEN_1, Mood.THAWING -> AnkiquestPose.FROZEN
             Mood.FROZEN_2 -> AnkiquestPose.FROZEN_2
@@ -560,6 +599,18 @@ object AnkiquestMood {
             Studied.EVER -> days
             Studied.NEVER -> 0
         }
+    }
+
+    /**
+     * Whether a streak ended with yesterday in a profile's [heatmap], whose last cell is today:
+     * yesterday was neither met nor frozen, and the day before it was.
+     */
+    fun streakLost(heatmap: JSONArray?): Boolean {
+        if (heatmap == null || heatmap.length() < 3) {
+            return false
+        }
+        val kept = { cell: JSONObject? -> cell != null && (cell.optBoolean("frozen") || cell.optString("state") == "met") }
+        return !kept(heatmap.optJSONObject(heatmap.length() - 2)) && kept(heatmap.optJSONObject(heatmap.length() - 3))
     }
 
     /** How yesterday ended, from a profile's [heatmap] whose last cell is today. */
