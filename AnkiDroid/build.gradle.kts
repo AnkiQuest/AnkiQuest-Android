@@ -449,7 +449,9 @@ android {
         enable = true
     }
 
-    // AnkiQuest: the pinned server examples and shared fixtures live with :ankiquest-core.
+    // AnkiQuest: the server examples and shared fixtures are not committed; CI refreshes them in
+    // :ankiquest-core's test resources before every unit-test run (docs/ankiquest-server-data.md),
+    // and the app's tests read the same files from their classpath instead of a copy of their own.
     sourceSets["test"].resources.srcDir("../ankiquest-core/src/test/resources")
 
     compileOptions {

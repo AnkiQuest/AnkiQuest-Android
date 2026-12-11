@@ -18,6 +18,12 @@ to the server data. Every workflow that runs the unit tests (`tests_unit.yml`,
 `ankiquest_banner.yml`) runs it before Gradle. Server and Art files are read
 as JSON data only; no server code runs.
 
+The files live in `:ankiquest-core`'s test resources, which are not
+published as test fixtures: both core's tests and the app's tests read
+them from the classpath, the app through a `srcDir` in
+`AnkiDroid/build.gradle.kts`, so one copy serves both and CI's fetch is
+the only writer.
+
 To test against a server change before it reaches `master`:
 
 ```sh
