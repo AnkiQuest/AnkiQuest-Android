@@ -449,6 +449,11 @@ android {
         enable = true
     }
 
+    // AnkiQuest: the server examples and shared fixtures are not committed; CI refreshes them in
+    // :ankiquest-core's test resources before every unit-test run (docs/ankiquest-server-data.md),
+    // and the app's tests read the same files from their classpath instead of a copy of their own.
+    sourceSets["test"].resources.srcDir("../ankiquest-core/src/test/resources")
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
     }
@@ -924,6 +929,8 @@ dependencies {
 
     // modules
     implementation(project(":anki-common"))
+    implementation(project(":ankiquest-core"))
+    implementation(project(":ankiquest-ui"))
     implementation(project(":common"))
     implementation(project(":common:android"))
     implementation(project(":compat"))
@@ -993,6 +1000,7 @@ dependencies {
     // build via AnkiDroidApp.
     implementation(libs.leakcanary.android)
 
+    testImplementation(testFixtures(project(":ankiquest-core")))
     testImplementation(testFixtures(project(":libanki")))
     testImplementation(testFixtures(project(":common")))
     testImplementation(testFixtures(project(":common:android")))

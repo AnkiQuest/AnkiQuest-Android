@@ -15,7 +15,7 @@ on:
       - ".github/ankiquest_art_*.cjs"
       - ".github/actions/ankiquest-art-cache/action.yml"
       - ".github/ankiquest_api_released.sh"
-      - "AnkiDroid/src/test/resources/ankiquest-api/names.json"
+      - "ankiquest-core/src/test/resources/ankiquest-api/names.json"
       - "AnkiDroid/src/quest/AndroidManifest.xml"
       - "docs/fdroid/*.yml"
       # upstream-backend.test.cjs: files that could name a backend artifact
@@ -37,7 +37,7 @@ on:
       - ".github/ankiquest_art_*.cjs"
       - ".github/actions/ankiquest-art-cache/action.yml"
       - ".github/ankiquest_api_released.sh"
-      - "AnkiDroid/src/test/resources/ankiquest-api/names.json"
+      - "ankiquest-core/src/test/resources/ankiquest-api/names.json"
       - "AnkiDroid/src/quest/AndroidManifest.xml"
       - "docs/fdroid/*.yml"
       # upstream-backend.test.cjs: files that could name a backend artifact

@@ -47,7 +47,7 @@ internal object AnkiquestTestPacks {
         val poses = colours.keys.associateWith { "$it.png" } + shared.mapValues { (_, to) -> "$to.png" }
         val info =
             JSONObject()
-                .put("format", PackFormat.VERSION)
+                .put("format", AnkiquestPackFixture.VERSION)
                 .put("id", id)
                 .put("name", name)
                 .put("version", 1)
@@ -57,7 +57,7 @@ internal object AnkiquestTestPacks {
                 .put("poses", JSONObject(poses))
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
-            zip.putNextEntry(ZipEntry(PackFormat.PACK_INDEX))
+            zip.putNextEntry(ZipEntry(AnkiquestPackFixture.INDEX))
             zip.write(info.toString().toByteArray())
             for ((pose, colour) in colours) {
                 zip.putNextEntry(ZipEntry("$pose.png"))
@@ -77,16 +77,15 @@ internal object AnkiquestTestPacks {
      * Makes Aki, Ankilope, Bluma (`bluma`) and Anki-tan the app's companions; undo with `AnkiquestPacks.use(null)`.
      */
     fun useOfficial(root: File) {
-        FilePackFolder(File(root, "bundled")).writeIndex(index("aki", "ankilope", "bluma", "anki_tan"))
-        AnkiquestPacks.use(
-            library(
-                root,
+        val bundled =
+            listOf(
                 pack("aki", colours(AKI)),
                 pack("ankilope", colours(ANKILOPE)),
                 pack("bluma", colours(BLUMA), name = "Bluma"),
                 pack("anki_tan", colours(ANKI_TAN), name = "Anki-tan"),
-            ),
-        )
+            )
+        val index = index("aki", "ankilope", "bluma", "anki_tan")
+        AnkiquestPacks.use(AnkiquestPackFixture.library(root, bundled, index))
     }
 
     /** A release index that lists the companions [ids] in their order, with the app's own pose names. */
@@ -103,7 +102,7 @@ internal object AnkiquestTestPacks {
                     .put("sha256", "0".repeat(64))
             }
         return JSONObject()
-            .put("format", PackFormat.VERSION)
+            .put("format", AnkiquestPackFixture.VERSION)
             .put("tag", "art-1")
             .put("version", 1)
             .put("core", JSONArray(roots.map { it.id }))
@@ -122,9 +121,5 @@ internal object AnkiquestTestPacks {
     fun library(
         root: File,
         vararg bundled: ByteArray,
-    ): AnkiquestPackLibrary {
-        val folder = FilePackFolder(File(root, "bundled"))
-        bundled.forEach { folder.install(AnkiquestPackReader.read(it.inputStream(), PoseNames.builtIn())) }
-        return AnkiquestPackLibrary(folder, FilePackFolder(File(root, "downloaded")), FilePackFolder(File(root, "imported")))
-    }
+    ): AnkiquestPackLibrary = AnkiquestPackFixture.library(root, bundled.toList())
 }

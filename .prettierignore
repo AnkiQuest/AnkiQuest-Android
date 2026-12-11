@@ -2,6 +2,8 @@ AnkiDroid/src/main/assets/mathjax
 AnkiDroid/src/main/assets/jquery.min.js
 AnkiDroid/build/
 # Server data copied from AnkiQuest-Server master (docs/ankiquest-server-data.md), not committed.
-AnkiDroid/src/test/resources/ankiquest/*.json
-AnkiDroid/src/test/resources/ankiquest-api/*.json
-!AnkiDroid/src/test/resources/ankiquest-api/names.json
+ankiquest-core/src/test/resources/ankiquest/*.json
+ankiquest-core/src/test/resources/ankiquest-api/*.json
+# Machine-written: AnkiQuest-Sync writes the Art pin, and the API contract test checks names.json as it is.
+ankiquest-art.json
+ankiquest-core/src/test/resources/ankiquest-api/names.json

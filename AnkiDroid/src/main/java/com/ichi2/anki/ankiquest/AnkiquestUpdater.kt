@@ -18,7 +18,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.DeckPicker
-import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.compat.PackageInfoFlagsCompat
 import com.ichi2.anki.compat.getPackageArchiveInfoCompat
@@ -230,7 +230,7 @@ object AnkiquestUpdater {
         val host = WeakReference(activity)
         scope.launch {
             try {
-                val release = available(AnkiquestPacks.build(activity).apk)
+                val release = available(AnkiquestPacks.apkKind(activity))
                 if (release != null && isNewer(release, installedRelease)) {
                     withContext(Dispatchers.Main) {
                         if (synchronized(downloadFiles) { state === check }) {
@@ -280,7 +280,7 @@ object AnkiquestUpdater {
         try {
             val release =
                 try {
-                    withContext(Dispatchers.IO) { available(AnkiquestPacks.build(activity).apk) }
+                    withContext(Dispatchers.IO) { available(AnkiquestPacks.apkKind(activity)) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
