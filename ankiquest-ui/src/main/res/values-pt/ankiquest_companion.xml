@@ -20,4 +20,5 @@
     <string name="ankiquest_companion_mood_neglected">O teu companheiro está à espera há alguns dias.</string>
     <string name="ankiquest_companion_mood_abandoned">O teu companheiro está à espera há pelo menos uma semana.</string>
     <string name="ankiquest_companion_mood_dead">O teu companheiro está à espera há pelo menos um mês.</string>
+    <string name="ankiquest_companion_mood_lost">Magoado: a tua sequência terminou ontem. Estuda hoje para começar uma nova.</string>
 </resources>
