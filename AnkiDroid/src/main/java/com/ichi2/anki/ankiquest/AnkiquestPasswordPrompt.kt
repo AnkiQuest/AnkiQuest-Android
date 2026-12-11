@@ -19,6 +19,7 @@ import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.SignIn
 import com.ichi2.anki.common.utils.android.showThemedToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /**
  * The Home card that asks a player who signs in only with a device token to set a password
@@ -65,10 +66,10 @@ internal object AnkiquestPasswordPrompt {
         repeat: String?,
     ): Int? {
         if (typed.codePointCount(0, typed.length) !in PASSWORD_LENGTH) {
-            return R.string.ankiquest_password_length
+            return AnkiquestR.string.ankiquest_password_length
         }
         if (repeat != null && repeat != typed) {
-            return R.string.ankiquest_password_mismatch
+            return AnkiquestR.string.ankiquest_password_mismatch
         }
         return null
     }
@@ -87,8 +88,8 @@ internal object AnkiquestPasswordPrompt {
                 setHint(hint)
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             }
-        val password = field(R.string.ankiquest_password_new)
-        val repeat = field(R.string.ankiquest_password_repeat)
+        val password = field(AnkiquestR.string.ankiquest_password_new)
+        val repeat = field(AnkiquestR.string.ankiquest_password_repeat)
         val message = TextView(activity)
         val column =
             LinearLayout(activity).apply {
@@ -100,7 +101,7 @@ internal object AnkiquestPasswordPrompt {
         val dialog =
             AlertDialog
                 .Builder(activity)
-                .setTitle(R.string.ankiquest_password_set_title)
+                .setTitle(AnkiquestR.string.ankiquest_password_set_title)
                 .setView(column)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(CommonString.save, null)
@@ -116,12 +117,12 @@ internal object AnkiquestPasswordPrompt {
             }
 
             submit.isEnabled = false
-            message.setText(R.string.ankiquest_check_running)
+            message.setText(AnkiquestR.string.ankiquest_check_running)
             activity.lifecycleScope.launch {
                 try {
                     AnkiquestAccountSettings.setPassword(account, current = null, password = typed, signOutOthers = false)
                     dialog.dismiss()
-                    showThemedToast(activity, activity.getString(R.string.ankiquest_password_saved), shortLength = true)
+                    showThemedToast(activity, activity.getString(AnkiquestR.string.ankiquest_password_saved), shortLength = true)
                     saved()
                 } catch (e: CancellationException) {
                     throw e
@@ -129,9 +130,9 @@ internal object AnkiquestPasswordPrompt {
                     submit.isEnabled = true
                     message.text =
                         when (e) {
-                            is AnkiquestHttpException -> e.explanation ?: activity.getString(R.string.ankiquest_check_http, e.code)
-                            is HomeAccountChanged -> activity.getString(R.string.ankiquest_account_changed)
-                            else -> activity.getString(R.string.ankiquest_check_failed, e.message ?: e.javaClass.simpleName)
+                            is AnkiquestHttpException -> e.explanation ?: activity.getString(AnkiquestR.string.ankiquest_check_http, e.code)
+                            is HomeAccountChanged -> activity.getString(AnkiquestR.string.ankiquest_account_changed)
+                            else -> activity.getString(AnkiquestR.string.ankiquest_check_failed, e.message ?: e.javaClass.simpleName)
                         }
                 }
             }

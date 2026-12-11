@@ -26,5 +26,4 @@
     <string name="ankiquest_debug_abandoned_days" translatable="false">Days away for abandoned (more than neglected)</string>
     <string name="ankiquest_debug_dead_days" translatable="false">Days away for dead (more than abandoned)</string>
     <string name="ankiquest_debug_invalid" translatable="false">Not saved: each threshold must be in range and above the one before it.</string>
-    <string name="ankiquest_debug_marker" translatable="false">Debug override</string>
 </resources>

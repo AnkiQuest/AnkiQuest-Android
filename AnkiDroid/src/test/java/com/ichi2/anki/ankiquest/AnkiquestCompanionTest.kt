@@ -10,7 +10,6 @@ import androidx.core.graphics.get
 import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestCompanion.Choice
 import com.ichi2.anki.ankiquest.AnkiquestUnlocks.Offer
@@ -27,6 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33])
@@ -34,11 +34,11 @@ class AnkiquestCompanionTest : RobolectricTest() {
     private fun account(user: String): HomeAccount {
         val preferences = AnkiDroidApp.sharedPrefs()
         preferences.edit(commit = true) {
-            putString(Ankiquest.PREF_URL, "https://example.com")
-            putString(Ankiquest.PREF_USER, user)
-            putString(Ankiquest.PREF_TOKEN, "token-$user")
+            putString(AnkiquestPreferences.PREF_URL, "https://example.com")
+            putString(AnkiquestPreferences.PREF_USER, user)
+            putString(AnkiquestPreferences.PREF_TOKEN, "token-$user")
         }
-        return requireNotNull(AnkiquestHomeData.account())
+        return requireNotNull(HomeAccount.current())
     }
 
     @get:Rule
@@ -127,7 +127,10 @@ class AnkiquestCompanionTest : RobolectricTest() {
     @Test
     fun `the picker shows the installed companions with their packs' names`() {
         assertEquals("Bluma", AnkiquestCompanion.name(targetContext, Choice.BLUMA))
-        assertEquals(targetContext.getString(R.string.ankiquest_companion_none), AnkiquestCompanion.name(targetContext, Choice.NONE))
+        assertEquals(
+            targetContext.getString(AnkiquestR.string.ankiquest_companion_none),
+            AnkiquestCompanion.name(targetContext, Choice.NONE),
+        )
         assertEquals(listOf("aki", "ankilope", "bluma"), AnkiquestCompanion.drawn)
     }
 
