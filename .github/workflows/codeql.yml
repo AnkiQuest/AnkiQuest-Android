@@ -14,9 +14,9 @@ name: "CodeQL Advanced"
 on:
   workflow_dispatch:
   push:
-    branches: [ "main", "*release*" ]
+    branches: [ "master", "*release*" ]
   pull_request:
-    branches: [ "main", "*release*" ]
+    branches: [ "master", "*release*" ]
   schedule:
     - cron: '42 12 * * 1'
 

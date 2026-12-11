@@ -90,7 +90,7 @@ jobs:
         id: upstream
         working-directory: ${{ matrix.path }}
         run: |
-          git fetch --no-tags https://github.com/ankidroid/Anki-Android.git main
+          git fetch --no-tags origin upstream-main
           sha=$(git merge-base HEAD FETCH_HEAD)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
