@@ -29,6 +29,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -58,11 +60,51 @@ class AnkiquestIconTest : RobolectricTest() {
         assertEquals(Mood.HAPPY, AnkiquestIcon.mood(profile("studied", 12, 10), now))
         assertEquals(Mood.FROZEN, AnkiquestIcon.mood(profile("protected", 12, 10), now))
         assertEquals(Mood.WORRIED, AnkiquestIcon.mood(profile("pending", 12, 3), now))
-        assertEquals(Mood.SLEEPY, AnkiquestIcon.mood(profile("pending", 0, 3), now))
+        assertEquals(Mood.WORRIED, AnkiquestIcon.mood(profile("pending", 0, 3), now))
         assertEquals(Mood.WORRIED, AnkiquestIcon.mood(profile("studied", 12, -1), now), "the day after a counted one")
         assertEquals(Mood.DEFAULT, AnkiquestIcon.mood(profile("pending", 12, -1), now), "an ended open day says nothing about today")
         assertEquals(Mood.DEFAULT, AnkiquestIcon.mood(profile("studied", 12, -25), now), "nor does one from two days ago")
         assertEquals(Mood.DEFAULT, AnkiquestIcon.mood(null, now))
+    }
+
+    @Test
+    fun `a day without a streak looks sleepy only during the night window`() {
+        registerAliases()
+        val prefs = targetContext.sharedPrefs()
+        prefs.edit { putBoolean(AnkiquestIcon.PREF_ENABLED, true) }
+        AnkiquestNight.remember(rolloverHour = 4, firstReviews = emptyList(), prefs = prefs)
+        val date = LocalDate.of(2026, 2, 10)
+        val zone = ZoneId.systemDefault()
+        val night =
+            date
+                .atTime(5, 0)
+                .atZone(zone)
+                .toInstant()
+                .toEpochMilli()
+        val midday =
+            date
+                .atTime(12, 0)
+                .atZone(zone)
+                .toInstant()
+                .toEpochMilli()
+        val rollover =
+            date
+                .plusDays(1)
+                .atTime(4, 0)
+                .atZone(zone)
+                .toInstant()
+                .toEpochMilli()
+        val pending = profile("pending", 0, 3).put("day_ends_at", rollover)
+
+        AnkiquestIcon.update(targetContext, pending, night, prefs)
+        assertEquals(Mood.SLEEPY, AnkiquestIcon.current(prefs)?.mood)
+
+        AnkiquestIcon.showLastKnown(targetContext, midday, prefs)
+        assertEquals(Mood.WORRIED, AnkiquestIcon.current(prefs)?.mood)
+
+        val streak = JSONObject(pending.toString()).put("streak", 12).put("yesterday", "counted")
+        AnkiquestIcon.update(targetContext, streak, night, prefs)
+        assertEquals(Mood.WORRIED, AnkiquestIcon.current(prefs)?.mood)
     }
 
     @Test

@@ -20,4 +20,5 @@
     <string name="ankiquest_companion_mood_neglected">Ton compagnon attend depuis quelques jours.</string>
     <string name="ankiquest_companion_mood_abandoned">Ton compagnon attend depuis au moins une semaine.</string>
     <string name="ankiquest_companion_mood_dead">Ton compagnon attend depuis au moins un mois.</string>
+    <string name="ankiquest_companion_mood_lost">Blessé : ta série s’est arrêtée hier. Étudie aujourd’hui pour en commencer une nouvelle.</string>
 </resources>
