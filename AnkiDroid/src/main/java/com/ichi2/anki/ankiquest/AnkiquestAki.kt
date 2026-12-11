@@ -70,7 +70,7 @@ internal object AnkiquestAki {
         // Before any study, a streak waiting for today, or kept by a freeze, comes before anything
         // about the decks. The mood stays sad or frozen for a while after study starts; the words don't.
         val reviewed = (day?.reviews ?: 0) > 0
-        if (!reviewed && mood == AnkiquestMood.Mood.SAD) {
+        if (!reviewed && mood == AnkiquestMood.Mood.SAD && (day?.streak ?: 0) > 0) {
             return Message.WAITING
         }
         if (!reviewed && mood in frozen) {

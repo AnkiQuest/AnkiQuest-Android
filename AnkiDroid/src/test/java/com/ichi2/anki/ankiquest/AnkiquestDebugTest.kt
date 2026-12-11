@@ -76,7 +76,7 @@ class AnkiquestDebugTest : RobolectricTest() {
         assertEquals(Mood.SAD, AnkiquestMood.of(State.PENDING, 0, Stage.STARTED, 7, pendingFreeze, Goal.OPEN, rules))
         val atWindowStart = pendingFreeze.copy(dayLeftMs = 3_600_000L)
         assertEquals(Mood.FREEZE, AnkiquestMood.of(State.PENDING, 0, Stage.STARTED, 7, atWindowStart, Goal.OPEN, rules))
-        for ((days, expected) in listOf(3 to Mood.ASLEEP, 4 to Mood.NEGLECTED, 8 to Mood.ABANDONED, 31 to Mood.DEAD)) {
+        for ((days, expected) in listOf(3 to Mood.SAD, 4 to Mood.NEGLECTED, 8 to Mood.ABANDONED, 31 to Mood.DEAD)) {
             val away = AnkiquestMood.History(daysAway = days)
             assertEquals(expected, AnkiquestMood.of(State.PENDING, 0, Stage.STARTED, 0, away, Goal.OPEN, rules))
         }

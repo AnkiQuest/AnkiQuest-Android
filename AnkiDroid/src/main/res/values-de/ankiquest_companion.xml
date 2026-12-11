@@ -19,4 +19,5 @@
     <string name="ankiquest_companion_mood_neglected">Dein Begleiter wartet seit ein paar Tagen.</string>
     <string name="ankiquest_companion_mood_abandoned">Dein Begleiter wartet seit mindestens einer Woche.</string>
     <string name="ankiquest_companion_mood_dead">Dein Begleiter wartet seit mindestens einem Monat.</string>
+    <string name="ankiquest_companion_mood_lost">Verletzt: Dein Streak ist gestern gerissen. Lerne heute, um einen neuen zu beginnen.</string>
 </resources>

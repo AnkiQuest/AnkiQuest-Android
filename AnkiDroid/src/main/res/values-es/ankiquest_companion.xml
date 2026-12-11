@@ -20,4 +20,5 @@
     <string name="ankiquest_companion_mood_neglected">Tu compañero lleva unos días esperando.</string>
     <string name="ankiquest_companion_mood_abandoned">Tu compañero lleva una semana o más esperando.</string>
     <string name="ankiquest_companion_mood_dead">Tu compañero lleva un mes o más esperando.</string>
+    <string name="ankiquest_companion_mood_lost">Herido: tu racha terminó ayer. Estudia hoy para empezar una nueva.</string>
 </resources>
