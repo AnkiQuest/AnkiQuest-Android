@@ -765,7 +765,11 @@ __metadata:
   languageName: node
   linkType: hard
 
+<<<<<<< HEAD
 "cross-spawn@npm:^7.0.6":
+=======
+"cross-spawn@npm:^7.0.3, cross-spawn@npm:^7.0.6":
+>>>>>>> 03d78f5f4bcbde91d8d239688d0b5526b7a6a4a3
   version: 7.1.2
   resolution: "cross-spawn@npm:7.1.2"
   dependencies:
