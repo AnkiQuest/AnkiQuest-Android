@@ -7,12 +7,12 @@ import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.EmptyApplicationCategory
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestSettingsSync.Entry
 import com.ichi2.anki.ankiquest.AnkiquestSettingsSync.Local
 import com.ichi2.anki.ankiquest.AnkiquestSettingsSync.Setting
 import com.ichi2.anki.ankiquest.AnkiquestSettingsSync.Trigger
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.preferences.SharedPreferencesTestHook
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.time.MockTime
@@ -76,9 +76,9 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
         AnkiquestCapabilities.forgetMemory()
         server = AnkiquestTestServer { answer(it) }
         targetContext.sharedPrefs().edit(commit = true) {
-            putString(Ankiquest.PREF_URL, server.url)
-            putString(Ankiquest.PREF_USER, "cerro")
-            putString(Ankiquest.PREF_TOKEN, "secret")
+            putString(AnkiquestPreferences.PREF_URL, server.url)
+            putString(AnkiquestPreferences.PREF_USER, "cerro")
+            putString(AnkiquestPreferences.PREF_TOKEN, "secret")
         }
     }
 
@@ -133,7 +133,7 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
 
     private fun switchOff() = prefs().edit(commit = true) { putBoolean(AnkiquestSettingsSync.PREF_SWITCH, false) }
 
-    private fun account() = assertNotNull(AnkiquestHomeData.account())
+    private fun account() = assertNotNull(HomeAccount.current())
 
     private fun cases(name: String): List<JSONObject> = fixture.getJSONArray(name).objects()
 
@@ -250,7 +250,7 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
             prefs().edit(commit = true) { putBoolean(AnkiquestNavigation.PREF_OPEN_TODAY, true) }
             assertTrue(AnkiquestSettingsSync.note(Setting.OPEN_TODAY))
             // A choice made before sync existed and different from the default goes up as the oldest change.
-            prefs().edit(commit = true) { putBoolean(AnkiquestDeckShare.PREF_ASK, false) }
+            prefs().edit(commit = true) { putBoolean(AnkiquestPreferences.PREF_ASK_DECK_SHARE, false) }
 
             AnkiquestSettingsSync.sync(targetContext, Trigger.START)
 
@@ -498,16 +498,16 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
 
     private fun signIn(user: String) {
         prefs().edit(commit = true) {
-            putString(Ankiquest.PREF_USER, user)
-            putString(Ankiquest.PREF_TOKEN, "$user-token")
+            putString(AnkiquestPreferences.PREF_USER, user)
+            putString(AnkiquestPreferences.PREF_TOKEN, "$user-token")
         }
         AnkiquestSettingsSync.switchOwner(prefs())
     }
 
     private fun signOut() {
         prefs().edit(commit = true) {
-            remove(Ankiquest.PREF_USER)
-            remove(Ankiquest.PREF_TOKEN)
+            remove(AnkiquestPreferences.PREF_USER)
+            remove(AnkiquestPreferences.PREF_TOKEN)
         }
         AnkiquestSettingsSync.switchOwner(prefs())
     }
@@ -585,8 +585,8 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
             // The next account already has an older, empty list on the server.
             stored.put("countdowns", entry(JSONArray(), NOW - 10_000))
             prefs().edit(commit = true) {
-                putString(Ankiquest.PREF_USER, "another-player")
-                putString(Ankiquest.PREF_TOKEN, "another-token")
+                putString(AnkiquestPreferences.PREF_USER, "another-player")
+                putString(AnkiquestPreferences.PREF_TOKEN, "another-token")
             }
             AnkiquestSettingsSync.sync(targetContext, Trigger.START)
 
@@ -595,8 +595,8 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
 
             // Signing back in with a refreshed token restores this account's list.
             prefs().edit(commit = true) {
-                putString(Ankiquest.PREF_USER, "cerro")
-                putString(Ankiquest.PREF_TOKEN, "refreshed-token")
+                putString(AnkiquestPreferences.PREF_USER, "cerro")
+                putString(AnkiquestPreferences.PREF_TOKEN, "refreshed-token")
             }
             AnkiquestSettingsSync.sync(targetContext, Trigger.START)
             assertEquals(SPANISH, AnkiquestCountdowns.read(prefs()))
@@ -621,8 +621,8 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
             .forEach { stored.remove(it) }
         val before = server.requests.size
         prefs().edit(commit = true) {
-            putString(Ankiquest.PREF_USER, "another-player")
-            putString(Ankiquest.PREF_TOKEN, "another-token")
+            putString(AnkiquestPreferences.PREF_USER, "another-player")
+            putString(AnkiquestPreferences.PREF_TOKEN, "another-token")
         }
         AnkiquestSettingsSync.sync(targetContext, Trigger.START)
         // The settings requests; capabilities need no token.
@@ -658,8 +658,8 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
             chooseThenSwitch(chosen)
 
             prefs().edit(commit = true) {
-                putString(Ankiquest.PREF_USER, "cerro")
-                putString(Ankiquest.PREF_TOKEN, "refreshed-token")
+                putString(AnkiquestPreferences.PREF_USER, "cerro")
+                putString(AnkiquestPreferences.PREF_TOKEN, "refreshed-token")
             }
             AnkiquestSettingsSync.switchOwner(prefs())
             assertEquals(chosen, AnkiquestOptimizeReminder.state(prefs()))
@@ -675,8 +675,8 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
             save(DRIVING)
 
             prefs().edit(commit = true) {
-                putString(Ankiquest.PREF_USER, "cerro")
-                putString(Ankiquest.PREF_TOKEN, "new-token")
+                putString(AnkiquestPreferences.PREF_USER, "cerro")
+                putString(AnkiquestPreferences.PREF_TOKEN, "new-token")
             }
             AnkiquestSettingsSync.sync(targetContext, Trigger.START)
 
@@ -690,7 +690,7 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
         AnkiquestSettingsSync.switchOwner(prefs())
         save(SPANISH)
 
-        prefs().edit(commit = true) { putString(Ankiquest.PREF_TOKEN, "new-token") }
+        prefs().edit(commit = true) { putString(AnkiquestPreferences.PREF_TOKEN, "new-token") }
         AnkiquestSettingsSync.switchOwner(prefs())
 
         assertEquals(SPANISH, AnkiquestCountdowns.read(prefs()))
