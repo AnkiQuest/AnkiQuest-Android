@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 // Downloads the Robolectric SDK jars that buildSrc's robolectric-downloader plugin lists,
 // without configuring the app build. CI keeps the resulting Gradle cache as a read-only
