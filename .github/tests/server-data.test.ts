@@ -5,7 +5,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const root = path.resolve(__dirname, "../..");
-const resources = path.join(root, "AnkiDroid/src/test/resources");
+const resources = path.join(root, "ankiquest-core/src/test/resources");
 
 test("server data is not committed; Android's catalog is", () => {
     const ignore = fs.readFileSync(path.join(resources, ".gitignore"), "utf8");
