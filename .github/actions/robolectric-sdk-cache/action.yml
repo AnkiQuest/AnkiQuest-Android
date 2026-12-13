@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 name: Robolectric SDK cache
 description: >-
   Makes the Robolectric android-all jars available as a read-only Gradle dependency
