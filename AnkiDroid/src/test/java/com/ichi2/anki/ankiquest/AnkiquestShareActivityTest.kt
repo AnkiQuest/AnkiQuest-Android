@@ -13,8 +13,8 @@ import androidx.core.graphics.createBitmap
 import androidx.core.view.allViews
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.ioDispatcher
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -46,8 +46,8 @@ import kotlin.test.assertTrue
 @Config(sdk = [34])
 class AnkiquestShareActivityTest : RobolectricTest() {
     private val account = HomeAccount("https://quest.example.test", "hill", "synthetic-token")
-    private val link = AnkiquestShare.Link("https://quest.example.test/w/card", "https://quest.example.test/w/card.png", "A win")
-    private val answer = CompletableDeferred<AnkiquestShare.Link>()
+    private val link = AnkiquestWins.Link("https://quest.example.test/w/card", "https://quest.example.test/w/card.png", "A win")
+    private val answer = CompletableDeferred<AnkiquestWins.Link>()
     private val pictures = StandardTestDispatcher()
     private val prepared = AtomicBoolean(false)
     private var operation: Job? = null
@@ -55,9 +55,9 @@ class AnkiquestShareActivityTest : RobolectricTest() {
     @Before
     fun prepare() {
         ioDispatcher = pictures
-        mockkObject(AnkiquestHomeData, Ankiquest, AnkiquestShare, AnkiquestSharing, AnkiquestSocial)
-        every { AnkiquestHomeData.account(any()) } returns account
-        coEvery { Ankiquest.shareWinLink(17, account.scope) } coAnswers {
+        mockkObject(AnkiquestHomeData, AnkiquestWins, AnkiquestShare, AnkiquestSharing, AnkiquestSocial, HomeAccount.Companion)
+        every { HomeAccount.current(any()) } returns account
+        coEvery { AnkiquestWins.link(17, account.scope) } coAnswers {
             operation = currentCoroutineContext()[Job]
             answer.await()
         }
@@ -73,7 +73,7 @@ class AnkiquestShareActivityTest : RobolectricTest() {
     @After
     fun cleanup() {
         ShadowDialog.getLatestDialog()?.dismiss()
-        unmockkObject(AnkiquestHomeData, Ankiquest, AnkiquestShare, AnkiquestSharing, AnkiquestSocial)
+        unmockkObject(AnkiquestHomeData, AnkiquestWins, AnkiquestShare, AnkiquestSharing, AnkiquestSocial, HomeAccount.Companion)
     }
 
     private fun intent() =
@@ -120,7 +120,7 @@ class AnkiquestShareActivityTest : RobolectricTest() {
                 ).setup()
         saveControllerForCleanup(controller)
         advanceRobolectricLooperUntil { operation != null }
-        every { AnkiquestHomeData.account(any()) } returns account.copy(user = "other")
+        every { HomeAccount.current(any()) } returns account.copy(user = "other")
         label.complete("PRIVATE LABEL FROM OLD ACCOUNT")
         advanceRobolectricLooperUntil { operation?.isCompleted == true }
         assertFalse(ShadowDialog.getLatestDialog()?.isShowing == true)
@@ -212,7 +212,7 @@ class AnkiquestShareActivityTest : RobolectricTest() {
                 .toList()
         content.filterIsInstance<CheckBox>().single().isChecked = true
         val next = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        every { AnkiquestHomeData.account(any()) } returns account.copy(user = "other")
+        every { HomeAccount.current(any()) } returns account.copy(user = "other")
         next.performClick()
         advanceRobolectricLooper()
         coVerify(exactly = 0) { AnkiquestSharing.setConquestLabel(any(), any(), any()) }
@@ -244,13 +244,13 @@ class AnkiquestShareActivityTest : RobolectricTest() {
         assertDiscarded {
             preparePicture()
             assertTrue(prepared.get())
-            every { AnkiquestHomeData.account(any()) } returns account.copy(user = "other")
+            every { HomeAccount.current(any()) } returns account.copy(user = "other")
         }
 
     @Test
     fun `a notification share is discarded if the account changes before the link arrives`() =
         assertDiscarded { activity ->
-            every { AnkiquestHomeData.account(any()) } returns account.copy(user = "other")
+            every { HomeAccount.current(any()) } returns account.copy(user = "other")
             preparePicture()
             assertTrue(activity.isFinishing, "the account change closes the share while the activity is still paused")
         }
