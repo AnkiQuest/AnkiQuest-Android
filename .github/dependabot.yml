@@ -27,25 +27,25 @@ updates:
   - "dependencies"
   cooldown:
     default-days: 7
+# Only what our own forks publish: the backend, from
+# AnkiQuest/Anki-Android-Backend. Upstream's dependencies arrive with the
+# sync pull request. Our own releases need no cooldown.
 - package-ecosystem: gradle
   directory: "/"
   schedule:
     interval: daily
     time: "10:00"
   open-pull-requests-limit: 10
-  commit-message:
-    prefix: "chore(deps)"
   labels:
   - "dependencies"
-  cooldown:
-    default-days: 7
-    # Missing Google Maven release dates cause Dependabot to close older AndroidX updates.
-    # https://github.com/dependabot/dependabot-core/issues/16055
-    exclude:
-    - "androidx.*"
-  ignore:
-  # Ignore all Rust backend updates, these are always done as manual pulls
-  - dependency-name: ankiBackend
+  allow:
+  - dependency-name: "org.ankiquest:*"
+  groups:
+    backend:
+      patterns:
+        - "org.ankiquest:*"
+  commit-message:
+    prefix: "chore(deps)"
 - package-ecosystem: npm
   directory: "/tools/localization"
   schedule:
@@ -63,3 +63,21 @@ updates:
   - "dependencies"
   cooldown:
     default-days: 7
+# flake.lock, which pins AnkiQuest/Infra, the dev shell's toolchain. Our own
+# repositories need no cooldown.
+- package-ecosystem: nix
+  directory: "/"
+  schedule:
+    interval: weekly
+  labels:
+  - "dependencies"
+  cooldown:
+    default-days: 7
+    exclude:
+      - ankiquest-dev
+  groups:
+    nix:
+      patterns:
+        - "*"
+  commit-message:
+    prefix: "chore(deps)"

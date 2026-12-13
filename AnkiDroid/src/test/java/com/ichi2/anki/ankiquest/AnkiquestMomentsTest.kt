@@ -14,11 +14,11 @@ import androidx.core.content.edit
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.viewpager2.widget.ViewPager2
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestMoments.Kind
 import com.ichi2.anki.ankiquest.AnkiquestMoments.Moment
 import com.ichi2.anki.ankiquest.AnkiquestMoments.Route
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.preferences.sharedPrefs
 import io.mockk.every
 import io.mockk.mockkObject
@@ -27,7 +27,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
@@ -49,15 +51,20 @@ class AnkiquestMomentsTest : RobolectricTest() {
     private val account = identity.notificationAccount
     private val prefs get() = targetContext.sharedPrefs()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
     @Before
     fun signIn() {
-        mockkObject(AnkiquestHomeData)
-        every { AnkiquestHomeData.account(any()) } returns identity
+        mockkObject(AnkiquestHomeData, HomeAccount.Companion)
+        every { HomeAccount.current(any()) } returns identity
+        AnkiquestTestPacks.useOfficial(folder.newFolder())
     }
 
     @After
     fun signOut() {
-        unmockkObject(AnkiquestHomeData)
+        unmockkObject(AnkiquestHomeData, HomeAccount.Companion)
+        AnkiquestPacks.use(null)
     }
 
     private fun moment(
@@ -114,11 +121,11 @@ class AnkiquestMomentsTest : RobolectricTest() {
      * account; that load runs off the main thread and could outlive the test's mocks.
      */
     private fun <T> signedOut(block: () -> T): T {
-        every { AnkiquestHomeData.account(any()) } returns null
+        every { HomeAccount.current(any()) } returns null
         try {
             return block()
         } finally {
-            every { AnkiquestHomeData.account(any()) } returns identity
+            every { HomeAccount.current(any()) } returns identity
         }
     }
 
@@ -250,7 +257,7 @@ class AnkiquestMomentsTest : RobolectricTest() {
     fun `a companion moment shows the companion that joined`() {
         assertEquals(AnkiquestCompanion.Choice.BLUMA, AnkiquestMoments.joined(moment("companion:bluma", Kind.COMPANION)))
         assertEquals(AnkiquestCompanion.Choice.ANKILOPE, AnkiquestMoments.joined(moment("companion:ankilope", Kind.COMPANION)))
-        assertEquals(R.drawable.aki_celebrate, AnkiquestMomentCard.art(moment("companion:bluma", Kind.COMPANION)))
+        assertEquals(AnkiquestPose.HAPPY, AnkiquestMomentCard.art(moment("companion:bluma", Kind.COMPANION)))
 
         assertEquals(AnkiquestCompanion.Choice.ANKI_TAN, AnkiquestMoments.joined(moment("companion:anki_tan", Kind.COMPANION)))
 
@@ -383,7 +390,7 @@ class AnkiquestMomentsTest : RobolectricTest() {
         assertTrue(AnkiquestMoments.claimMinimum(targetContext, prefs, identity, server, met, NOW))
 
         val card = AnkiquestMoments.pending(prefs, account).single()
-        assertEquals(R.drawable.aki_streak_blazing, AnkiquestMomentCard.art(card))
+        assertEquals(AnkiquestPose.STREAK_BLAZING, AnkiquestMomentCard.art(card))
     }
 
     @Test
@@ -566,7 +573,7 @@ class AnkiquestMomentsTest : RobolectricTest() {
     @Test
     fun `nothing pops up over a screen where studying goes on`() {
         val host = host()
-        assertFalse(AnkiquestMoments.resting(host))
+        assertFalse(AnkiquestHost.current.resting(host))
         AnkiquestMoments.offer(prefs, account, listOf(moment("level:4", Kind.LEVEL)))
         AnkiquestMoments.present(host, prefs)
         advanceRobolectricLooper()
