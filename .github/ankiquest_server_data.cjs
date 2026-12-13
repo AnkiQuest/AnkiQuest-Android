@@ -10,7 +10,7 @@ const crypto = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 const { downloadBytes, releaseUrl } = require("./ankiquest_art_download.cjs");
 
-const RESOURCES = "AnkiDroid/src/test/resources";
+const RESOURCES = "ankiquest-core/src/test/resources";
 const SERVER = "https://github.com/AnkiQuest/AnkiQuest-Server.git";
 const BRANCH = "master";
 // Server folders and the resource folders they are copied to.
