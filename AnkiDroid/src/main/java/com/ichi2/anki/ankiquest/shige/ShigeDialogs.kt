@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import androidx.appcompat.app.AlertDialog
 import com.ichi2.anki.DeckPicker
 import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.withProgress
 
@@ -118,7 +119,7 @@ private fun DeckPicker.showLeaderboardOptions() {
             getString(R.string.aq_shige_focus, onOff(ShigeLeaderboard.focusOnUser)),
             getString(R.string.aq_shige_medals, onOff(ShigeLeaderboard.showMedals)),
             getString(R.string.aq_shige_upload, onOff(ShigeLeaderboard.uploadAfterReviews)),
-            getString(R.string.ankiquest_device_sign_out),
+            getString(AnkiquestR.string.ankiquest_device_sign_out),
         )
     AlertDialog
         .Builder(this)
