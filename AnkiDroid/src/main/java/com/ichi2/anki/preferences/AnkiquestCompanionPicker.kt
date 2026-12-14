@@ -21,13 +21,13 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.preference.Preference
 import androidx.preference.PreferenceViewHolder
 import com.google.android.material.color.MaterialColors
-import com.ichi2.anki.R
 import com.ichi2.anki.ankiquest.AnkiquestCompanion
 import com.ichi2.anki.ankiquest.AnkiquestCompanion.Choice
 import com.ichi2.anki.ankiquest.AnkiquestGoalBar
 import com.ichi2.anki.ankiquest.AnkiquestUnlocks.Milestone
 import com.ichi2.anki.ankiquest.AnkiquestUnlocks.Offer
 import com.ichi2.anki.ankiquest.AnkiquestUnlocks.Progress
+import com.ichi2.anki.ankiquest.ui.R
 
 /**
  * One card per companion: its preview poses ([AnkiquestCompanion.preview]) with its name
@@ -110,7 +110,7 @@ internal class AnkiquestCompanionPicker(
         locked: Offer.Locked?,
     ): LinearLayout {
         val selected = choice == chosen
-        val name = context.getString(choice.title)
+        val name = AnkiquestCompanion.name(context, choice)
         val lines = locked?.let { lockedLines(it.progress) }.orEmpty()
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -184,7 +184,7 @@ internal class AnkiquestCompanionPicker(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             val edge = dp(POSE_DP)
-            for (pose in AnkiquestCompanion.preview(choice)) {
+            for (pose in AnkiquestCompanion.preview(context, choice)) {
                 val bitmap =
                     if (locked == null) {
                         AnkiquestCompanion.bitmap(context, pose, edge, choice)

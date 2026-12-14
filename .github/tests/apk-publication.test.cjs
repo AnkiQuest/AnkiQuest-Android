@@ -36,7 +36,7 @@ function fakeBuild(t) {
     fs.writeFileSync(path.join(apk, "assets/ankiquest/rules-release.json"), rulesRecord);
     execFileSync("zip", ["-qr", "../AnkiQuest.apk", "assets"], { cwd: apk });
     fs.rmSync(apk, { recursive: true });
-    for (const abi of ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"]) {
+    for (const abi of ["arm64-v8a", "armeabi-v7a", "x86_64", "x86", "slim"]) {
         fs.writeFileSync(path.join(dir, "AnkiQuest-" + abi + ".apk"), "synthetic signed ABI APK");
     }
     fs.writeFileSync(path.join(dir, "AnkiQuest.aab"), "synthetic app bundle");
@@ -48,7 +48,7 @@ function fakeBuild(t) {
 
 // The new package's download names. AnkiDroid-Quest.apk stays with the old package's final
 // release, quest-24.
-const names = ["AnkiQuest-arm64-v8a.apk", "AnkiQuest.apk", "AnkiQuest-armeabi-v7a.apk", "AnkiQuest-x86_64.apk", "AnkiQuest-x86.apk", "AnkiQuest.aab"];
+const names = ["AnkiQuest-arm64-v8a.apk", "AnkiQuest.apk", "AnkiQuest-armeabi-v7a.apk", "AnkiQuest-x86_64.apk", "AnkiQuest-x86.apk", "AnkiQuest-slim.apk", "AnkiQuest.aab"];
 
 // Runs the Assets step and returns its files output, as the nightly action receives it.
 function runAssets(t) {
@@ -112,7 +112,7 @@ test("nightly publishes the new download names without the legacy alias", (t) =>
     assert.notEqual(start, -1, "Publish nightly");
     const end = workflow.indexOf("\n      - ", start + 1);
     const step = workflow.slice(start, end < 0 ? undefined : end);
-    assert.match(step, /uses: AnkiQuest\/Dev\/\.github\/actions\/nightly-release@master/);
+    assert.match(step, /uses: AnkiQuest\/Infra\/\.github\/actions\/nightly-release@master/);
     assert.match(step, /notes-file: notes\.md/);
     assert.match(step, /files: \|\n {12}\$\{\{ steps\.assets\.outputs\.files \}\}\n {12}nightly\.json\n/);
     assert.doesNotMatch(step, new RegExp(legacyApk.replace(".", "\\.")));

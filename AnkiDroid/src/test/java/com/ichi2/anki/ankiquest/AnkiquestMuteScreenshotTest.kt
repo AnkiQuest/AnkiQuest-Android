@@ -31,6 +31,7 @@ import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /** The same immediate mute and Undo action on both social entry points. */
 class AnkiquestMuteScreenshotTest : ScreenshotTest() {
@@ -47,8 +48,16 @@ class AnkiquestMuteScreenshotTest : ScreenshotTest() {
 
     @Before
     fun prepareSocialScreens() {
-        mockkObject(AnkiquestHomeData, AnkiquestSocial, AnkiquestBoards, AnkiquestAvatars, AnkiquestSubscriptions, AnkiquestCapabilities)
-        every { AnkiquestHomeData.account(any()) } returns identity
+        mockkObject(
+            AnkiquestHomeData,
+            AnkiquestSocial,
+            AnkiquestBoards,
+            AnkiquestAvatars,
+            AnkiquestSubscriptions,
+            AnkiquestCapabilities,
+            HomeAccount.Companion,
+        )
+        every { HomeAccount.current(any()) } returns identity
         // An older server, asked nothing over the network.
         every { AnkiquestCapabilities.features(any()) } returns emptySet()
         coEvery { AnkiquestCapabilities.current(any()) } returns emptySet()
@@ -72,7 +81,15 @@ class AnkiquestMuteScreenshotTest : ScreenshotTest() {
 
     @After
     fun cleanupSocialScreens() {
-        unmockkObject(AnkiquestHomeData, AnkiquestSocial, AnkiquestBoards, AnkiquestAvatars, AnkiquestSubscriptions, AnkiquestCapabilities)
+        unmockkObject(
+            AnkiquestHomeData,
+            AnkiquestSocial,
+            AnkiquestBoards,
+            AnkiquestAvatars,
+            AnkiquestSubscriptions,
+            AnkiquestCapabilities,
+            HomeAccount.Companion,
+        )
         RuntimeEnvironment.setFontScale(1f)
     }
 
@@ -112,7 +129,7 @@ class AnkiquestMuteScreenshotTest : ScreenshotTest() {
     ) {
         screen.window.decorView.allViews
             .filterIsInstance<TextView>()
-            .first { it.text == screen.getString(R.string.aq_friends_mute) }
+            .first { it.text == screen.getString(AnkiquestR.string.aq_friends_mute) }
             .performClick()
         // Finish the show animation without advancing through the snackbar timeout.
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))

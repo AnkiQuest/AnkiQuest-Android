@@ -2,8 +2,10 @@
 @file:Suppress("DEPRECATION")
 
 import com.android.build.api.variant.FilterConfiguration.FilterType
+import com.ichi2.anki.gradle.AnkiquestArtMode
 import com.ichi2.anki.gradle.AnkiquestArtTask
 import com.ichi2.anki.gradle.AnkiquestBrandingTask
+import com.ichi2.anki.gradle.BundleAnkiquestPacks
 import com.ichi2.anki.gradle.UpstreamCommit
 import com.ichi2.anki.gradle.VersionCodeTasks
 import com.ichi2.anki.gradle.WriteReleaseMetadata
@@ -116,7 +118,7 @@ val upstreamCommitHash =
 /**
  * Where the build gets its updates: -PankiquestUpdates=github|none, default none.
  * Only the GitHub release builds (ankiquest_apk.yml) pass github. Store builds (F-Droid,
- * IzzyOnDroid, Play) and local builds stay none, so they never update themselves and do not
+ * Play) and local builds stay none, so they never update themselves and do not
  * request REQUEST_INSTALL_PACKAGES. See AnkiquestUpdater.Source.
  */
 val ankiquestUpdates =
@@ -448,6 +450,11 @@ android {
         enable = true
     }
 
+    // AnkiQuest: the server examples and shared fixtures are not committed; CI refreshes them in
+    // :ankiquest-core's test resources before every unit-test run (docs/ankiquest-server-data.md),
+    // and the app's tests read the same files from their classpath instead of a copy of their own.
+    sourceSets["test"].resources.srcDir("../ankiquest-core/src/test/resources")
+
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
     }
@@ -497,10 +504,33 @@ androidComponents.onVariants { variant ->
     variant.sources.res?.addGeneratedSourceDirectory(ankiquestBranding, AnkiquestBrandingTask::output)
 }
 
-// AnkiQuest: no companion picture is committed. Every build unpacks the drawables of the
-// AnkiQuest-Art release that ankiquest-art.json pins (android-drawables.zip, SHA-256-checked) into
-// generated resources. Downloads are cached by SHA-256 in the Gradle user home, or in
-// -PankiquestArtCache=<dir> / ANKIQUEST_ART_CACHE, which CI and the F-Droid recipe fill beforehand.
+// AnkiQuest: no companion picture is committed. Every build draws its companions from the
+// AnkiQuest-Art release that ankiquest-art.json pins: launcher icon pictures unpacked into generated
+// resources, assets/ankiquest/art.json and, with -PankiquestArt=bundled (the default), the companion
+// packs; the slim APK (-PankiquestArt=download) downloads the packs in the app. Downloads are checked
+// and cached by SHA-256 in the Gradle user home, or in -PankiquestArtCache=<dir> /
+// ANKIQUEST_ART_CACHE, which CI and the F-Droid recipe fill beforehand.
+val ankiquestArt = AnkiquestArtMode.of(providers.gradleProperty("ankiquestArt").getOrElse("bundled"))
+val ankiquestArtPin = rootProject.layout.projectDirectory.file("ankiquest-art.json")
+
+// The pictures the launcher icons of src/quest/res draw, as its XML names them.
+val ankiquestLauncherArt =
+    setOf(
+        "aki_face",
+        "aki_icon_happy",
+        "aki_icon_worried",
+        "aki_icon_frozen",
+        "aki_icon_sleepy",
+        "anki_tan_icon",
+        "anki_tan_icon_happy",
+        "anki_tan_icon_worried",
+        "anki_tan_icon_sleepy",
+        "anki_tan_icon_mono",
+        "ankilope_icon",
+        "ankilope_icon_mono",
+        "bluma_icon",
+        "bluma_icon_mono",
+    )
 val ankiquestArtCache =
     providers
         .gradleProperty("ankiquestArtCache")
@@ -509,12 +539,21 @@ val ankiquestArtCache =
         .getOrElse(File(gradle.gradleUserHomeDir, "caches/ankiquest-art"))
 androidComponents.onVariants { variant ->
     // One task per variant: AGP gives each generated source directory its own output folder.
+    val name = variant.name.replaceFirstChar { it.uppercase() }
     val art =
-        tasks.register<AnkiquestArtTask>("ankiquestArt${variant.name.replaceFirstChar { it.uppercase() }}") {
-            pin.set(rootProject.layout.projectDirectory.file("ankiquest-art.json"))
+        tasks.register<AnkiquestArtTask>("ankiquestArt$name") {
+            pin.set(ankiquestArtPin)
+            drawables.set(ankiquestLauncherArt)
+            cacheDir.set(ankiquestArtCache)
+        }
+    val packs =
+        tasks.register<BundleAnkiquestPacks>("bundle${name}AnkiquestPacks") {
+            pin.set(ankiquestArtPin)
+            mode.set(ankiquestArt)
             cacheDir.set(ankiquestArtCache)
         }
     variant.sources.res?.addGeneratedSourceDirectory(art, AnkiquestArtTask::resDir)
+    variant.sources.assets?.addGeneratedSourceDirectory(packs, BundleAnkiquestPacks::outputDir)
 }
 
 // AnkiQuest: the shared rules come from :ankiquest-rules; the unit tests load this machine's desktop
@@ -898,6 +937,8 @@ dependencies {
 
     // modules
     implementation(project(":anki-common"))
+    implementation(project(":ankiquest-core"))
+    implementation(project(":ankiquest-ui"))
     implementation(project(":common"))
     implementation(project(":common:android"))
     implementation(project(":compat"))
@@ -972,6 +1013,7 @@ dependencies {
     // build via AnkiDroidApp.
     implementation(libs.leakcanary.android)
 
+    testImplementation(testFixtures(project(":ankiquest-core")))
     testImplementation(testFixtures(project(":libanki")))
     testImplementation(testFixtures(project(":common")))
     testImplementation(testFixtures(project(":common:android")))
