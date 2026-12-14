@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="ankiquest_profile_pending">Du bist angemeldet, aber der Server hat deine Wahl für „Öffentliches Profil“ nicht bestätigt. Dein Profil ist möglicherweise öffentlich. Wir versuchen es automatisch erneut. Du kannst die Einstellung auch unter „Freunde“ ändern.</string>
+    <string name="ankiquest_profile_retry">Erneut versuchen</string>
+    <string name="ankiquest_profile_later">Später</string>
+</resources>

@@ -259,6 +259,7 @@ internal object AnkiquestAccountSettings {
         if (HomeAccount.current()?.scope != account.scope) return
         AnkiDroidApp.sharedPrefs().edit {
             if (rememberUsername) putString(usernameKey(account.server), account.user) else remove(usernameKey(account.server))
+            AnkiquestProfileChoice.clear(this, account)
             remove(AnkiquestPreferences.PREF_TOKEN)
             remove(AnkiquestPreferences.PREF_USER)
         }
