@@ -18,9 +18,6 @@ object AnkiquestBoards {
     /** The deck setting present on servers with explicit leaderboard scopes. */
     const val GLOBAL_SETTING = "global_leaderboard"
 
-    /** Whether the player sees their friends and group mates on Global; absent on older servers. */
-    const val CIRCLE_SETTING = "global_circle"
-
     /** The leaderboard periods, in the order the website's tabs show them; [path] is their web page. */
     enum class Period(
         val query: String,
@@ -46,6 +43,8 @@ object AnkiquestBoards {
         data object Friends : Source
 
         data object Global : Source
+
+        data object Known : Source
 
         data class Group(
             val id: Long,
@@ -236,6 +235,7 @@ object AnkiquestBoards {
                     .apply {
                         when (source) {
                             Source.Friends -> Unit
+                            Source.Known -> addQueryParameter("scope", "known")
                             Source.Global -> addQueryParameter("scope", "global")
                             is Source.Group -> {
                                 require(source.id > 0)
@@ -286,6 +286,8 @@ object AnkiquestBoards {
         }
 
     private fun configured(): HomeAccount = HomeAccount.current() ?: throw IllegalStateException("ankiquest is not configured")
+
+    fun hasKnown(account: HomeAccount): Boolean = AnkiquestCapabilities.has(account, "known_leaderboard")
 
     /** Older servers ignore scopes, so never offer a Global board unless the setting is present. */
     suspend fun hasScopes(

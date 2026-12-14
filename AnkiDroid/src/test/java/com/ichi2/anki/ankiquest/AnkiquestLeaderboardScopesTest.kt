@@ -50,6 +50,7 @@ class AnkiquestLeaderboardScopesTest : RobolectricTest() {
         coEvery { AnkiquestBoards.weekEnds(any()) } returns null
         coEvery { AnkiquestAvatars.refresh(any()) } returns Unit
         coEvery { AnkiquestBoards.hasScopes(any()) } returns true
+        every { AnkiquestBoards.hasKnown(any()) } returns false
         coEvery { AnkiquestGlobalHides.load(any()) } returns emptyList()
     }
 
@@ -59,10 +60,21 @@ class AnkiquestLeaderboardScopesTest : RobolectricTest() {
     }
 
     @Test
+    fun `the optional known board is a separate choice`() {
+        every { AnkiquestBoards.hasKnown(identity) } returns true
+        val screen = launch().get()
+        click(screen, R.string.aq_board_known)
+        coVerify { AnkiquestBoards.leaderboard(identity, AnkiquestBoards.Period.WEEK, AnkiquestBoards.Source.Known) }
+        click(screen, R.string.ankiquest_widget_who_global)
+        coVerify { AnkiquestBoards.leaderboard(identity, AnkiquestBoards.Period.WEEK, AnkiquestBoards.Source.Global) }
+    }
+
+    @Test
     fun `a stranger summary never invents today's reviews or asks to refresh private details`() {
         answer.put(stranger("ana", rank = 3, xp = 90))
         val screen = launch().get()
         click(screen, R.string.ankiquest_widget_who_global)
+        assertFalse(screen.getString(R.string.aq_board_known) in labels(screen))
         val words = labels(screen)
         assertTrue("Ana" in words)
         assertFalse(screen.getString(R.string.ankiquest_today, "0") in words)

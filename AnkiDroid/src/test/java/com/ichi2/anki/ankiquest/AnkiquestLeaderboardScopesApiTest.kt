@@ -35,12 +35,14 @@ class AnkiquestLeaderboardScopesApiTest : RobolectricTest() {
             runBlocking {
                 AnkiquestBoards.leaderboard(account, AnkiquestBoards.Period.DAY)
                 AnkiquestBoards.leaderboard(account, AnkiquestBoards.Period.MONTH, AnkiquestBoards.Source.Global)
+                AnkiquestBoards.leaderboard(account, AnkiquestBoards.Period.WEEK, AnkiquestBoards.Source.Known)
                 AnkiquestBoards.leaderboard(account, AnkiquestBoards.Period.YEAR, AnkiquestBoards.Source.Group(7))
             }
             assertEquals(
                 listOf(
                     "/api/leaderboard?period=day",
                     "/api/leaderboard?period=month&scope=global",
+                    "/api/leaderboard?period=week&scope=known",
                     "/api/leaderboard?period=year&scope=group&group=7",
                 ),
                 requests.map { it.first },
