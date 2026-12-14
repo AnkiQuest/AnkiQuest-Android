@@ -261,6 +261,15 @@ class AnkiquestCompanionTest : RobolectricTest() {
         assertTrue("Companion art: Bluma by AnkiQuest, AGPL-3.0-or-later." in AnkiquestPackCredits.html(targetContext))
     }
 
+    @Test
+    fun `a missing server value falls back to Aki`() {
+        assertEquals("aki", AnkiquestCompanion.normalize(null))
+        assertEquals("bluma", AnkiquestCompanion.normalize("bluma"))
+        // A choice cached before AnkiQuest-Art renamed Bluma still shows her.
+        assertEquals("bluma", AnkiquestCompanion.normalize("cow"))
+        assertEquals("anki_tan", AnkiquestCompanion.normalize("anki_tan"))
+    }
+
     /** The colour of the middle pixel of [choice]'s picture for [pose]. */
     private fun colour(
         pose: AnkiquestPose,
