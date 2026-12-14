@@ -612,7 +612,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 AnkiquestUpdater.installed() ?: getString(R.string.ankiquest_local_build),
             )
         bindAction(R.string.ankiquest_check_updates_key) { AnkiquestUpdater.checkNow(requireActivity()) }
-        requirePreference<Preference>(R.string.ankiquest_ecosystem_key).setOnPreferenceClickListener {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_ecosystem_key).setOnPreferenceClickListener {
             startActivity(AnkiquestEcosystemActivity.intent(requireContext()))
             true
         }
