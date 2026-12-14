@@ -21,6 +21,7 @@ import org.junit.Test
 import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -42,7 +43,7 @@ class AnkiquestServerMoveTest : RobolectricTest() {
 
     @Volatile private var publicUrl: String? = null
 
-    /** Whether the old address answers; false stands for a device that is offline. */
+    /** Whether the old address answers; when false it drops the connection, as for a device that is offline. */
     @Volatile private var oldOnline = true
 
     private val prefs get() = AnkiDroidApp.sharedPrefs()
@@ -63,7 +64,7 @@ class AnkiquestServerMoveTest : RobolectricTest() {
         old =
             serve { path, _ ->
                 if (!oldOnline) {
-                    503 to "{}"
+                    throw IOException("offline")
                 } else if (path == "/api/capabilities") {
                     200 to
                         JSONObject()
@@ -199,7 +200,7 @@ class AnkiquestServerMoveTest : RobolectricTest() {
             remember(released)
             val saved = prefs.all
 
-            // Quest-24 and quest-25 left this profile at the old address: the first check finds the device offline.
+            // Quest-25 and quest-26 left this profile at the old address: the first check finds the device offline.
             oldOnline = false
             AnkiquestCapabilities.refresh(released)
             assertEquals(emptyList(), mainRequests.toList())

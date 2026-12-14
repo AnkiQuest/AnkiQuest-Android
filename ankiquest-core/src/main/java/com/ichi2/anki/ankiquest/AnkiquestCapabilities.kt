@@ -106,7 +106,7 @@ object AnkiquestCapabilities {
     /**
      * Asks [account]'s server for its features; when it cannot be reached, answers the ones it last
      * reported. When the server names a main address other than the saved one, the account moves
-     * there once its token works there ([AnkiquestServerMove]). Quest-24 and quest-25 left accounts
+     * there once its token works there ([AnkiquestServerMove]). Quest-25 and quest-26 left accounts
      * at an old address when they were offline or the proof failed; this retries on every refresh.
      */
     suspend fun refresh(account: HomeAccount): Set<String> =

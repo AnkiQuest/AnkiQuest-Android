@@ -192,6 +192,25 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
     }
 
     @Test
+    fun `a refusal that arrives after the account changed does not sign the next player in again`() {
+        val address = CompletableDeferred<String>()
+        coEvery { AnkiquestAccountSettings.browser(any(), "google", Purpose.LINK) } coAnswers { address.await() }
+        val (controller, fragment) = open()
+        fragment.provider("google").performClick()
+        idle()
+
+        AnkiDroidApp.sharedPrefs().edit { putString(AnkiquestPreferences.PREF_USER, "bo") }
+        idle()
+        address.completeExceptionally(AnkiquestHttpException(403, "Sign in with your provider again first.", reauth = true))
+        idle()
+
+        coVerify(exactly = 0) { AnkiquestAccountSettings.browser(any(), any(), Purpose.REAUTH) }
+        assertNull(shadowOf(controller.get()).nextStartedActivity, "bo did not ask to link anything")
+        assertNull(fragment.afterReauth)
+        assertTrue(fragment.provider("google").isEnabled, "the next action can run")
+    }
+
+    @Test
     fun `leaving while the sign-in address loads opens nothing`() {
         val address = CompletableDeferred<String>()
         coEvery { AnkiquestAccountSettings.browser(any(), "google", Purpose.LINK) } coAnswers { address.await() }

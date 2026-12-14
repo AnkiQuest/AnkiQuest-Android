@@ -294,7 +294,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
                 throw e
             } catch (e: Exception) {
                 if (!isAdded) return@launch
-                if (e is AnkiquestHttpException && e.reauth && retry != null) reauthenticate(retry) else alert(failure(e))
+                if (e is AnkiquestHttpException && e.reauth && retry != null) reauthenticate(account, retry) else alert(failure(e))
             } finally {
                 busy = false
                 if (isAdded) render()
@@ -428,8 +428,15 @@ class AnkiquestSignInFragment : SettingsFragment() {
     /**
      * Has the player sign in with a provider they linked again, then carries on with [then]. Without
      * one the server offers, says who can help: an account that never linked one is not told it lost it.
+     * Nothing happens once another account than [account] is signed in, as that player asked for nothing.
      */
-    private fun reauthenticate(then: () -> Unit) {
+    private fun reauthenticate(
+        account: HomeAccount,
+        then: () -> Unit,
+    ) {
+        if (current()?.scope != account.scope) {
+            return
+        }
         val linked = methods?.linked.orEmpty()
         if (linked.isEmpty()) {
             alert(
@@ -440,16 +447,11 @@ class AnkiquestSignInFragment : SettingsFragment() {
             return
         }
         if (linked.size == 1) {
-            val scope = current()?.scope ?: return
             lifecycleScope.launch {
                 // A password or deletion request may still own act's busy slot until it returns.
                 yield()
-                if (isResumed && current()?.scope == scope) {
-                    act { account ->
-                        if (openBrowser(account, linked.single().key, Purpose.REAUTH)) {
-                            afterReauth = then
-                        }
-                    }
+                if (isResumed) {
+                    signInAgain(account, linked.single().key, then)
                 }
             }
             return
@@ -458,13 +460,25 @@ class AnkiquestSignInFragment : SettingsFragment() {
             .Builder(requireContext())
             .setTitle(R.string.ankiquest_reauth_title)
             .setItems(linked.map { getString(R.string.ankiquest_reauth_with, it.name) }.toTypedArray()) { _, index ->
-                act { account ->
-                    if (openBrowser(account, linked[index].key, Purpose.REAUTH)) {
-                        afterReauth = then
-                    }
-                }
+                signInAgain(account, linked[index].key, then)
             }.setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /** Opens [account]'s fresh sign-in with [provider], then carries on with [then]; nothing once another account is signed in. */
+    private fun signInAgain(
+        account: HomeAccount,
+        provider: String,
+        then: () -> Unit,
+    ) {
+        if (current()?.scope != account.scope) {
+            return
+        }
+        act {
+            if (openBrowser(account, provider, Purpose.REAUTH)) {
+                afterReauth = then
+            }
+        }
     }
 
     /** Two-factor authentication is set up on the website, in its own Settings card. */
@@ -514,7 +528,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
             return
         }
         if (methods.linked.isEmpty()) {
-            reauthenticate { }
+            signedIn()?.let { reauthenticate(it) { } }
             return
         }
         act { account ->
@@ -522,7 +536,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
             if (until != null && until > TimeManager.time.intTimeMS()) {
                 showPassword(methods)
             } else {
-                reauthenticate { showPassword(methods) }
+                reauthenticate(account) { showPassword(methods) }
             }
         }
     }
@@ -582,7 +596,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
                     if (!isAdded) return@launch
                     if (e is AnkiquestHttpException && e.reauth) {
                         dialog.dismiss()
-                        reauthenticate { act(action = save) }
+                        reauthenticate(account) { act(action = save) }
                     } else {
                         submit.isEnabled = true
                         message.text = failure(e)
@@ -597,7 +611,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
             val summary = AnkiquestAccountSettings.summary(account)
             when {
                 summary.password -> showDeletion(account, summary)
-                (summary.confirmedUntil ?: 0) <= TimeManager.time.intTimeMS() -> reauthenticate(::startDeletion)
+                (summary.confirmedUntil ?: 0) <= TimeManager.time.intTimeMS() -> reauthenticate(account, ::startDeletion)
                 else -> showDeletion(account, summary)
             }
         }
@@ -655,7 +669,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
                     if (!isAdded) return@launch
                     if (e is AnkiquestHttpException && e.reauth) {
                         dialog.dismiss()
-                        reauthenticate(::startDeletion)
+                        reauthenticate(account, ::startDeletion)
                     } else {
                         submit.isEnabled = true
                         message.text = failure(e)
