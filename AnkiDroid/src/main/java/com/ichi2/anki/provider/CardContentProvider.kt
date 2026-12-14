@@ -1295,13 +1295,14 @@ class CardContentProvider : ContentProvider() {
         }
     }
 
-    /** @return whether the answer was saved */
+    /** @return whether the answer was saved, even if something after that failed */
     private fun answerCard(
         col: Collection,
         cardToAnswer: Card?,
         @Suppress("DEPRECATION") ease: com.ichi2.anki.libanki.sched.Ease,
         timeTaken: Long,
     ): Boolean {
+        val answersBefore = col.sched.numberOfAnswersRecorded
         try {
             if (cardToAnswer != null) {
                 if (timeTaken != -1L) {
@@ -1309,12 +1310,11 @@ class CardContentProvider : ContentProvider() {
                 }
                 col.sched.answerCard(cardToAnswer, CardAnswer.Rating.forNumber(ease.value - 1))
             }
-            return cardToAnswer != null
         } catch (e: RuntimeException) {
             Timber.e(e, "answerCard - RuntimeException on answering card")
             CrashReportService.sendExceptionReport(e, "doInBackgroundAnswerCard")
-            return false
         }
+        return col.sched.numberOfAnswersRecorded > answersBefore
     }
 
     /** @return whether the card was buried or suspended */

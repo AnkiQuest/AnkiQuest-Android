@@ -105,6 +105,16 @@ class CardContentProviderTest : RobolectricTest() {
         verifyCrashReport("doInBackgroundAnswerCard")
     }
 
+    /** An app told that nothing was saved could send the same answer again. */
+    @Test
+    fun `an error after the answer is saved still reports one updated row`() {
+        col.db.execute("create trigger lose_card after insert on revlog begin delete from cards where id = new.cid; end")
+
+        assertEquals(1, updateSchedule(FlashCardsContract.ReviewInfo.EASE, 3))
+        assertEquals(1, answerCount())
+        verifyCrashReport("doInBackgroundAnswerCard")
+    }
+
     @Test
     fun `a failed bury reports no updated rows`() {
         failCardUpdates()
