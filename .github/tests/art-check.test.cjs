@@ -161,10 +161,31 @@ test("this repository commits no companion picture", () => {
     assert.deepEqual(art.committed(root), []);
 });
 
-test("the app build unpacks the pinned drawables into generated resources", () => {
-    const build = fs.readFileSync(path.join(root, "AnkiDroid/build.gradle.kts"), "utf8");
-    assert.match(build, /tasks\.register<AnkiquestArtTask>/);
-    assert.match(build, /variant\.sources\.res\?\.addGeneratedSourceDirectory\(art, AnkiquestArtTask::resDir\)/);
-    assert.match(build, /gradleProperty\("ankiquestArtCache"\)/);
-    assert.match(build, /environmentVariable\("ANKIQUEST_ART_CACHE"\)/);
+test("the app attaches launcher resources and companion packs to its variants", () => {
+    const app = fs.readFileSync(path.join(root, "AnkiDroid/build.gradle.kts"), "utf8");
+    const ui = fs.readFileSync(path.join(root, "ankiquest-ui/build.gradle.kts"), "utf8");
+    assert.match(app, /tasks\.register<AnkiquestArtTask>/);
+    assert.match(app, /variant\.sources\.res\?\.addGeneratedSourceDirectory\(art, AnkiquestArtTask::resDir\)/);
+    assert.match(app, /tasks\.register<BundleAnkiquestPacks>/);
+    assert.match(app, /variant\.sources\.assets\?\.addGeneratedSourceDirectory\(packs, BundleAnkiquestPacks::outputDir\)/);
+    assert.match(app, /gradleProperty\("ankiquestArtCache"\)/);
+    assert.match(app, /environmentVariable\("ANKIQUEST_ART_CACHE"\)/);
+    assert.doesNotMatch(ui, /AnkiquestArtTask|BundleAnkiquestPacks/);
+});
+
+test("the zip comes from the repository the pin names, AnkiQuest-Art when it names none", t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "aq-art-repository-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const write = fields => fs.writeFileSync(path.join(root, "ankiquest-art.json"),
+        JSON.stringify({ tag: "art-24", assets: { "android-drawables.zip": "a".repeat(64) }, ...fields }));
+    const release = "releases/download/art-24/android-drawables.zip";
+
+    write({});
+    assert.equal(art.pin(root).url, `https://github.com/AnkiQuest/AnkiQuest-Art/${release}`);
+    write({ repository: "AnkiQuest/ankiquest.github.io" });
+    assert.equal(art.pin(root).url, `https://github.com/AnkiQuest/ankiquest.github.io/${release}`);
+    for (const repository of ["Other/repo", "AnkiQuest/", "AnkiQuest/../x", "AnkiQuest/a?b", 1]) {
+        write({ repository });
+        assert.throws(() => art.pin(root), /invalid repository/, String(repository));
+    }
 });

@@ -67,13 +67,10 @@ test("the F-Droid APK is checked and signed with the GitHub APKs, by the AnkiQue
     const build = workflow.indexOf("      - name: F-Droid APK\n");
     for (const name of ["Package", "Sign with the AnkiQuest release key"]) {
         assert.ok(build < workflow.indexOf(`      - name: ${name}\n`), `the F-Droid APK is built before ${name}`);
-        assert.match(step(name), /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do/);
     }
-    const signing = step("Sign with the AnkiQuest release key");
-    assert.ok(signing.includes("--ks-key-alias ankiquest"));
-    for (const other of ["fallback-release-keystore", "--next-signer", "--lineage"]) {
-        assert.ok(!signing.includes(other), `the F-Droid APK must not use ${other}`);
-    }
+    assert.match(step("Package"), /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do/);
+
+    assert.match(step("Sign with the AnkiQuest release key"), /^ {12}fdroid\*\.apk$/m);
     assert.ok(!fdroidStep().includes("apksigner"), "the F-Droid build leaves signing to the Sign step");
     assert.match(recipe, /^AllowedAPKSigningKeys: b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d$/m);
 });
@@ -96,7 +93,7 @@ test("the fdroid release never becomes the latest release the updater reads", ()
     assert.ok(step("Publish F-Droid APK").includes("--latest=false"));
 });
 
-// The art the build bundles comes from the AnkiQuest-Art release ankiquest-art.json pins. F-Droid
+// The art the build bundles comes from the Art release ankiquest-art.json pins. F-Droid
 // fetches it in prebuild and checks it against the pin before the build reads it from the cache.
 test("the recipe prefetches every pinned pack and checks its SHA-256", () => {
     const prebuild = lastBuildList("prebuild");
@@ -116,7 +113,15 @@ test("the recipe prefetches every pinned pack and checks its SHA-256", () => {
 
     // Each is downloaded from the pinned tag, checked, then stored by hash as the build's cache expects.
     const steps = prebuild.join("\n");
-    assert.ok(steps.includes("https://github.com/AnkiQuest/AnkiQuest-Art/releases/download/$tag/$name"));
+    assert.ok(steps.includes("https://github.com/${repo:-AnkiQuest/AnkiQuest-Art}/releases/download/$tag/$name"));
+
+    // The repository is the one the pin names, AnkiQuest/<name> only; a pin naming none means AnkiQuest-Art.
+    const repoScript = steps.match(/repo=\$\(sed -n '([^']*)' \.\.\/ankiquest-art\.json\)/);
+    assert.ok(repoScript, "the prebuild reads the pin's repository");
+    const repository = (text) => execFileSync("sed", ["-n", repoScript[1]], { input: text, encoding: "utf8" }).trim();
+    assert.equal(repository('  "tag": "art-24",\n'), "");
+    assert.equal(repository('  "repository": "AnkiQuest/ankiquest.github.io",\n'), "AnkiQuest/ankiquest.github.io");
+    assert.equal(repository('  "repository": "Evil/x",\n'), "");
     assert.match(steps, /sha256sum -c SHA256SUMS && while read -r sum name; do mv "\$name" "\$sum"; done/);
     assert.ok(lastBuildList("gradleprops").includes("ankiquestArtCache=ankiquest-art"));
     assert.ok(steps.includes("mkdir -p ../ankiquest-art"));

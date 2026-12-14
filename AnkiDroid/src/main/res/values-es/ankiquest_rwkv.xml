@@ -56,4 +56,6 @@
         <item quantity="many">%1$d de %2$d tarjetas (%3$s) por debajo de su retención deseada</item>
         <item quantity="other">%1$d de %2$d tarjetas (%3$s) por debajo de su retención deseada</item>
     </plurals>
+    <string name="ankiquest_rwkv_rebuild_title">Preparando RWKV: %1$d %%</string>
+    <string name="ankiquest_rwkv_rebuild_text">Reproduciendo %1$s de %2$s repasos. Hasta que termine se usa el orden estándar.</string>
 </resources>

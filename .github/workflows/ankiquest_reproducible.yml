@@ -3,7 +3,7 @@ name: ankiquest reproducible build
 
 # Builds the release APKs and app bundle we ship twice from the same commit, on two
 # runners, in two checkout directories and two time zones, and compares them with
-# diffoscope. F-Droid and IzzyOnDroid rebuild our APKs and expect the same bytes (#352).
+# diffoscope. F-Droid rebuilds our APKs and expects the same bytes (#352).
 # This checks that two CI builds match. Rebuilding a shipped release also needs its
 # -PankiquestRelease and -PankiquestNightly values and the signature copied from the
 # release APK; #352 tracks that.
@@ -73,14 +73,14 @@ jobs:
           path: ${{ matrix.path }}
           fetch-depth: 0
 
-      - uses: actions/setup-java@dd06d9cba3e5552c54d9f8ea23572deb30010f7c # v6.0.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: "jetbrains"
           java-version: "21"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-provider: basic
 
@@ -96,7 +96,8 @@ jobs:
 
       # Same tasks and properties as ankiquest_apk.yml, signed with the public fallback key.
       # The build time comes from the commit, and the build cache stays off so both
-      # runners compile everything themselves.
+      # runners compile everything themselves. --stacktrace names the cause of a failed
+      # packaging step, which Gradle otherwise reports only as "Multiple task action failures".
       - name: Assemble
         working-directory: ${{ matrix.path }}
         env:
@@ -126,7 +127,7 @@ jobs:
           free -m
 
       # The R8 mappings show which classes and members R8 named or kept differently.
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apk-${{ matrix.build }}
           path: out
@@ -256,7 +257,7 @@ jobs:
             done < report/files.txt
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: diffoscope-report

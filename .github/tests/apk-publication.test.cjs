@@ -101,7 +101,7 @@ test("nightly publishes the new download names without the legacy alias", (t) =>
     assert.notEqual(start, -1, "Publish nightly");
     const end = workflow.indexOf("\n      - ", start + 1);
     const step = workflow.slice(start, end < 0 ? undefined : end);
-    assert.match(step, /uses: AnkiQuest\/Dev\/\.github\/actions\/nightly-release@master/);
+    assert.match(step, /uses: AnkiQuest\/Infra\/\.github\/actions\/nightly-release@master/);
     assert.match(step, /notes-file: notes\.md/);
     assert.match(step, /files: \|\n {12}\$\{\{ steps\.assets\.outputs\.files \}\}\n {12}nightly\.json\n/);
     assert.doesNotMatch(step, new RegExp(legacyApk.replace(".", "\\.")));

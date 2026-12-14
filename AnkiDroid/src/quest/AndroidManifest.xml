@@ -145,7 +145,7 @@
                 <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- Ankilope's and Bluma's (cow) faces, for every mood. -->
+        <!-- Ankilope's and Bluma's faces, for every mood. -->
         <activity-alias
             android:name="com.ichi2.anki.ankiquest.AnkiquestIconAnkilopeDefault"
             android:enabled="false"
@@ -163,8 +163,8 @@
             android:name="com.ichi2.anki.ankiquest.AnkiquestIconBlumaDefault"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/cow_launcher"
-            android:roundIcon="@mipmap/cow_launcher"
+            android:icon="@mipmap/bluma_launcher"
+            android:roundIcon="@mipmap/bluma_launcher"
             android:targetActivity="com.ichi2.anki.ankiquest.AnkiquestLauncher">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
