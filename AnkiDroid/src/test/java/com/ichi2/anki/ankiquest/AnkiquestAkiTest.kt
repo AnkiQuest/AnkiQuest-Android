@@ -233,7 +233,7 @@ class AnkiquestAkiTest : RobolectricTest() {
                 AnkiquestDay.Verdict(
                     met = case.getInt("reviews") > 0,
                     streakState = null,
-                    streak = null,
+                    streak = case.getInt("streak"),
                     reviews = case.getInt("reviews"),
                     timeMs = 0,
                     streakMinutes = 0,
@@ -334,11 +334,7 @@ class AnkiquestAkiTest : RobolectricTest() {
         chooseCompanion(AnkiquestCompanion.Choice.AKI)
         val prefs = AnkiDroidApp.sharedPrefs()
         val account = assertNotNull(HomeAccount.current(prefs))
-        val fixture =
-            JSONObject(
-                checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")).readText(),
-            )
-        val cases = fixture.getJSONObject("freeze_used").getJSONArray("cases").objects()
+        val cases = moods.getJSONObject("freeze_used").getJSONArray("cases").objects()
         for ((index, case) in cases.withIndex()) {
             val end = (index + 1L) * DAY_MS
             val now = end - 1
