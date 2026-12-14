@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="aq_copies_title">Mazos con amigos</string>
     <string name="aq_copies_description">Envía una copia independiente con tarjetas y archivos multimedia, sin tu historial de estudio. Tus amigos deciden si la importan.</string>

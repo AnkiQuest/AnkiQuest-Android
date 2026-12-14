@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="aq_copies_title">Paquets entre amis</string>
     <string name="aq_copies_description">Envoie une copie indépendante avec les cartes et les médias, sans ton historique de révision. Tes amis choisissent de l’importer ou non.</string>
