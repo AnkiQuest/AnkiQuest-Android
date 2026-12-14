@@ -118,6 +118,15 @@ class AnkiquestAkiTest : RobolectricTest() {
     }
 
     @Test
+    fun `sad without a streak does not say a streak is waiting`() {
+        // streak_moods.json messages: the waiting line needs a streak; without one the decks decide.
+        val due = HomeLocal(listOf(HomeDeck(1, "Spanish", 0, 0, 4)), 1)
+        val card = AnkiquestAki.mood(due, profile("pending", 0).put("streak", 0))
+        assertEquals(AnkiquestMood.Mood.SAD, card.mood)
+        assertEquals(Message.REVIEW, card.message)
+    }
+
+    @Test
     fun `the waiting line reads as on the desktop add-on`() {
         // Wording and plural forms from the add-on's language.py (#356).
         val expected =
@@ -196,49 +205,44 @@ class AnkiquestAkiTest : RobolectricTest() {
             val today = case.getJSONObject("today")
             val expected = case.getJSONObject("expected")
             val profile = homeProfile(today, now) ?: continue
-            if (sleepsAtNight(today, expected)) {
+            if (sleepsAtNight(expected)) {
                 continue
             }
             val card = AnkiquestAki.mood(null, profile, now)
             assertEquals(enumValueOf<AnkiquestMood.Mood>(expected.getString("mood").uppercase()), card.mood, name)
-            assertEquals(akiMoodArt(expected), targetContext.resources.getResourceEntryName(card.image), name)
+            assertEquals(expected.getString("pose"), card.image.id, name)
             checked++
         }
         assertTrue(checked > 0)
     }
 
     @Test
-    fun `the home card shows Ankilope's pose for every shared streak mood`() {
-        // Regression: Ankilope studied on a day a freeze kept; each mood has her own pose.
-        chooseCompanion(AnkiquestCompanion.Choice.ANKILOPE)
-        val fixtures =
-            JSONObject(
-                checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")) { "missing streak moods" }.readText(),
-            )
-        val now = 0L
-        var checked = 0
-        for (case in fixtures.getJSONArray("moods").objects()) {
-            val today = case.getJSONObject("today")
-            val profile = homeProfile(today, now) ?: continue
-            if (sleepsAtNight(today, case.getJSONObject("expected"))) {
-                continue
+    fun `every bundled companion draws every streak mood`() {
+        // Regression: Ankilope studied on a day a freeze kept; each companion's pack draws each mood.
+        val companions = AnkiquestPacks.library(targetContext).companions()
+        val bundled =
+            targetContext.assets
+                .list(AnkiquestPackFixture.ASSETS)
+                .orEmpty()
+                .toList()
+        assertTrue(companions.isNotEmpty(), "the build bundles the pinned packs; assets hold $bundled")
+        for (pack in companions) {
+            val choice = AnkiquestCompanion.Choice(pack.info.id)
+            for (mood in AnkiquestMood.Mood.entries) {
+                for (streak in listOf(0, 1, 7, 30, 100, 365)) {
+                    for (pose in AnkiquestMood.poses(mood, streak)) {
+                        assertNotNull(AnkiquestCompanion.bitmap(targetContext, pose, 64, choice), "$choice $mood $streak $pose")
+                    }
+                }
             }
-            val card = AnkiquestAki.mood(null, profile, now)
-            val expected = ankilopeMoodPoses.getValue(card.mood)
-            assertEquals(expected, AnkiquestCompanion.resource(card.image), case.getString("name"))
-            checked++
         }
-        assertTrue(checked > 0)
     }
 
     /**
-     * Whether the fixture case is asleep by the night rule: asleep with a streak. Home reads the
+     * Whether the fixture case is asleep by the night rule: every asleep case is. Home reads the
      * night rule's inputs from the collection ([AnkiquestNight]); AnkiquestMoodTest checks those cases.
      */
-    private fun sleepsAtNight(
-        today: JSONObject,
-        expected: JSONObject,
-    ): Boolean = expected.getString("mood") == "asleep" && today.getInt("streak") > 0
+    private fun sleepsAtNight(expected: JSONObject): Boolean = expected.getString("mood") == "asleep"
 
     /**
      * A server profile that the Home card judges at [now] as the fixture's [today], or null for an
@@ -258,10 +262,16 @@ class AnkiquestAkiTest : RobolectricTest() {
         val serverState = if (state == "short") "pending" else state
         val frozen = today.getInt("frozen_days")
         val away = today.getInt("days_away")
+        val lost = today.getBoolean("streak_lost")
         val heatmap = JSONArray()
-        heatmap.put(JSONObject().put("state", "met"))
+
+        // A met day before the run, unless that would end a streak with yesterday the case doesn't have.
+        heatmap.put(JSONObject().put("state", if (away > 0 && !lost) "short" else "met"))
         repeat(frozen) { heatmap.put(JSONObject().put("frozen", true)) }
         repeat(away) { heatmap.put(JSONObject().put("state", "none")) }
+        if (lost && away == 0) {
+            heatmap.put(JSONObject().put("state", "short"))
+        }
         heatmap.put(JSONObject())
         val endsAt = if (today.isNull("day_left_ms")) Long.MAX_VALUE else now + today.getLong("day_left_ms")
         return JSONObject()
@@ -286,7 +296,7 @@ class AnkiquestAkiTest : RobolectricTest() {
         assertTrue(bitmap.width <= 192 && bitmap.height <= 192)
         assertEquals(
             android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO,
-            AnkiquestAki.image(targetContext, com.ichi2.anki.R.drawable.aki_review).importantForAccessibility,
+            AnkiquestAki.image(targetContext, AnkiquestPose.REVIEW).importantForAccessibility,
         )
     }
 
@@ -294,7 +304,7 @@ class AnkiquestAkiTest : RobolectricTest() {
     fun `the first freeze picture is scoped to the account and day`() {
         chooseCompanion(AnkiquestCompanion.Choice.AKI)
         val prefs = AnkiDroidApp.sharedPrefs()
-        val account = assertNotNull(AnkiquestHomeData.account(prefs))
+        val account = assertNotNull(HomeAccount.current(prefs))
         val fixture =
             JSONObject(
                 checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")).readText(),
