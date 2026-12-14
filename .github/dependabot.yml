@@ -1,6 +1,5 @@
 version: 2
-# Every update targets master, our only branch. flake.lock is not here:
-# ankiquest_flake_lock.yml updates it.
+# Updates target the default branch, master.
 updates:
 # The commit SHAs third-party actions are pinned to, in the workflows and
 # the composite actions. AnkiQuest's own workflows and actions stay at
