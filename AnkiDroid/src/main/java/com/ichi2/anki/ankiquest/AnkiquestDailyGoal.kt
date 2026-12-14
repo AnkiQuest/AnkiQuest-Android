@@ -451,23 +451,8 @@ internal object AnkiquestDailyGoal {
                     cursor.moveToFirst()
                     cursor.getInt(0) to (cursor.getLong(1) / 60_000).toInt()
                 }
-        val (dueReviews, backlog) =
-            col.db
-                .query(
-                    "select coalesce(sum(day = ?), 0), coalesce(sum(day < ?), 0) from " +
-                        "(select case when odid != 0 then odue else due end as day from cards where queue = 2)",
-                    today,
-                    today,
-                ).use { cursor ->
-                    cursor.moveToFirst()
-                    cursor.getInt(0) to cursor.getInt(1)
-                }
-        val learning =
-            col.db.queryScalar(
-                "select count() from cards where (queue in (1, 4) and due < ?) or (queue = 3 and due <= ?)",
-                cutoff,
-                today,
-            )
+        // Learning and reviews without the siblings the study screen buries.
+        val cards = AnkiquestGoalCards.count(AnkiquestGoalCards.read(col), today)
         val newCards =
             col.sched
                 .deckDueTree()
@@ -477,8 +462,8 @@ internal object AnkiquestDailyGoal {
             today,
             studied,
             minutes,
-            dueReviews + learning + newCards,
-            backlog,
+            cards.dueToday + newCards,
+            cards.backlog,
             AnkiquestDecks.studyDay(col, TimeManager.time.intTimeMS()),
             server,
             AnkiquestDay.unsent(col, server),

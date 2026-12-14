@@ -50,7 +50,7 @@ object AnkiquestUpdater {
 
     /**
      * Where this build gets its updates, fixed at build time by `-PankiquestUpdates`.
-     * Store builds (F-Droid, IzzyOnDroid, Play) and local builds are [NONE]: the store updates them.
+     * Store builds (F-Droid, Play) and local builds are [NONE]: the store updates them.
      */
     enum class Source(
         val property: String,
