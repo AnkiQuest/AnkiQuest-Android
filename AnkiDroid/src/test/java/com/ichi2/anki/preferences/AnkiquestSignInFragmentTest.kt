@@ -26,6 +26,7 @@ import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Purpose
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Summary
 import com.ichi2.anki.ankiquest.AnkiquestCapabilities
 import com.ichi2.anki.ankiquest.AnkiquestHttpException
+import com.ichi2.anki.ankiquest.AnkiquestPoll
 import com.ichi2.anki.ankiquest.AnkiquestPreferences
 import com.ichi2.anki.ankiquest.HomeAccount
 import com.ichi2.anki.ankiquest.ui.R
@@ -33,6 +34,7 @@ import com.ichi2.anki.common.time.MockTime
 import com.ichi2.anki.common.time.TimeManager
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.justRun
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import org.junit.After
@@ -175,6 +177,61 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
         val opened = assertNotNull(shadowOf(controller.get()).nextStartedActivity)
         assertEquals(Intent.ACTION_VIEW, opened.action)
         assertEquals(ticket.toUri(), opened.data)
+    }
+
+    @Test
+    fun `display name needs the feature and a self-service account`() {
+        assertFalse(open().second.display().isVisible)
+        coEvery { AnkiquestCapabilities.current(any()) } returns setOf(AnkiquestAccountSettings.DISPLAY_NAME)
+        coEvery { AnkiquestAccountSettings.methods(any()) } returns withPassword.copy(account = false)
+        assertFalse(open().second.display().isVisible)
+        coVerify(exactly = 0) { AnkiquestAccountSettings.summary(any()) }
+    }
+
+    @Test
+    fun `the display name is editable after a refusal and clearing restores the username`() {
+        mockkObject(AnkiquestPoll)
+        try {
+            justRun { AnkiquestPoll.refreshNow(any()) }
+            coEvery { AnkiquestCapabilities.current(any()) } returns setOf(AnkiquestAccountSettings.DISPLAY_NAME)
+            coEvery { AnkiquestAccountSettings.summary(any()) } returns Summary("ana", true, null, "Ana")
+            coEvery { AnkiquestAccountSettings.setDisplayName(any(), "reserved") } throws AnkiquestHttpException(400, "Try another name.")
+            coEvery { AnkiquestAccountSettings.setDisplayName(any(), "") } returns "ana"
+            val fragment = open().second
+            assertEquals("Ana", fragment.display().summary)
+            fragment.display().performClick()
+            val dialog = latest()
+            val field = dialog.edits().single()
+            assertEquals("Ana", field.text.toString())
+            field.setText("😀".repeat(41))
+            positive(dialog)
+            coVerify(exactly = 0) { AnkiquestAccountSettings.setDisplayName(any(), any()) }
+            field.setText(" reserved ")
+            positive(dialog)
+            assertTrue(dialog.isShowing)
+            assertTrue(dialog.texts().any { it.text.toString() == "Try another name." })
+            assertEquals("Ana", fragment.display().summary)
+            field.text.clear()
+            positive(dialog)
+            assertFalse(dialog.isShowing)
+            assertEquals("ana", fragment.display().summary)
+            assertEquals("test-token", HomeAccount.current()?.token)
+        } finally {
+            unmockkObject(AnkiquestPoll)
+        }
+    }
+
+    @Test
+    fun `an open editor never sends its name to a different account`() {
+        coEvery { AnkiquestCapabilities.current(any()) } returns setOf(AnkiquestAccountSettings.DISPLAY_NAME)
+        coEvery { AnkiquestAccountSettings.summary(any()) } returns Summary("ana", true, null, "Ana")
+        open().second.display().performClick()
+        val dialog = latest()
+        dialog.edits().single().setText("New")
+        AnkiDroidApp.sharedPrefs().edit { putString(AnkiquestPreferences.PREF_TOKEN, "new-token") }
+        idle()
+        assertFalse(dialog.isShowing)
+        coVerify(exactly = 0) { AnkiquestAccountSettings.setDisplayName(any(), any()) }
     }
 
     @Test
@@ -601,6 +658,8 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
     private fun AnkiquestSignInFragment.status() = findPreference<Preference>(getString(R.string.ankiquest_account_status_key))!!
 
     private fun AnkiquestSignInFragment.password() = findPreference<Preference>(getString(R.string.ankiquest_password_key))!!
+
+    private fun AnkiquestSignInFragment.display() = findPreference<Preference>(getString(R.string.ankiquest_display_name_key))!!
 
     private fun AnkiquestSignInFragment.twoFactor() = findPreference<Preference>(getString(R.string.ankiquest_two_factor_key))!!
 

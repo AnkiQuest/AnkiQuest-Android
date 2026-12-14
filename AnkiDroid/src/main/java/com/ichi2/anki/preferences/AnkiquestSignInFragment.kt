@@ -36,6 +36,7 @@ import com.ichi2.anki.ankiquest.AnkiquestCapabilities
 import com.ichi2.anki.ankiquest.AnkiquestHosts
 import com.ichi2.anki.ankiquest.AnkiquestHttpException
 import com.ichi2.anki.ankiquest.AnkiquestPasswordPrompt
+import com.ichi2.anki.ankiquest.AnkiquestPoll
 import com.ichi2.anki.ankiquest.AnkiquestPreferences
 import com.ichi2.anki.ankiquest.HomeAccount
 import com.ichi2.anki.ankiquest.HomeAccountChanged
@@ -70,6 +71,8 @@ class AnkiquestSignInFragment : SettingsFragment() {
 
     /** Whether the server offers two-factor authentication; false until known. */
     private var twoFactor = false
+    private var displayName: String? = null
+    private var nameEditor: AlertDialog? = null
     private var status: String? = null
     private var generation = 0
     private var busy = false
@@ -89,6 +92,11 @@ class AnkiquestSignInFragment : SettingsFragment() {
     override fun initSubscreen() {
         requirePreference<Preference>(R.string.ankiquest_account_status_key).setOnPreferenceClickListener {
             refresh()
+            true
+        }
+        requirePreference<Preference>(R.string.ankiquest_display_name_key).setOnPreferenceClickListener {
+            val account = current() ?: return@setOnPreferenceClickListener true
+            displayName?.let { showDisplayName(account, it) }
             true
         }
         requirePreference<Preference>(R.string.ankiquest_password_key).setOnPreferenceClickListener {
@@ -201,6 +209,12 @@ class AnkiquestSignInFragment : SettingsFragment() {
         }
     }
 
+    override fun onDestroyView() {
+        nameEditor?.dismiss()
+        nameEditor = null
+        super.onDestroyView()
+    }
+
     override fun onStart() {
         super.onStart()
         refresh()
@@ -230,6 +244,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
         super.onSharedPreferenceChanged(sharedPreferences, key)
         if (key in setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)) {
             afterReauth = null
+            nameEditor?.dismiss()
             refresh()
         }
     }
@@ -249,6 +264,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
         methods = null
         devices = null
         twoFactor = false
+        displayName = null
         if (account == null) {
             status = getString(R.string.ankiquest_account_configure)
             render()
@@ -264,16 +280,22 @@ class AnkiquestSignInFragment : SettingsFragment() {
                         val devices = async { AnkiquestAccountSettings.devices(account) }
                         methods.await() to devices.await()
                     }
-                val offered = AnkiquestAccount.TWO_FACTOR in AnkiquestCapabilities.current(account)
-                if (request != generation || !isAdded) return@launch
+                val offered = AnkiquestCapabilities.current(account)
+                if (request != generation || !isAdded || current()?.scope != account.scope) return@launch
                 methods = loaded
                 devices = signedIn
-                twoFactor = offered
+                twoFactor = AnkiquestAccount.TWO_FACTOR in offered
                 status = null
+                if (loaded.account && AnkiquestAccountSettings.DISPLAY_NAME in offered) {
+                    render()
+                    val summary = AnkiquestAccountSettings.summary(account)
+                    if (request != generation || !isAdded || current()?.scope != account.scope) return@launch
+                    displayName = summary.display
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (request != generation || !isAdded) return@launch
+                if (request != generation || !isAdded || current()?.scope != account.scope) return@launch
                 status = getString(R.string.ankiquest_account_failed, failure(e))
             }
             render()
@@ -317,6 +339,11 @@ class AnkiquestSignInFragment : SettingsFragment() {
         }
         // Only a signed-in account stores reviews on the server.
         requirePreference<Preference>(R.string.ankiquest_upload_all_key).isVisible = current() != null
+        requirePreference<Preference>(R.string.ankiquest_display_name_key).apply {
+            isVisible = displayName != null
+            isEnabled = !busy
+            summary = displayName
+        }
         requirePreference<Preference>(R.string.ankiquest_password_key).apply {
             // A player from the server configuration has no account until their first password.
             isVisible = methods?.account == true || methods?.signIn == SignIn.TOKEN_ONLY
@@ -498,6 +525,68 @@ class AnkiquestSignInFragment : SettingsFragment() {
         }
         showThemedToast(requireContext(), getString(R.string.ankiquest_browser_opened), shortLength = false)
         return true
+    }
+
+    private fun showDisplayName(
+        account: HomeAccount,
+        original: String,
+    ) {
+        val context = requireContext()
+        val field =
+            EditText(context).apply {
+                setSingleLine()
+                setText(original)
+                selectAll()
+                setHint(R.string.ankiquest_display_name_title)
+            }
+        val hint = TextView(context).apply { setText(R.string.ankiquest_display_name_hint) }
+        val message = TextView(context)
+        val dialog =
+            AlertDialog
+                .Builder(context)
+                .setTitle(R.string.ankiquest_display_name_title)
+                .setView(column(field, hint, message))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(CommonString.save, null)
+                .show()
+        nameEditor = dialog
+        dialog.setOnDismissListener { if (nameEditor === dialog) nameEditor = null }
+        val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        save.setOnClickListener {
+            val value = field.text.toString().trim()
+            if (current()?.scope != account.scope || value == original) {
+                dialog.dismiss()
+                return@setOnClickListener
+            }
+            if (value.codePointCount(0, value.length) > MAX_DISPLAY_NAME || value.any(Char::isISOControl)) {
+                message.setText(R.string.ankiquest_display_name_invalid)
+                return@setOnClickListener
+            }
+            save.isEnabled = false
+            field.isEnabled = false
+            message.setText(R.string.ankiquest_check_running)
+            busy = true
+            render()
+            lifecycleScope.launch {
+                try {
+                    val confirmed = AnkiquestAccountSettings.setDisplayName(account, value)
+                    if (!isAdded || current()?.scope != account.scope) return@launch
+                    displayName = confirmed
+                    dialog.dismiss()
+                    AnkiquestPoll.refreshNow(requireContext())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (!isAdded || current()?.scope != account.scope) return@launch
+                    save.isEnabled = true
+                    field.isEnabled = true
+                    if (dialog.isShowing) message.text = failure(e) else alert(failure(e))
+                } finally {
+                    busy = false
+                    if (isAdded) render()
+                }
+            }
+        }
     }
 
     /**
@@ -721,6 +810,8 @@ class AnkiquestSignInFragment : SettingsFragment() {
         }
 
     companion object {
+        private const val MAX_DISPLAY_NAME = 40
+
         @VisibleForTesting
         internal const val DYNAMIC_PREFIX = "ankiquestSignIn:"
     }
