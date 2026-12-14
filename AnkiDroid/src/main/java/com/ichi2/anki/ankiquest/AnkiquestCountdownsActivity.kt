@@ -38,6 +38,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /** The wording of a countdown, as `wording` in the shared fixture. */
 internal object AnkiquestCountdownTexts {
@@ -55,7 +56,7 @@ internal object AnkiquestCountdownTexts {
                     days.days.toInt(),
                 )
             State.TOMORROW -> context.getString(R.string.ankiquest_countdown_tomorrow, event.name)
-            State.TODAY -> context.getString(R.string.ankiquest_today, event.name)
+            State.TODAY -> context.getString(AnkiquestR.string.ankiquest_today, event.name)
             State.PAST -> context.getString(R.string.ankiquest_countdown_past, event.name)
         }
 
@@ -83,7 +84,7 @@ internal object AnkiquestCountdownTexts {
         pace: Pace,
         deck: String?,
     ): String? {
-        val label = deck?.let { AnkiquestDeckNames.clean(it).ifEmpty { it } } ?: return null
+        val label = deck?.let { AnkiquestDeckPaths.clean(it).ifEmpty { it } } ?: return null
         return when (pace) {
             is Pace.PerDay ->
                 context.resources.getQuantityString(R.plurals.ankiquest_countdown_pace, pace.cards.toInt(), pace.cards.toInt(), label)
@@ -161,14 +162,14 @@ class AnkiquestCountdownsActivity : AnkiActivity(R.layout.activity_ankiquest_cou
 
     private fun snapshot(): Snapshot {
         val prefs = AnkiDroidApp.sharedPrefs()
-        return Snapshot(AnkiquestHomeData.account(prefs), AnkiquestCountdowns.read(prefs))
+        return Snapshot(HomeAccount.current(prefs), AnkiquestCountdowns.read(prefs))
     }
 
     /** A sync or another account changed the list since [before]; say so and show the current one. */
     private fun changed(before: Snapshot) {
         val message =
-            if (AnkiquestHomeData.account()?.scope != before.account?.scope) {
-                R.string.ankiquest_account_changed
+            if (HomeAccount.current()?.scope != before.account?.scope) {
+                AnkiquestR.string.ankiquest_account_changed
             } else {
                 R.string.ankiquest_countdowns_changed
             }
@@ -337,7 +338,7 @@ class AnkiquestCountdownsActivity : AnkiActivity(R.layout.activity_ankiquest_cou
         TextView(this).apply {
             text = value
             textSize = if (small) 14f else 16f
-            setTextColor(getColor(if (small) R.color.aq_home_muted else R.color.aq_home_text))
+            setTextColor(getColor(if (small) AnkiquestR.color.aq_home_muted else AnkiquestR.color.aq_home_text))
         }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

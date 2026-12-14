@@ -15,6 +15,7 @@ import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import kotlin.test.assertTrue
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 import com.ichi2.anki.common.android.R as CommonR
 
 /**
@@ -77,7 +78,7 @@ class AnkiquestContrastTest : RobolectricTest(loadBackend = false) {
         assertContrast(
             "aq_rwkv_axis",
             context.getColor(R.color.aq_rwkv_axis),
-            context.getColor(R.color.aq_home_surface),
+            context.getColor(AnkiquestR.color.aq_home_surface),
             MIN_TEXT_CONTRAST,
         )
         for ((foreground, background) in CHART_PAIRS) {
@@ -107,41 +108,41 @@ class AnkiquestContrastTest : RobolectricTest(loadBackend = false) {
         // What the Home cards draw as text, on the backgrounds it is drawn over.
         private val TEXT_PAIRS =
             listOf(
-                R.color.aq_home_text to R.color.aq_home_background,
-                R.color.aq_home_text to R.color.aq_home_surface,
-                R.color.aq_home_muted to R.color.aq_home_background,
-                R.color.aq_home_muted to R.color.aq_home_surface,
+                AnkiquestR.color.aq_home_text to AnkiquestR.color.aq_home_background,
+                AnkiquestR.color.aq_home_text to AnkiquestR.color.aq_home_surface,
+                AnkiquestR.color.aq_home_muted to AnkiquestR.color.aq_home_background,
+                AnkiquestR.color.aq_home_muted to AnkiquestR.color.aq_home_surface,
                 // The colour of the emphasized words of a line: the primary that fills buttons is
                 // the accent when it is text instead.
-                R.color.aq_home_accent to R.color.aq_home_background,
-                R.color.aq_home_accent to R.color.aq_home_surface,
-                R.color.aq_home_primary_text to R.color.aq_home_primary,
-                R.color.aq_goal_chip_text to R.color.aq_goal_chip_background,
+                AnkiquestR.color.aq_home_accent to AnkiquestR.color.aq_home_background,
+                AnkiquestR.color.aq_home_accent to AnkiquestR.color.aq_home_surface,
+                AnkiquestR.color.aq_home_primary_text to AnkiquestR.color.aq_home_primary,
+                AnkiquestR.color.aq_goal_chip_text to AnkiquestR.color.aq_goal_chip_background,
             )
 
         // The review banner's ink and look pairs; the looks are translucent, so the banner's
         // own test measures them composited over the reviewer behind them.
         private val BANNER_PAIRS =
             listOf(
-                R.color.aq_banner_important_ink to R.color.aq_banner_important,
-                R.color.aq_banner_quiet_ink to R.color.aq_banner_quiet,
+                AnkiquestR.color.aq_banner_important_ink to AnkiquestR.color.aq_banner_important,
+                AnkiquestR.color.aq_banner_quiet_ink to AnkiquestR.color.aq_banner_quiet,
             )
 
         // The RWKV recall chart's bars and lines, drawn on the card surface.
         private val CHART_PAIRS =
             listOf(
-                R.color.aq_rwkv_due to R.color.aq_home_surface,
-                R.color.aq_rwkv_near to R.color.aq_home_surface,
-                R.color.aq_rwkv_safe to R.color.aq_home_surface,
+                R.color.aq_rwkv_due to AnkiquestR.color.aq_home_surface,
+                R.color.aq_rwkv_near to AnkiquestR.color.aq_home_surface,
+                R.color.aq_rwkv_safe to AnkiquestR.color.aq_home_surface,
             )
 
         // The deck rows' daily status texts (AnkiquestDailyDeckState.color), the badge colour's
         // own ink: the later-time amber, the done-today green and the muted ready count.
         private val DECK_BADGE_INKS =
             listOf(
-                R.color.aq_deck_amber,
-                R.color.aq_deck_green,
-                R.color.aq_home_muted,
+                AnkiquestR.color.aq_deck_amber,
+                AnkiquestR.color.aq_deck_green,
+                AnkiquestR.color.aq_home_muted,
             )
     }
 }
