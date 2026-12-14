@@ -231,9 +231,9 @@ object AnkiquestCompanion {
 
     /**
      * [choice]'s picture for [pose], decoded for [size] pixels, from the pack that shows [choice]
-     * with its fallbacks. Null for no companion, without an installed pack (the slim APK before
-     * its first download, a removed import) or when it cannot be decoded. Every surface draws the
-     * companion through here, RemoteViews included.
+     * with its fallbacks. Null for no companion, without an installed pack (a removed
+     * import) or when it cannot be decoded. Every surface draws the companion through here,
+     * RemoteViews included.
      */
     fun bitmap(
         context: Context,
