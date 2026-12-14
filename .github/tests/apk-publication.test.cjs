@@ -36,7 +36,7 @@ function fakeBuild(t) {
     fs.writeFileSync(path.join(apk, "assets/ankiquest/rules-release.json"), rulesRecord);
     execFileSync("zip", ["-qr", "../AnkiQuest.apk", "assets"], { cwd: apk });
     fs.rmSync(apk, { recursive: true });
-    for (const abi of ["arm64-v8a", "armeabi-v7a", "x86_64", "x86", "slim"]) {
+    for (const abi of ["arm64-v8a", "armeabi-v7a", "x86_64", "x86"]) {
         fs.writeFileSync(path.join(dir, "AnkiQuest-" + abi + ".apk"), "synthetic signed ABI APK");
     }
     fs.writeFileSync(path.join(dir, "AnkiQuest.aab"), "synthetic app bundle");
@@ -48,7 +48,7 @@ function fakeBuild(t) {
 
 // The new package's download names. AnkiDroid-Quest.apk stays with the old package's final
 // release, quest-24.
-const names = ["AnkiQuest-arm64-v8a.apk", "AnkiQuest.apk", "AnkiQuest-armeabi-v7a.apk", "AnkiQuest-x86_64.apk", "AnkiQuest-x86.apk", "AnkiQuest-slim.apk", "AnkiQuest.aab"];
+const names = ["AnkiQuest-arm64-v8a.apk", "AnkiQuest.apk", "AnkiQuest-armeabi-v7a.apk", "AnkiQuest-x86_64.apk", "AnkiQuest-x86.apk", "AnkiQuest.aab"];
 
 // Runs the Assets step and returns its files output, as the nightly action receives it.
 function runAssets(t) {

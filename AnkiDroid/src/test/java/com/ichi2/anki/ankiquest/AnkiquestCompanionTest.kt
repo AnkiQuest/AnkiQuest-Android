@@ -239,7 +239,7 @@ class AnkiquestCompanionTest : RobolectricTest() {
 
     @Test
     fun `the compiled Anki-tan icons are credited before any pack is installed`() {
-        // Regression: the slim APK's About screen had no credit until the first download.
+        // Regression: the About screen had no credit without an installed pack.
         val credit = "Shigeyuki</a>"
         AnkiquestPacks.use(AnkiquestTestPacks.library(folder.newFolder()))
         assertEquals(1, AnkiquestPackCredits.html(targetContext).split(credit).size - 1)
