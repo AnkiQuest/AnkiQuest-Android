@@ -11,13 +11,21 @@ import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.EmptyApplicationCategory
 import com.ichi2.anki.FlashCardsContract
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.common.crashreporting.CrashReportService
+import com.ichi2.anki.common.crashreporting.CrashReporter
 import com.ichi2.anki.libanki.Utils
 import com.ichi2.testutils.EmptyApplication
 import com.ichi2.testutils.grantPermissions
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowBinder
@@ -34,6 +42,8 @@ import kotlin.test.assertNotNull
 class CardContentProviderTest : RobolectricTest() {
     private lateinit var provider: CardContentProvider
     private val authority = "${BuildConfig.APPLICATION_ID}.flashcards"
+    private val crashReporter = mock<CrashReporter>()
+    private lateinit var originalCrashReporter: CrashReporter
 
     @Before
     fun setUpProvider() {
@@ -42,6 +52,13 @@ class CardContentProviderTest : RobolectricTest() {
         provider = Robolectric.buildContentProvider(CardContentProvider::class.java).create(authority).get()
         // Release providers require a call from another process, even when the permission is granted.
         ShadowBinder.setCallingPid(Process.myPid() + 1)
+        originalCrashReporter = CrashReportService.getReporter()
+        CrashReportService.setReporter(crashReporter)
+    }
+
+    @After
+    fun restoreCrashReporter() {
+        CrashReportService.setReporter(originalCrashReporter)
     }
 
     @Test
@@ -69,6 +86,64 @@ class CardContentProviderTest : RobolectricTest() {
     fun `inserted deck can be queried through the returned URI`() {
         val values = ContentValues().apply { put(FlashCardsContract.Deck.DECK_NAME, "Parallel deck") }
         assertInsertReturnsProviderUri("decks", values)
+    }
+
+    @Test
+    fun `a saved schedule change reports one updated row`() {
+        assertEquals(1, updateSchedule(FlashCardsContract.ReviewInfo.EASE, 3))
+        assertEquals(1, updateSchedule(FlashCardsContract.ReviewInfo.BURY, 1))
+        assertEquals(1, updateSchedule(FlashCardsContract.ReviewInfo.SUSPEND, 1))
+        assertEquals(1, answerCount())
+    }
+
+    @Test
+    fun `a failed answer reports no updated rows`() {
+        failCardUpdates()
+
+        assertEquals(0, updateSchedule(FlashCardsContract.ReviewInfo.EASE, 3))
+        assertEquals(0, answerCount())
+        verifyCrashReport("doInBackgroundAnswerCard")
+    }
+
+    @Test
+    fun `a failed bury reports no updated rows`() {
+        failCardUpdates()
+
+        assertEquals(0, updateSchedule(FlashCardsContract.ReviewInfo.BURY, 1))
+        verifyCrashReport("doInBackgroundBurySuspendCard")
+    }
+
+    @Test
+    fun `a failed suspend reports no updated rows`() {
+        failCardUpdates()
+
+        assertEquals(0, updateSchedule(FlashCardsContract.ReviewInfo.SUSPEND, 1))
+        verifyCrashReport("doInBackgroundBurySuspendCard")
+    }
+
+    /** Changes the schedule of a new card, as a companion app does. */
+    private fun updateSchedule(
+        column: String,
+        value: Int,
+    ): Int {
+        val values =
+            ContentValues().apply {
+                put(FlashCardsContract.ReviewInfo.NOTE_ID, addBasicNote().id)
+                put(FlashCardsContract.ReviewInfo.CARD_ORD, 0)
+                put(column, value)
+            }
+        return provider.update("content://$authority/schedule".toUri(), values, null, null)
+    }
+
+    /** Makes the database refuse every change to an existing card. */
+    private fun failCardUpdates() {
+        col.db.execute("create trigger fail_card_updates before update on cards begin select raise(abort, 'refused'); end")
+    }
+
+    private fun answerCount() = col.db.queryScalar("select count() from revlog")
+
+    private fun verifyCrashReport(origin: String) {
+        verify(crashReporter).sendExceptionReport(any<Throwable>(), eq(origin), anyOrNull(), any())
     }
 
     private fun assertInsertReturnsProviderUri(

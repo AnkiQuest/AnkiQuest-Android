@@ -770,16 +770,20 @@ class CardContentProvider : ContentProvider() {
                     @Suppress("SENSELESS_COMPARISON")
                     @KotlinCleanup("based on getCard() method, cardToAnswer does seem to be not null")
                     if (cardToAnswer != null) {
-                        if (bury == 1) {
-                            // bury card
-                            buryOrSuspendCard(col, cardToAnswer, true)
-                        } else if (suspend == 1) {
-                            // suspend card
-                            buryOrSuspendCard(col, cardToAnswer, false)
-                        } else {
-                            answerCard(col, cardToAnswer, ease!!, timeTaken)
+                        val saved =
+                            if (bury == 1) {
+                                // bury card
+                                buryOrSuspendCard(col, cardToAnswer, true)
+                            } else if (suspend == 1) {
+                                // suspend card
+                                buryOrSuspendCard(col, cardToAnswer, false)
+                            } else {
+                                answerCard(col, cardToAnswer, ease!!, timeTaken)
+                            }
+                        // The caller keeps or drops its copy of the change by this count.
+                        if (saved) {
+                            updated++
                         }
-                        updated++
                     } else {
                         Timber.e(
                             "Requested card with noteId %d and cardOrd %d was not found. Either the provided " +
@@ -1291,12 +1295,13 @@ class CardContentProvider : ContentProvider() {
         }
     }
 
+    /** @return whether the answer was saved */
     private fun answerCard(
         col: Collection,
         cardToAnswer: Card?,
         @Suppress("DEPRECATION") ease: com.ichi2.anki.libanki.sched.Ease,
         timeTaken: Long,
-    ) {
+    ): Boolean {
         try {
             if (cardToAnswer != null) {
                 if (timeTaken != -1L) {
@@ -1304,17 +1309,20 @@ class CardContentProvider : ContentProvider() {
                 }
                 col.sched.answerCard(cardToAnswer, CardAnswer.Rating.forNumber(ease.value - 1))
             }
+            return cardToAnswer != null
         } catch (e: RuntimeException) {
             Timber.e(e, "answerCard - RuntimeException on answering card")
             CrashReportService.sendExceptionReport(e, "doInBackgroundAnswerCard")
+            return false
         }
     }
 
+    /** @return whether the card was buried or suspended */
     private fun buryOrSuspendCard(
         col: Collection,
         card: Card?,
         bury: Boolean,
-    ) {
+    ): Boolean {
         try {
             if (card != null) {
                 if (bury) {
@@ -1325,9 +1333,11 @@ class CardContentProvider : ContentProvider() {
                     col.sched.suspendCards(listOf(card.id))
                 }
             }
+            return card != null
         } catch (e: RuntimeException) {
             Timber.e(e, "buryOrSuspendCard - RuntimeException on burying or suspending card")
             CrashReportService.sendExceptionReport(e, "doInBackgroundBurySuspendCard")
+            return false
         }
     }
 
