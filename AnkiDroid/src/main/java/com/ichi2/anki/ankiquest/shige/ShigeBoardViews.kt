@@ -25,6 +25,7 @@ import com.ichi2.anki.R
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /*
  * The board, drawn like the add-on's: a table below the decks (ShigeFooter.kt, a few rows)
@@ -241,10 +242,11 @@ private fun cells(
     val showRetention = level <= 1
     val showTime = level <= 3
     if (row == null) {
+        val reviewsLabel = if (level < 2) AnkiquestR.string.aq_profile_reviews_today else AnkiquestR.string.aq_challenges_kind_reviews
         return listOfNotNull(
             text(context.getString(R.string.aq_shige_rank)),
-            text(context.getString(R.string.ankiquest_sign_in_user), align = Align.START),
-            text(context.getString(if (level < 2) R.string.aq_profile_reviews_today else R.string.aq_challenges_kind_reviews)),
+            text(context.getString(AnkiquestR.string.ankiquest_sign_in_user), align = Align.START),
+            text(context.getString(reviewsLabel)),
             text(context.getString(if (level < 2) R.string.aq_shige_minutes_today else R.string.aq_shige_time)).takeIf { showTime },
             text(context.getString(R.string.aq_shige_streak)),
             text(context.getString(R.string.aq_shige_past_31_days)).takeIf { showMonth },

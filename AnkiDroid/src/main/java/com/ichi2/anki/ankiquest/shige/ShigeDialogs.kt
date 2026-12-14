@@ -10,9 +10,9 @@ import android.widget.LinearLayout
 import androidx.appcompat.app.AlertDialog
 import com.ichi2.anki.DeckPicker
 import com.ichi2.anki.R
-import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.withProgress
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /** Deck list menu > Shige's Leaderboard (and a tap on the board below the decks): sign in, or show the board. */
 fun showLeaderboard(deckPicker: DeckPicker) = deckPicker.openLeaderboard()
@@ -45,7 +45,7 @@ private fun DeckPicker.showLeaderboardSignIn() {
     val username = EditText(this).apply { hint = getString(R.string.aq_shige_username_hint) }
     val password =
         EditText(this).apply {
-            hint = getString(R.string.ankiquest_password_title)
+            hint = getString(AnkiquestR.string.ankiquest_password_title)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
     val form =
@@ -60,7 +60,7 @@ private fun DeckPicker.showLeaderboardSignIn() {
         .setTitle(R.string.aq_shige_title)
         .setMessage(R.string.aq_shige_sign_in_message)
         .setView(form)
-        .setPositiveButton(R.string.ankiquest_sign_in_submit) { _, _ ->
+        .setPositiveButton(AnkiquestR.string.ankiquest_sign_in_submit) { _, _ ->
             launchCatchingTask {
                 withProgress(getString(R.string.aq_shige_signing_in)) {
                     ShigeLeaderboard.signIn(username.text.toString().trim(), password.text.toString())
@@ -103,7 +103,7 @@ private fun DeckPicker.showBoard(board: ShigeLeaderboard.Board) {
                 // dialogs are about four fifths of the screen wide; the list scrolls inside
                 addView(boardList(context, board, maxWidth = metrics.widthPixels * 3 / 4, maxHeight = metrics.heightPixels * 3 / 5))
             },
-        ).setPositiveButton(R.string.ankiquest_widget_refresh) { _, _ -> refreshLeaderboard() }
+        ).setPositiveButton(AnkiquestR.string.ankiquest_widget_refresh) { _, _ -> refreshLeaderboard() }
         .setNegativeButton(android.R.string.cancel, null)
         .setNeutralButton(R.string.aq_shige_options) { _, _ -> showLeaderboardOptions() }
         .show()
