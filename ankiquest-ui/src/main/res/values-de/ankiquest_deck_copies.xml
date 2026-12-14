@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="aq_copies_title">Stapel mit Freunden</string>
     <string name="aq_copies_description">Sende eine eigenständige Kopie mit Karten und Medien, ohne deinen Lernverlauf. Freunde entscheiden selbst, ob sie sie importieren.</string>

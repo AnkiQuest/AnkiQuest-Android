@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="aq_copies_title">Baralhos com amigos</string>
     <string name="aq_copies_description">Envia uma cópia independente com cartões e multimédia, sem o teu histórico de estudo. Os amigos decidem se a importam.</string>
