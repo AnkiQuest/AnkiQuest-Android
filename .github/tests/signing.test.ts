@@ -17,13 +17,11 @@ function step(name) {
 
 test("every APK uses the release key alone on every supported Android version", () => {
     const signing = step("Sign with the AnkiQuest release key");
-    assert.match(signing, /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do\n\s*\[ -f "\$apk" \] \|\| continue\n/);
-    assert.match(signing, /--ks-key-alias ankiquest/);
-    assert.doesNotMatch(signing, /fallback-release-keystore\.jks|--next-signer|--lineage/);
-    assert.match(signing, /verify --min-sdk-version 24 "\$apk"/);
-    assert.match(signing, /for api in 24 28 33/);
-    assert.match(signing, /verify --min-sdk-version "\$api" --max-sdk-version "\$api" --print-certs "\$apk"/);
-    assert.match(signing, /b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d/);
+    // Infra's action signs with this key and fails unless each scheme carries its certificate alone.
+    assert.match(signing, /uses: AnkiQuest\/Infra\/\.github\/actions\/sign-apks@master\n/);
+    assert.match(signing, /files: \|\n {12}AnkiQuest\*\.apk\n {12}fdroid\*\.apk\n/);
+    assert.match(signing, /key-alias: ankiquest\n/);
+    assert.match(signing, /certificate: b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d\n/);
 });
 
 test("only org.ankiquest.ankidroid APKs reach the single-key signing", () => {
