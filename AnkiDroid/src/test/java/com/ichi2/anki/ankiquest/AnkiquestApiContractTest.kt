@@ -368,6 +368,8 @@ class AnkiquestApiContractTest : RobolectricTest() {
     @Test
     fun `the switch for friends on Global is read from the settings`() =
         runBlocking {
+            // The server's recorded answer names the switch only from AnkiQuest-Server#220 on.
+            assumeTrue(JSONObject(example("decks")).opt(AnkiquestBoards.CIRCLE_SETTING) != null)
             assertEquals(true, Ankiquest.notificationSwitches().opt(AnkiquestBoards.CIRCLE_SETTING) as? Boolean)
         }
 
