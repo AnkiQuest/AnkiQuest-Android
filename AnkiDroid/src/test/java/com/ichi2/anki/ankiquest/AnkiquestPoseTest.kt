@@ -65,14 +65,6 @@ class AnkiquestPoseTest {
     }
 
     @Test
-    fun `packs without an index know every pose by name`() {
-        val names = PoseNames.builtIn()
-        for (pose in AnkiquestPose.entries) {
-            assertEquals(pose.chain().map { it.id }.toList(), names.chain(pose.id), pose.id)
-        }
-    }
-
-    @Test
     fun `thawing and almost show the frozen and hopeful poses`() {
         // They are moods, not poses (AnkiQuest-Server#45).
         assertEquals(AnkiquestPose.FROZEN, AnkiquestMood.pose(AnkiquestMood.Mood.THAWING, 0))

@@ -18,7 +18,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.DeckPicker
-import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.compat.PackageInfoFlagsCompat
 import com.ichi2.anki.compat.getPackageArchiveInfoCompat
@@ -158,7 +158,6 @@ object AnkiquestUpdater {
         release: Release,
         installedRelease: Int = BuildConfig.ANKIQUEST_RELEASE,
         installedCode: Long = BuildConfig.VERSION_CODE.toLong(),
-        kind: ApkKind = ApkKind.FULL,
     ): Boolean =
         if (release.nightly) {
             baseCode(release.versionCode) > baseCode(installedCode)
@@ -179,13 +178,7 @@ object AnkiquestUpdater {
         names: Collection<String>,
         abis: List<String> = Build.SUPPORTED_ABIS.toList(),
         installedCode: Long = BuildConfig.VERSION_CODE.toLong(),
-        kind: ApkKind = ApkKind.FULL,
     ): String? {
-        // A slim install stays slim; a release without a slim APK updates it to a full one.
-        if (kind == ApkKind.SLIM && kind.file in names) {
-            return kind.file
-        }
-
         // An installed ABI build carries its ABI digit; a universal install has digit 0.
         val installedDigit = installedCode / ABI_CODE_STEP
         val abi =
@@ -230,7 +223,7 @@ object AnkiquestUpdater {
         val host = WeakReference(activity)
         scope.launch {
             try {
-                val release = available(AnkiquestPacks.build(activity).apk)
+                val release = available()
                 if (release != null && isNewer(release, installedRelease)) {
                     withContext(Dispatchers.Main) {
                         if (synchronized(downloadFiles) { state === check }) {
@@ -280,7 +273,7 @@ object AnkiquestUpdater {
         try {
             val release =
                 try {
-                    withContext(Dispatchers.IO) { available(AnkiquestPacks.build(activity).apk) }
+                    withContext(Dispatchers.IO) { available() }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -309,11 +302,8 @@ object AnkiquestUpdater {
         }
     }
 
-    /**
-     * The nightly channel follows whichever build is newest, so a fresh stable release is offered too.
-     * [kind] is the installed APK's: a slim install updates to the slim APK.
-     */
-    private fun available(kind: ApkKind): Release? = if (channel() == Channel.NIGHTLY) newest(nightly(kind), latest(kind)) else latest(kind)
+    /** The nightly channel follows whichever build is newest, so a fresh stable release is offered too. */
+    private fun available(): Release? = if (channel() == Channel.NIGHTLY) newest(nightly(), latest()) else latest()
 
     /** The build Android would install as the bigger version; a stable release wins a tie with its own nightly. */
     internal fun newest(
@@ -330,21 +320,20 @@ object AnkiquestUpdater {
     /** Matches the version code CI gives `quest-<n>` in build.gradle.kts. */
     private fun stableCode(number: Int): Long = 50_000_000L + number * 1000L
 
-    private fun nightly(kind: ApkKind): Release? {
+    private fun nightly(): Release? {
         val request = Request.Builder().url(NIGHTLY_URL + "nightly.json").build()
         val json =
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
                 JSONObject(response.body.string())
             }
-        return parseNightly(json, kind = kind)
+        return parseNightly(json)
     }
 
     internal fun parseNightly(
         json: JSONObject,
         abis: List<String> = Build.SUPPORTED_ABIS.toList(),
         installedCode: Long = BuildConfig.VERSION_CODE.toLong(),
-        kind: ApkKind = ApkKind.FULL,
     ): Release? {
         val number = json.optInt("release")
         val versionCode = json.optLong("version_code")
@@ -357,7 +346,7 @@ object AnkiquestUpdater {
                 ?.objects()
                 ?.associate { it.getString("name") to it.optLong("size") }
                 ?: mapOf(UNIVERSAL_APK to json.optLong("size"))
-        val apk = pickApk(sizes.keys, abis, installedCode, kind) ?: return null
+        val apk = pickApk(sizes.keys, abis, installedCode) ?: return null
         return Release(
             number = number,
             name = "Nightly $TAG_PREFIX$number+${json.optInt("nightly")} (${json.optString("commit").take(7)})",
@@ -368,7 +357,7 @@ object AnkiquestUpdater {
         )
     }
 
-    private fun latest(kind: ApkKind): Release? {
+    private fun latest(): Release? {
         val request =
             Request
                 .Builder()
@@ -380,19 +369,18 @@ object AnkiquestUpdater {
                 if (!response.isSuccessful) return null
                 JSONObject(response.body.string())
             }
-        return parseLatest(json, kind = kind)
+        return parseLatest(json)
     }
 
     internal fun parseLatest(
         json: JSONObject,
         abis: List<String> = Build.SUPPORTED_ABIS.toList(),
         installedCode: Long = BuildConfig.VERSION_CODE.toLong(),
-        kind: ApkKind = ApkKind.FULL,
     ): Release? {
         val tag = json.getString("tag_name")
         val number = tag.removePrefix(TAG_PREFIX).toIntOrNull() ?: return null
         val assets = json.getJSONArray("assets").objects().associateBy { it.getString("name") }
-        val apk = pickApk(assets.keys, abis, installedCode, kind)?.let(assets::getValue) ?: return null
+        val apk = pickApk(assets.keys, abis, installedCode)?.let(assets::getValue) ?: return null
         return Release(
             number = number,
             name = json.optString("name").ifEmpty { tag },

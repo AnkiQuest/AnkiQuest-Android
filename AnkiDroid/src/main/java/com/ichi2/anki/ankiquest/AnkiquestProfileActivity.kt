@@ -25,20 +25,21 @@ import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ichi2.anki.AnkiActivity
-import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.preferences.AnkiquestSettingsFragment
 import com.ichi2.anki.preferences.PreferencesActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.ichi2.anki.R as AnkiDroidR
 
 /**
  * A player's profile, natively, as the website's `/week#<user>` shows it: level and XP, streak and
  * freezes, today, daily quests, personal bests, hard-won cards and achievements. The player's own
  * profile adds their latest wins, records and study history, and leads to native settings.
  */
-class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board) {
+class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankiquest_board) {
     private lateinit var content: LinearLayout
     private lateinit var scroll: NestedScrollView
     private lateinit var views: AnkiquestBoardViews
@@ -78,27 +79,27 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
                 }
             }
         views = AnkiquestBoardViews(this)
-        content = findViewById(R.id.aq_board_content)
-        scroll = findViewById(R.id.aq_board_scroll)
+        content = findViewById(AnkiDroidR.id.aq_board_content)
+        scroll = findViewById(AnkiDroidR.id.aq_board_scroll)
         sections = AnkiquestMeSections(this, savedInstanceState)
-        findViewById<TextView>(R.id.aq_board_title).apply {
+        findViewById<TextView>(AnkiDroidR.id.aq_board_title).apply {
             setText(if (intent.hasExtra(EXTRA_USER)) R.string.aq_profile_title else R.string.ankiquest_me)
             ViewCompat.setAccessibilityHeading(this, true)
         }
-        findViewById<View>(R.id.aq_board_back).setOnClickListener { onBackPressedDispatcher.onBackPressed() }
-        findViewById<View>(R.id.aq_board_refresh).apply {
+        findViewById<View>(AnkiDroidR.id.aq_board_back).setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        findViewById<View>(AnkiDroidR.id.aq_board_refresh).apply {
             contentDescription = getString(R.string.aq_profile_refresh)
             setOnClickListener { load() }
         }
-        findViewById<View>(R.id.aq_board_loading).contentDescription = getString(R.string.aq_profile_loading)
-        val root = findViewById<LinearLayout>(R.id.aq_board_root)
+        findViewById<View>(AnkiDroidR.id.aq_board_loading).contentDescription = getString(R.string.aq_profile_loading)
+        val root = findViewById<LinearLayout>(AnkiDroidR.id.aq_board_root)
         // Me and other profiles are pages above their caller, with Back going up one level.
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             root.updatePadding(left = bars.left, top = bars.top, right = bars.right, bottom = bars.bottom)
             insets
         }
-        account = AnkiquestHomeData.account()
+        account = HomeAccount.current()
         load()
     }
 
@@ -114,14 +115,14 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
         super.onResume()
         if (!::content.isInitialized) return
         // Signing out or into another account must never leave what the old one could see here.
-        if (AnkiquestHomeData.account()?.scope != account?.scope) load()
+        if (HomeAccount.current()?.scope != account?.scope) load()
     }
 
     /** The player shown: the one asked for, or the signed-in player. */
     private fun player(current: HomeAccount): String = intent.getStringExtra(EXTRA_USER)?.ifEmpty { null } ?: current.user
 
     private fun load() {
-        val current = AnkiquestHomeData.account()
+        val current = HomeAccount.current()
         sections.refresh()
         if (current?.scope != account?.scope) {
             undo.clear()
@@ -213,7 +214,7 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
     }
 
     /** Whether [opened] is still the account shown and the one signed in. */
-    private fun owns(opened: HomeAccount): Boolean = account?.scope == opened.scope && AnkiquestHomeData.account()?.scope == opened.scope
+    private fun owns(opened: HomeAccount): Boolean = account?.scope == opened.scope && HomeAccount.current()?.scope == opened.scope
 
     /**
      * Runs one change from the profile as [owner], then reads the profile and its controls again.
@@ -381,7 +382,7 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
             EditText(this).apply {
                 hint = getString(R.string.ankiquest_reply_hint)
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                filters = arrayOf(InputFilter.LengthFilter(AnkiquestReply.MAX_MESSAGE))
+                filters = arrayOf(InputFilter.LengthFilter(AnkiquestFeed.MAX_MESSAGE))
                 isSingleLine = true
             }
         val frame =
@@ -395,7 +396,7 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
                 .setView(frame)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.aq_feed_send) { _, _ ->
-                    val text = AnkiquestReply.clean(field.text.toString())
+                    val text = AnkiquestFeed.clean(field.text.toString())
                     if (text.isNotEmpty()) {
                         message(opened, p, text)
                     }
@@ -452,7 +453,7 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
         if (!::content.isInitialized) return
         val position = scroll.scrollY
         content.removeAllViews()
-        findViewById<View>(R.id.aq_board_loading).isVisible = loading
+        findViewById<View>(AnkiDroidR.id.aq_board_loading).isVisible = loading
         val current = account
         if (current == null) {
             val panel = views.card(content)
@@ -468,7 +469,7 @@ class AnkiquestProfileActivity : AnkiActivity(R.layout.activity_ankiquest_board)
         if (shown == null) {
             if (loading) views.text(content, getString(R.string.aq_profile_loading), small = true)
         } else {
-            findViewById<TextView>(R.id.aq_board_title).text =
+            findViewById<TextView>(AnkiDroidR.id.aq_board_title).text =
                 if (shown.own) getString(R.string.ankiquest_me) else shown.profile.display
             profile(shown)
         }

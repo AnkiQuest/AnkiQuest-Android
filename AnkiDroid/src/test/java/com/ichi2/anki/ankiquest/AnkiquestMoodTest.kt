@@ -11,7 +11,6 @@ import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestDay.State
 import com.ichi2.anki.ankiquest.AnkiquestMood.Goal
@@ -20,6 +19,7 @@ import com.ichi2.anki.ankiquest.AnkiquestMood.History
 import com.ichi2.anki.ankiquest.AnkiquestMood.Mood
 import com.ichi2.anki.ankiquest.AnkiquestMood.Stage
 import com.ichi2.anki.ankiquest.heatmap.ReviewHeatmapView
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.time.TimeManager
 import io.mockk.mockkObject
@@ -35,6 +35,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import com.ichi2.anki.R as AnkiDroidR
 import com.ichi2.anki.common.android.R as CommonR
 
 /**
@@ -124,6 +125,7 @@ class AnkiquestMoodTest : RobolectricTest() {
                 History(
                     frozenDays = today.getInt("frozen_days"),
                     daysAway = today.getInt("days_away"),
+                    streakLost = today.getBoolean("streak_lost"),
                     freezes = today.getInt("freezes"),
                     dayLeftMs = if (today.isNull("day_left_ms")) null else today.getLong("day_left_ms"),
                     night = night(case.getJSONObject("night")),
@@ -159,6 +161,25 @@ class AnkiquestMoodTest : RobolectricTest() {
                 case.getString("name"),
             )
         }
+    }
+
+    @Test
+    fun `every shared streak lost case matches`() {
+        for (case in fixtures.getJSONObject("streak_lost").getJSONArray("cases").objects()) {
+            assertEquals(case.getBoolean("expected"), AnkiquestMood.streakLost(case.optJSONArray("heatmap")), case.getString("name"))
+        }
+    }
+
+    @Test
+    fun `the evening after a lost streak hurts`() {
+        // Regression: the evening after a short day ended the streak, the companion slept.
+        val cell = { state: String -> JSONObject().put("frozen", false).put("state", state) }
+        val heatmap = JSONArray().put(cell("met")).put(cell("short")).put(cell("none"))
+        val evening = AnkiquestMood.Night("20:00", 4, listOf("08:40", "09:10", "09:00"), AnkiquestMood.yesterday(heatmap))
+        val history = History(streakLost = AnkiquestMood.streakLost(heatmap), night = evening)
+        val mood = AnkiquestMood.of(State.PENDING, 0, Stage.STARTED, 0, history, Goal.OPEN)
+        assertEquals(Mood.LOST, mood)
+        assertEquals(AnkiquestMood.Flame.NONE, AnkiquestMood.flame(mood, 0))
     }
 
     @Test
@@ -286,8 +307,12 @@ class AnkiquestMoodTest : RobolectricTest() {
 
     @Test
     fun `the flame is lit only once today counts`() {
-        val expected = cases("flames").associate { named<Mood>(it.getString("mood")) to named<AnkiquestMood.Flame>(it.getString("flame")) }
-        assertEquals(expected, Mood.entries.associateWith(AnkiquestMood::flame))
+        for (case in cases("flames")) {
+            val mood = named<Mood>(case.getString("mood"))
+            val streak = case.getInt("streak")
+            assertEquals(named<AnkiquestMood.Flame>(case.getString("flame")), AnkiquestMood.flame(mood, streak), "$mood $streak")
+        }
+        assertEquals(Mood.entries.toSet(), cases("flames").map { named<Mood>(it.getString("mood")) }.toSet())
     }
 
     @Test
@@ -348,9 +373,9 @@ class AnkiquestMoodTest : RobolectricTest() {
     fun `the heatmap companion shows today's mood`() {
         val now = TimeManager.time.intTimeMS()
         targetContext.sharedPrefs().edit {
-            putString(Ankiquest.PREF_URL, "https://study.example.test")
-            putString(Ankiquest.PREF_USER, "hill")
-            putString(Ankiquest.PREF_TOKEN, "test-token")
+            putString(AnkiquestPreferences.PREF_URL, "https://study.example.test")
+            putString(AnkiquestPreferences.PREF_USER, "hill")
+            putString(AnkiquestPreferences.PREF_TOKEN, "test-token")
         }
         val today = JSONObject().put("starts_at", now - HOUR).put("reviews", 0).put("streak_minutes", 10)
         AnkiquestDay.remember(
@@ -362,7 +387,7 @@ class AnkiquestMoodTest : RobolectricTest() {
         )
 
         val view = ReviewHeatmapView(ContextThemeWrapper(targetContext, CommonR.style.Theme_AnkiDroid))
-        val aki = view.findViewById<ImageView>(R.id.review_heatmap_aki)
+        val aki = view.findViewById<ImageView>(AnkiDroidR.id.review_heatmap_aki)
         assertTrue(aki.isVisible)
         val shown = assertNotNull((aki.drawable as? BitmapDrawable)?.bitmap)
         val expected = AnkiquestCompanion.bitmap(targetContext, AnkiquestMood.pose(Mood.SAD, 12), aki.layoutParams.width)

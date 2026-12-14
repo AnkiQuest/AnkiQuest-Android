@@ -4,7 +4,6 @@ package com.ichi2.anki.ankiquest
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Methods
 import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.SignIn
@@ -15,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /** The Home card asking players who sign in only with a token to set a password. */
 @RunWith(AndroidJUnit4::class)
@@ -85,7 +85,7 @@ class AnkiquestPasswordPromptTest : RobolectricTest() {
     fun `passwords are counted in characters, as the server does`() {
         // One character, two UTF-16 units: the server's chars().count() and the add-on's len() count one.
         val emoji = "\uD83D\uDE00"
-        val length = R.string.ankiquest_password_length
+        val length = AnkiquestR.string.ankiquest_password_length
         assertEquals(length, AnkiquestPasswordPrompt.problem(emoji.repeat(9), null))
         assertNull(AnkiquestPasswordPrompt.problem(emoji.repeat(10), null))
         assertNull(AnkiquestPasswordPrompt.problem(emoji.repeat(256), null))
@@ -94,7 +94,7 @@ class AnkiquestPasswordPromptTest : RobolectricTest() {
 
     @Test
     fun `a second entry must match the first`() {
-        val mismatch = R.string.ankiquest_password_mismatch
+        val mismatch = AnkiquestR.string.ankiquest_password_mismatch
         assertEquals(mismatch, AnkiquestPasswordPrompt.problem("a new long password", "a different password"))
         assertNull(AnkiquestPasswordPrompt.problem("a new long password", "a new long password"))
     }

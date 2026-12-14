@@ -7,11 +7,5 @@
   "bracketSameLine": false,
   "tabWidth": 4,
   "printWidth": 100,
-  "endOfLine": "auto",
-  "overrides": [
-    {
-      "files": "AnkiDroid/src/test/resources/ankiquest-api/names.json",
-      "options": { "printWidth": 40 }
-    }
-  ]
+  "endOfLine": "auto"
 }

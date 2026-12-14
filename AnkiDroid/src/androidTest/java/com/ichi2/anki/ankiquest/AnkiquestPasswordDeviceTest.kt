@@ -3,7 +3,7 @@
 package com.ichi2.anki.ankiquest
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.ui.R
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals

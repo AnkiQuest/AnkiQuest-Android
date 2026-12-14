@@ -161,12 +161,16 @@ test("this repository commits no companion picture", () => {
     assert.deepEqual(art.committed(root), []);
 });
 
-test("the app build unpacks the pinned drawables into generated resources", () => {
-    const build = fs.readFileSync(path.join(root, "AnkiDroid/build.gradle.kts"), "utf8");
-    assert.match(build, /tasks\.register<AnkiquestArtTask>/);
-    assert.match(build, /variant\.sources\.res\?\.addGeneratedSourceDirectory\(art, AnkiquestArtTask::resDir\)/);
-    assert.match(build, /gradleProperty\("ankiquestArtCache"\)/);
-    assert.match(build, /environmentVariable\("ANKIQUEST_ART_CACHE"\)/);
+test("the app attaches launcher resources and companion packs to its variants", () => {
+    const app = fs.readFileSync(path.join(root, "AnkiDroid/build.gradle.kts"), "utf8");
+    const ui = fs.readFileSync(path.join(root, "ankiquest-ui/build.gradle.kts"), "utf8");
+    assert.match(app, /tasks\.register<AnkiquestArtTask>/);
+    assert.match(app, /variant\.sources\.res\?\.addGeneratedSourceDirectory\(art, AnkiquestArtTask::resDir\)/);
+    assert.match(app, /tasks\.register<BundleAnkiquestPacks>/);
+    assert.match(app, /variant\.sources\.assets\?\.addGeneratedSourceDirectory\(packs, BundleAnkiquestPacks::outputDir\)/);
+    assert.match(app, /gradleProperty\("ankiquestArtCache"\)/);
+    assert.match(app, /environmentVariable\("ANKIQUEST_ART_CACHE"\)/);
+    assert.doesNotMatch(ui, /AnkiquestArtTask|BundleAnkiquestPacks/);
 });
 
 test("the zip comes from the repository the pin names, AnkiQuest-Art when it names none", t => {
