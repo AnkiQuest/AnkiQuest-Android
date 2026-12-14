@@ -7,7 +7,6 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
-import com.ichi2.anki.R
 import com.ichi2.anki.common.time.TimeManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -17,12 +16,14 @@ import org.ankiquest.AnkiquestChibi
 import org.ankiquest.AnkiquestChibi.Step
 import org.ankiquest.AnkiquestCompanion
 import org.ankiquest.AnkiquestCompanion.Choice
-import org.ankiquest.AnkiquestHomeData
 import org.ankiquest.AnkiquestMood
 import org.ankiquest.AnkiquestUnlocks
 import org.ankiquest.AnkiquestWidget
 import org.ankiquest.HomeAccount
 import org.ankiquest.HomeAccountChanged
+import org.ankiquest.companionLine
+import org.ankiquest.ui.R
+import com.ichi2.anki.R as AnkiDroidR
 
 /**
  * The study companion, chosen from a card per companion that previews its poses. The choice is
@@ -33,7 +34,7 @@ import org.ankiquest.HomeAccountChanged
  * quickly enough times turns it into its chibi ([AnkiquestChibi]).
  */
 class AnkiquestCompanionFragment : SettingsFragment() {
-    override val preferenceResource = R.xml.preferences_ankiquest_companion
+    override val preferenceResource = AnkiDroidR.xml.preferences_ankiquest_companion
     override val analyticsScreenNameConstant = "prefs.ankiquest.companion"
 
     /** Server reads and writes, one at a time, so an older answer never replaces a newer choice. */
@@ -49,12 +50,20 @@ class AnkiquestCompanionFragment : SettingsFragment() {
     /** The scope of the account whose choice and status the screen shows; null when signed out. */
     private var owner: String? = null
 
+    /** The download and import entries for companion packs. */
+    private val packs =
+        AnkiquestPackSettings(this) {
+            render()
+            AnkiquestWidget.requestUpdate(requireContext())
+        }
+
     /** Taps toward a chibi, and the hint shown for the last one, replaced by the next. */
     private var chibiTaps = AnkiquestChibi.Taps()
     private var hint: Toast? = null
 
     override fun initSubscreen() {
         picker().setOnTap(::tap)
+        packs.attach()
         owner = signedIn()?.scope
         render()
         refresh()
@@ -98,13 +107,13 @@ class AnkiquestCompanionFragment : SettingsFragment() {
 
     private fun status() = requirePreference<Preference>(R.string.ankiquest_companion_status_key)
 
-    private fun signedIn(): HomeAccount? = AnkiquestHomeData.account()?.takeIf { it.token.isNotEmpty() }
+    private fun signedIn(): HomeAccount? = HomeAccount.current()?.takeIf { it.token.isNotEmpty() }
 
     private fun render() {
         val account = signedIn()
         picker().isEnabled = account != null
         val chosen = pending ?: AnkiquestCompanion.choice()
-        picker().show(AnkiquestCompanion.offers(account, chosen), chosen)
+        picker().show(AnkiquestCompanion.offers(requireContext(), account, chosen), chosen)
         if (account == null) {
             showStatus(getString(R.string.ankiquest_companion_signed_out))
         }

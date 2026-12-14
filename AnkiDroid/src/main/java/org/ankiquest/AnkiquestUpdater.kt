@@ -18,7 +18,6 @@ import androidx.lifecycle.LifecycleOwner
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.DeckPicker
-import com.ichi2.anki.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.compat.PackageInfoFlagsCompat
 import com.ichi2.anki.compat.getPackageArchiveInfoCompat
@@ -30,6 +29,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import org.ankiquest.ui.R
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
@@ -50,7 +50,7 @@ object AnkiquestUpdater {
 
     /**
      * Where this build gets its updates, fixed at build time by `-PankiquestUpdates`.
-     * Store builds (F-Droid, IzzyOnDroid, Play) and local builds are [NONE]: the store updates them.
+     * Store builds (F-Droid, Play) and local builds are [NONE]: the store updates them.
      */
     enum class Source(
         val property: String,

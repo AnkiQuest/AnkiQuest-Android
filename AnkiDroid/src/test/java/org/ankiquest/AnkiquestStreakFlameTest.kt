@@ -14,11 +14,11 @@ import androidx.core.content.edit
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.common.time.TimeManager
 import org.ankiquest.AnkiquestStreakWidget.Size
 import org.ankiquest.AnkiquestStreakWidget.Style
+import org.ankiquest.ui.R
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Test
@@ -40,11 +40,11 @@ class AnkiquestStreakFlameTest : RobolectricTest() {
     /** Signs in as hill with the companion set to "none", as in the owner's report. */
     private fun noCompanion() {
         AnkiDroidApp.sharedPrefs().edit(commit = true) {
-            putString(Ankiquest.PREF_URL, "https://study.example.test")
-            putString(Ankiquest.PREF_USER, "hill")
-            putString(Ankiquest.PREF_TOKEN, "token-hill")
+            putString(AnkiquestPreferences.PREF_URL, "https://study.example.test")
+            putString(AnkiquestPreferences.PREF_USER, "hill")
+            putString(AnkiquestPreferences.PREF_TOKEN, "token-hill")
         }
-        val account = assertNotNull(AnkiquestHomeData.account())
+        val account = assertNotNull(HomeAccount.current())
         assertTrue(AnkiquestCompanion.remember(account, "none"))
         assertFalse(AnkiquestCompanion.visible())
     }

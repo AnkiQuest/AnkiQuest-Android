@@ -21,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import kotlin.test.assertTrue
 import com.ichi2.anki.common.android.R as CommonR
+import org.ankiquest.ui.R as AnkiquestR
 
 /**
  * Checks the accessibility of every `ankiquest` layout (#207): every image says what it shows or
@@ -52,7 +53,7 @@ class AnkiquestLayoutAccessibilityTest : RobolectricTest(loadBackend = false) {
         val minimum = MIN_TOUCH_TARGET_DP * targetContext.resources.displayMetrics.density
         for ((layout, image) in images()) {
             // A button the launcher wires by its id counts too, even in a widget.
-            val button = image is ImageButton || image.id == R.id.ankiquest_widget_refresh
+            val button = image is ImageButton || image.id == AnkiquestR.id.ankiquest_widget_refresh
             if (!button) {
                 continue
             }

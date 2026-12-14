@@ -40,9 +40,9 @@ class AnkiquestCountdownsActivityTest : RobolectricTest() {
         SharedPreferencesTestHook.override = targetContext.sharedPrefs()
         targetContext.sharedPrefs().edit(commit = true) {
             putBoolean(AnkiquestSettingsSync.PREF_SWITCH, false)
-            putString(Ankiquest.PREF_URL, "https://ankiquest.net")
-            putString(Ankiquest.PREF_USER, "first")
-            putString(Ankiquest.PREF_TOKEN, "first-token")
+            putString(AnkiquestPreferences.PREF_URL, "https://ankiquest.net")
+            putString(AnkiquestPreferences.PREF_USER, "first")
+            putString(AnkiquestPreferences.PREF_TOKEN, "first-token")
         }
     }
 
@@ -121,8 +121,8 @@ class AnkiquestCountdownsActivityTest : RobolectricTest() {
         val dialog = dialog()
         name(dialog).setText("Private exam")
         targetContext.sharedPrefs().edit(commit = true) {
-            putString(Ankiquest.PREF_USER, "second")
-            putString(Ankiquest.PREF_TOKEN, "second-token")
+            putString(AnkiquestPreferences.PREF_USER, "second")
+            putString(AnkiquestPreferences.PREF_TOKEN, "second-token")
         }
 
         press(dialog, AlertDialog.BUTTON_POSITIVE)

@@ -13,6 +13,8 @@ import com.ichi2.anki.startup.maybeSetDefaultCollectionPath
 import com.ichi2.testutils.EmptyApplication
 import com.ichi2.widget.AnkiDroidWidgetSmall
 import com.ichi2.widget.WidgetStatus
+import org.ankiquest.AnkiquestAppHost
+import org.ankiquest.AnkiquestHost
 
 /**
  * Registers the global singletons that [com.ichi2.anki.AnkiDroidApp.onCreate] wires up, for tests
@@ -27,4 +29,5 @@ fun registerTestApplicationSingletons() {
     WidgetStatus.register(PrefsRepository(application)) { context -> AnkiDroidWidgetSmall.UpdateService().doUpdate(context) }
     Animations.setPreferencesProvider { context -> PrefsRepository(context) }
     maybeSetDefaultCollectionPath(application)
+    AnkiquestHost.install(AnkiquestAppHost)
 }

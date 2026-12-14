@@ -27,7 +27,7 @@ internal object AnkiquestCountdownImport {
 
     /** What to ask, once per sign-in, or null: not yet, already asked, or nothing to add. */
     fun pending(prefs: SharedPreferences): Pending? {
-        val signedIn = AnkiquestHomeData.account(prefs) ?: return null
+        val signedIn = HomeAccount.current(prefs) ?: return null
         if (!AnkiquestSettingsSync.takeOffer()) {
             return null
         }
@@ -51,7 +51,7 @@ internal object AnkiquestCountdownImport {
         prefs: SharedPreferences,
         pending: Pending,
     ): Boolean {
-        if (AnkiquestHomeData.account(prefs)?.scope != pending.scope) {
+        if (HomeAccount.current(prefs)?.scope != pending.scope) {
             return false
         }
         val account = AnkiquestCountdowns.read(prefs).events

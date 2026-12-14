@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.ankiquest.Ankiquest
+import org.ankiquest.RevlogSource
 import timber.log.Timber
 
 /**
@@ -24,7 +25,7 @@ import timber.log.Timber
  */
 class ReviewHeatmapViewModel(
     private val serverDays: suspend () -> ReviewHeatmap.ServerDays? = ::ankiquestDays,
-    private val load: suspend () -> ReviewHeatmapData = { withCol { ReviewHeatmap.load(this) } },
+    private val load: suspend () -> ReviewHeatmapData = { withCol { ReviewHeatmap.load(RevlogSource(this)) } },
 ) : ViewModel() {
     sealed interface State {
         data object Loading : State

@@ -3,9 +3,9 @@
 package org.ankiquest
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import kotlinx.coroutines.runBlocking
+import org.ankiquest.ui.R
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before

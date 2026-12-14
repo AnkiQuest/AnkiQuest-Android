@@ -9,13 +9,13 @@ import androidx.core.content.edit
 import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.EmptyApplicationCategory
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.testutils.EmptyApplication
 import org.ankiquest.AnkiquestDailyGoal.Goal
 import org.ankiquest.AnkiquestDailyGoal.Mode
 import org.ankiquest.AnkiquestDailyGoal.Status
+import org.ankiquest.ui.R
 import org.junit.After
 import org.junit.Test
 import org.junit.experimental.categories.Category

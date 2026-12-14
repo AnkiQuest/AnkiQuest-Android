@@ -6,15 +6,15 @@ import android.widget.EditText
 import androidx.core.content.edit
 import androidx.preference.Preference
 import com.ichi2.anki.AnkiDroidApp
-import com.ichi2.anki.R
 import com.ichi2.anki.ScreenshotTest
 import io.mockk.justRun
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
-import org.ankiquest.Ankiquest
 import org.ankiquest.AnkiquestAccountSettings
 import org.ankiquest.AnkiquestPoll
+import org.ankiquest.AnkiquestPreferences
 import org.ankiquest.HomeAccount
+import org.ankiquest.ui.R
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -23,6 +23,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowDialog
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import com.ichi2.anki.R as AnkiDroidR
 
 class AnkiquestLoginScreenshotTest : ScreenshotTest() {
     override fun applyDeviceConfig() {
@@ -33,9 +34,9 @@ class AnkiquestLoginScreenshotTest : ScreenshotTest() {
     @Before
     fun prepare() {
         AnkiDroidApp.sharedPrefs().edit {
-            putString(Ankiquest.PREF_URL, "https://ankiquest.example")
-            putString(Ankiquest.PREF_USER, "member")
-            putString(Ankiquest.PREF_TOKEN, "screenshot-token")
+            putString(AnkiquestPreferences.PREF_URL, "https://ankiquest.example")
+            putString(AnkiquestPreferences.PREF_USER, "member")
+            putString(AnkiquestPreferences.PREF_TOKEN, "screenshot-token")
         }
         AnkiquestAccountSettings.signOut(assertNotNull(HomeAccount.current()))
         mockkObject(AnkiquestPoll)
@@ -63,7 +64,7 @@ class AnkiquestLoginScreenshotTest : ScreenshotTest() {
         saveControllerForCleanup(controller)
         advanceRobolectricLooper()
         val preferences = controller.get().fragment as PreferencesFragment
-        val fragment = preferences.childFragmentManager.findFragmentById(R.id.settings_container) as AnkiquestSettingsFragment
+        val fragment = preferences.childFragmentManager.findFragmentById(AnkiDroidR.id.settings_container) as AnkiquestSettingsFragment
         assertNotNull(fragment.findPreference<Preference>(targetContext.getString(R.string.ankiquest_sign_in_key))).performClick()
         advanceRobolectricLooper()
         val dialog = assertNotNull(ShadowDialog.getLatestDialog())

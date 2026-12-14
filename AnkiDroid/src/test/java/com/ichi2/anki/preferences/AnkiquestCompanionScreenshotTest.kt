@@ -11,12 +11,15 @@ import io.mockk.coEvery
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import kotlinx.coroutines.runBlocking
-import org.ankiquest.Ankiquest
+import org.ankiquest.ANKILOPE
 import org.ankiquest.AnkiquestCapabilities
 import org.ankiquest.AnkiquestCompanion
 import org.ankiquest.AnkiquestCompanion.Choice
-import org.ankiquest.AnkiquestHomeData
+import org.ankiquest.AnkiquestCompanions
+import org.ankiquest.AnkiquestPreferences
 import org.ankiquest.AnkiquestUnlocks
+import org.ankiquest.BLUMA
+import org.ankiquest.HomeAccount
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
@@ -31,20 +34,20 @@ class AnkiquestCompanionScreenshotTest : ScreenshotTest() {
     @Before
     fun prepare() {
         AnkiDroidApp.sharedPrefs().edit(commit = true) {
-            putString(Ankiquest.PREF_URL, "https://ankiquest.example")
-            putString(Ankiquest.PREF_USER, "member")
-            putString(Ankiquest.PREF_TOKEN, "screenshot-token")
+            putString(AnkiquestPreferences.PREF_URL, "https://ankiquest.example")
+            putString(AnkiquestPreferences.PREF_USER, "member")
+            putString(AnkiquestPreferences.PREF_TOKEN, "screenshot-token")
         }
-        mockkObject(AnkiquestHomeData, AnkiquestCapabilities)
+        mockkObject(AnkiquestCompanions, AnkiquestCapabilities)
         coEvery { AnkiquestCapabilities.current(any()) } returns setOf("companion_unlocks", "companion_milestones")
-        coEvery { AnkiquestHomeData.unlocks(any()) } answers {
+        coEvery { AnkiquestCompanions.unlocks(any()) } answers {
             JSONObject(checkNotNull(javaClass.classLoader?.getResource("ankiquest-api/unlocks.json")).readText())
         }
     }
 
     @After
     fun cleanup() {
-        unmockkObject(AnkiquestHomeData, AnkiquestCapabilities)
+        unmockkObject(AnkiquestCompanions, AnkiquestCapabilities)
     }
 
     /** Ankilope chosen before milestones: it stays a choice. */
@@ -59,8 +62,8 @@ class AnkiquestCompanionScreenshotTest : ScreenshotTest() {
         name: String,
         chosen: Choice,
     ) {
-        coEvery { AnkiquestHomeData.companion(any()) } returns chosen.id
-        val account = assertNotNull(AnkiquestHomeData.account())
+        coEvery { AnkiquestCompanions.choice(any()) } returns chosen.id
+        val account = assertNotNull(HomeAccount.current())
         AnkiquestCompanion.remember(account, chosen.id)
         runBlocking { AnkiquestUnlocks.sync(account) }
         launch(name)

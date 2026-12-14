@@ -19,7 +19,6 @@ import androidx.core.view.allViews
 import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
 import com.ichi2.anki.DeckPicker
-import com.ichi2.anki.R
 import com.ichi2.anki.Reviewer
 import com.ichi2.anki.ReviewerTest
 import com.ichi2.anki.ScreenshotTest
@@ -39,6 +38,7 @@ import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import kotlinx.coroutines.flow.first
 import org.ankiquest.heatmap.ReviewHeatmap
+import org.ankiquest.ui.R
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -49,12 +49,13 @@ import org.robolectric.RuntimeEnvironment
 import java.io.IOException
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import com.ichi2.anki.R as AnkiDroidR
 
 /**
  * Phone screens for the README banner (`docs/graphics/logos/banner_readme.png`), drawn from sample
  * decks and players only. Skipped unless `-PreadmeBanner` is given, so the screenshot workflows
  * ignore it. `docs/graphics/banner.toml` holds the command that records these and the banner's
- * other inputs for AnkiQuest/Dev's `ankiquest-banner`; `.github/workflows/ankiquest_banner.yml`
+ * other inputs for AnkiQuest/Infra's `ankiquest-banner`; `.github/workflows/ankiquest_banner.yml`
  * records and checks them for pull requests and each release.
  */
 class AnkiquestBannerScreenshots : ScreenshotTest() {
@@ -143,7 +144,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         coEvery { AnkiquestHomeData.local() } returns HomeLocal(decks, 12, goal = goal, secondsPerCard = 6.0)
         coEvery { AnkiquestHomeData.profile(any()) } returns JSONObject(HOME)
         // The sample server does not exist: answer at once instead of waiting on its socket.
-        coEvery { AnkiquestHomeData.companion(identity) } throws IOException("offline")
+        coEvery { AnkiquestCompanions.choice(identity) } throws IOException("offline")
         val home =
             startActivityNormallyOpenCollectionWithIntent(AnkiquestHomeActivity::class.java, AnkiquestHomeActivity.intent(targetContext))
         advanceRobolectricLooperUntil { !home.findViewById<View>(R.id.aq_home_loading).isVisible }
@@ -183,7 +184,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         coEvery { AnkiquestBoards.weekEnds(identity) } returns NOW + 2 * DAY
         // Open the board from Friends so the banner always shows the top of the screen.
         val board = startRegularActivity<AnkiquestFriendsActivity>(AnkiquestFriendsActivity.intent(targetContext))
-        advanceRobolectricLooperUntil { !board.findViewById<View>(R.id.aq_feed_loading).isVisible }
+        advanceRobolectricLooperUntil { !board.findViewById<View>(AnkiDroidR.id.aq_feed_loading).isVisible }
         val heading = board.getString(R.string.ankiquest_dashboard_title)
         board.window.decorView.allViews
             .filterIsInstance<TextView>()
@@ -208,7 +209,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
             )
         coEvery { AnkiquestBoards.player(identity, "mira") } returns page
         val screen = startRegularActivity<AnkiquestProfileActivity>(AnkiquestProfileActivity.intent(targetContext, null))
-        advanceRobolectricLooperUntil { !screen.findViewById<View>(R.id.aq_board_loading).isVisible }
+        advanceRobolectricLooperUntil { !screen.findViewById<View>(AnkiDroidR.id.aq_board_loading).isVisible }
         captureScreen("5_profile")
     }
 
@@ -233,9 +234,9 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
     /** The server screens: a signed-in sample player at a fixed time, with the API mocked. */
     private fun social() {
         TimeManager.resetWith(MockTime(NOW))
-        mockkObject(AnkiquestHomeData, AnkiquestBoards, AnkiquestSocial)
+        mockkObject(AnkiquestHomeData, AnkiquestCompanions, AnkiquestBoards, AnkiquestSocial, HomeAccount.Companion)
         coEvery { AnkiquestSocial.overview(any()) } throws IOException("overview unavailable")
-        every { AnkiquestHomeData.account(any()) } returns identity
+        every { HomeAccount.current(any()) } returns identity
     }
 
     /**
@@ -345,7 +346,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
                 )
                 addView(part(answer))
             }
-        findViewById<FrameLayout>(R.id.flashcard).addView(
+        findViewById<FrameLayout>(AnkiDroidR.id.flashcard).addView(
             ScrollView(this).apply {
                 setBackgroundColor(Color.WHITE)
                 addView(page)

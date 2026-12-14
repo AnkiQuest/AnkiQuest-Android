@@ -12,6 +12,7 @@ import com.ichi2.anki.common.destinations.navigate
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.utils.ext.collectInLifecycle
 import com.ichi2.anki.widgets.DeckAdapter
+import org.ankiquest.RevlogSource
 
 /** Shows the review heatmap as one footer after the DeckPicker's deck rows. */
 object ReviewHeatmapFooter {
@@ -27,7 +28,7 @@ object ReviewHeatmapFooter {
                     activity.launchCatchingTask {
                         // Recalculate the relative search day in case midnight/rollover passed
                         // while the deck list remained on screen.
-                        val query = withCol { ReviewHeatmap.searchForDay(this, date) }
+                        val query = withCol { ReviewHeatmap.searchForDay(RevlogSource(this), date) }
                         if (query != null) {
                             with(activity) { navigate(BrowserDestination.Search(query, allDecks = true)) }
                         }

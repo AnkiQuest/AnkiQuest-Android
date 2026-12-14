@@ -95,12 +95,15 @@ internal class AnkiquestRedaction(
         fun of(prefs: SharedPreferences): AnkiquestRedaction {
             val custom =
                 prefs
-                    .getString(Ankiquest.PREF_URL, null)
+                    .getString(AnkiquestPreferences.PREF_URL, null)
                     ?.trim()
                     ?.toHttpUrlOrNull()
                     ?.host
             val defaultHost = AnkiquestAccount.DEFAULT_SERVER.toHttpUrlOrNull()?.host
-            return AnkiquestRedaction(listOfNotNull(defaultHost, custom), listOfNotNull(prefs.getString(Ankiquest.PREF_TOKEN, null)))
+            return AnkiquestRedaction(
+                listOfNotNull(defaultHost, custom),
+                listOfNotNull(prefs.getString(AnkiquestPreferences.PREF_TOKEN, null)),
+            )
         }
 
         /** Whether [line] is a frame, read the way the server reads it. */

@@ -18,12 +18,12 @@ import androidx.core.view.drawToBitmap
 import androidx.core.view.isVisible
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.ichi2.anki.R
 import com.ichi2.anki.ScreenshotTest
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.screenshotOptions
 import org.ankiquest.AnkiquestStreakWidget.Size
 import org.ankiquest.AnkiquestStreakWidget.Style
+import org.ankiquest.ui.R
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Test
@@ -51,9 +51,9 @@ class AnkiquestClearStreakScreenshotTest : ScreenshotTest() {
     ) {
         val prefs = targetContext.sharedPrefs()
         prefs.edit {
-            putString(Ankiquest.PREF_URL, "https://study.example.test")
-            putString(Ankiquest.PREF_USER, "hill")
-            putString(Ankiquest.PREF_TOKEN, "test-token")
+            putString(AnkiquestPreferences.PREF_URL, "https://study.example.test")
+            putString(AnkiquestPreferences.PREF_USER, "hill")
+            putString(AnkiquestPreferences.PREF_TOKEN, "test-token")
             putBoolean(AnkiquestIcon.PREF_ENABLED, false)
         }
         AnkiquestWidget.forgetFresh()
