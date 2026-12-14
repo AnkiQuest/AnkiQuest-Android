@@ -116,32 +116,15 @@ jobs:
           done
           cp AnkiDroid/build/outputs/bundle/playRelease/AnkiDroid-play-release.aab AnkiQuest.aab
 
-      # The slim APK: the universal APK without the bundled companion packs, which it downloads in
-      # the app from the pinned release. Only assets differ, so Gradle reuses the compiled code.
-      - name: Assemble slim
-        env:
-          RELEASE: ${{ steps.release.outputs.number }}
-          NIGHTLY: ${{ steps.release.outputs.nightly }}
-          UPSTREAM_SHA: ${{ steps.upstream.outputs.sha }}
-        run: |
-          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
-          ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true --stacktrace -PankiquestUpdates=github \
-            -PankiquestArt=download -Pankiquest -PcustomName="AnkiQuest" -PankiquestRelease="$RELEASE" \
-            -PankiquestNightly="$NIGHTLY" -PupstreamCommit="$UPSTREAM_SHA"
-          cp AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-universal-release.apk AnkiQuest-slim.apk
-
-      # Each APK says which kind it is in assets/ankiquest/art.json, which its updater follows.
+      # Every APK bundles the packs of the pinned art release.
       - name: Companion packs
         run: |
-          for apk in AnkiQuest.apk AnkiQuest-*.apk; do
-            case "$apk" in AnkiQuest-slim.apk) kind=slim ;; *) kind=full ;; esac
+          sha=$(jq -r '.assets["packs.json"]' ankiquest-art.json)
+          for apk in AnkiQuest*.apk; do
             packs=$(unzip -Z1 "$apk" | grep -c '^assets/ankiquest/packs/.*/companion\.json$' || true)
-            build=$(unzip -p "$apk" assets/ankiquest/art.json)
-            if ! jq -e --arg kind "$kind" --arg tag "$(jq -r .tag ankiquest-art.json)" \
-              --arg sha "$(jq -r '.assets["packs.json"]' ankiquest-art.json)" \
-              '.apk == $kind and .tag == $tag and .packs_sha256 == $sha' <<< "$build" > /dev/null \
-              || { [ "$kind" = full ] && [ "$packs" -eq 0 ]; } || { [ "$kind" = slim ] && [ "$packs" -ne 0 ]; }; then
-              echo "::error::$apk is not a $kind APK of the pinned art release ($packs packs): $build"
+            bundled=$(unzip -p "$apk" assets/ankiquest/packs/packs.json | sha256sum | cut -d ' ' -f 1)
+            if [ "$packs" -eq 0 ] || [ "$bundled" != "$sha" ]; then
+              echo "::error::$apk does not bundle the pinned art release ($packs packs, packs.json $bundled)"
               exit 1
             fi
           done
@@ -187,51 +170,35 @@ jobs:
           done
 
       # Every published APK is signed with the AnkiQuest key alone, on every scheme, no test key and
-      # no rotation lineage. apksigner replaces the fallback key's signature Gradle wrote. The
-      # bundle is jar-signed with the AnkiQuest key as its upload key until Play has an upload key
-      # of its own (#319).
+      # no rotation lineage; the action checks it. apksigner replaces the fallback key's signature
+      # Gradle wrote. Without the key a tag fails and any other build keeps that signature.
       - name: Sign with the AnkiQuest release key
         id: sign
+        uses: AnkiQuest/Infra/.github/actions/sign-apks@master
+        with:
+          files: |
+            AnkiQuest*.apk
+            fdroid*.apk
+          keystore: ${{ secrets.ANKIQUEST_KEYSTORE }}
+          password: ${{ secrets.ANKIQUEST_KEY_PASSWORD }}
+          key-alias: ankiquest
+          certificate: b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d
+
+      # The bundle is jar-signed with the AnkiQuest key as its upload key until Play has an upload
+      # key of its own (#319), in place of the fallback key's jar signature.
+      - name: Sign the app bundle
+        if: steps.sign.outputs.signed == 'true'
         env:
           ANKIQUEST_KEYSTORE: ${{ secrets.ANKIQUEST_KEYSTORE }}
           ANKIQUEST_KEY_PASSWORD: ${{ secrets.ANKIQUEST_KEY_PASSWORD }}
-          RELEASE_CERTIFICATE_SHA256: b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d
         run: |
-          if [ -z "$ANKIQUEST_KEYSTORE" ]; then
-            if [[ "$GITHUB_REF" == refs/tags/quest-* ]]; then
-              echo "::error::ANKIQUEST_KEYSTORE is required to sign a release"
-              exit 1
-            fi
-            echo "::warning::No ANKIQUEST_KEYSTORE; this build stays on the public fallback key"
-            exit 0
-          fi
           keystore=$(mktemp "$RUNNER_TEMP/ankiquest.XXXXXX.jks")
           trap 'rm -f "$keystore"' EXIT
           printf '%s' "$ANKIQUEST_KEYSTORE" | base64 -d > "$keystore"
-          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          for apk in AnkiQuest.apk AnkiQuest-*.apk fdroid.apk; do
-            [ -f "$apk" ] || continue
-            "$apksigner" sign --ks "$keystore" --ks-key-alias ankiquest --ks-pass env:ANKIQUEST_KEY_PASSWORD "$apk"
-            "$apksigner" verify --min-sdk-version 24 "$apk"
-
-            # The verifier reports the newest signer for a range. Check each scheme's first
-            # supported API separately: one certificate, the AnkiQuest key, and no lineage.
-            for api in 24 28 33; do
-              certificates=$("$apksigner" verify --min-sdk-version "$api" --max-sdk-version "$api" --print-certs "$apk")
-              digests=$(printf '%s\n' "$certificates" | awk '/^(V[^ ]+ )?Signer.*certificate SHA-256 digest:/ {print $NF}' | sort -u)
-              if [ "$digests" != "$RELEASE_CERTIFICATE_SHA256" ]; then
-                echo "::error::$apk on Android API $api must use the AnkiQuest release certificate alone"
-                exit 1
-              fi
-            done
-          done
-
-          # Replace the fallback key's jar signature on the bundle.
           zip -q -d AnkiQuest.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
           jarsigner -keystore "$keystore" -storepass:env ANKIQUEST_KEY_PASSWORD \
             -keypass:env ANKIQUEST_KEY_PASSWORD AnkiQuest.aab ankiquest
           jarsigner -verify -certs -verbose AnkiQuest.aab | grep "CN=AnkiQuest" > /dev/null
-          echo "signed=true" >> "$GITHUB_OUTPUT"
 
       # Each ABI APK adds its upstream ABI number times 10^8 to the universal version code
       # (build.gradle.kts), so updates stay within one ABI and never downgrade.
@@ -266,7 +233,7 @@ jobs:
           # org.ankiquest.ankidroid publishes no AnkiDroid-Quest.apk: that name is for updaters of
           # the old package, whose final release is quest-24. Its updater finds AnkiQuest.apk here
           # and shows the move notice instead of installing another package.
-          files=(AnkiQuest-arm64-v8a.apk AnkiQuest.apk AnkiQuest-armeabi-v7a.apk AnkiQuest-x86_64.apk AnkiQuest-x86.apk AnkiQuest-slim.apk AnkiQuest.aab)
+          files=(AnkiQuest-arm64-v8a.apk AnkiQuest.apk AnkiQuest-armeabi-v7a.apk AnkiQuest-x86_64.apk AnkiQuest-x86.apk AnkiQuest.aab)
           for file in "${files[@]}"; do
             jq -n --arg name "$file" --argjson size "$(stat -c %s "$file")" '{name: $name, size: $size}'
           done | jq -s . > assets.json
@@ -283,7 +250,6 @@ jobs:
             echo "- \`AnkiQuest.apk\`: every device. Pick this if unsure."
             echo "- \`AnkiQuest-armeabi-v7a.apk\`: older 32-bit phones."
             echo "- \`AnkiQuest-x86_64.apk\`, \`AnkiQuest-x86.apk\`: emulators and Chromebooks."
-            echo "- \`AnkiQuest-slim.apk\`: every device, smaller; downloads the companions on first start."
             echo "- \`AnkiQuest.aab\`: app bundle for Google Play, not for installing."
           } > downloads.md
 
