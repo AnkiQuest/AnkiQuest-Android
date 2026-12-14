@@ -19,7 +19,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.ichi2.anki.NotificationChannel
-import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.notifications.NotificationId
 import timber.log.Timber
 
@@ -119,7 +119,7 @@ class AnkiquestUpdateService : Service() {
         ): Notification =
             NotificationCompat
                 .Builder(context, NotificationChannel.SYNC.id)
-                .setSmallIcon(R.drawable.ic_star_notify)
+                .setSmallIcon(com.ichi2.anki.R.drawable.ic_star_notify)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 .setContentTitle(context.getString(R.string.ankiquest_update_title, name))
                 .setContentText(context.getString(R.string.ankiquest_update_downloading, percent))
@@ -147,7 +147,7 @@ class AnkiquestUpdateService : Service() {
             val notification =
                 NotificationCompat
                     .Builder(context, NotificationChannel.GENERAL.id)
-                    .setSmallIcon(R.drawable.ic_star_notify)
+                    .setSmallIcon(com.ichi2.anki.R.drawable.ic_star_notify)
                     .setContentTitle(title)
                     .setContentText(text)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(text))

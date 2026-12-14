@@ -2,11 +2,13 @@
 
 package com.ichi2.anki.ankiquest
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import androidx.core.content.getSystemService
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.notifications.NotificationId
 import com.ichi2.anki.setupNotificationChannels
 import org.junit.Test
@@ -60,6 +62,14 @@ class AnkiquestUpdateServiceTest : RobolectricTest() {
         AnkiquestUpdateService.update(targetContext, "quest-27", 42)
         val shown = assertNotNull(shadowOf(manager).getNotification(NotificationId.ANKIQUEST_UPDATE))
         assertEquals(42, shown.extras.getInt("android.progress"))
+        assertEquals(
+            targetContext.getString(R.string.ankiquest_update_title, "quest-27"),
+            shown.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+        )
+        assertEquals(
+            targetContext.getString(R.string.ankiquest_update_downloading, 42),
+            shown.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
+        )
 
         // Once the service ends, a late progress post cannot leave an ongoing notification behind.
         controller.destroy()

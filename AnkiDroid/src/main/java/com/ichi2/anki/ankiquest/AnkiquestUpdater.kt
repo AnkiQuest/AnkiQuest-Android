@@ -646,7 +646,7 @@ object AnkiquestUpdater {
             Finish.FAILED ->
                 AnkiquestUpdateService.tell(
                     app,
-                    app.getString(R.string.app_name),
+                    app.getString(com.ichi2.anki.R.string.app_name),
                     app.getString(R.string.ankiquest_update_failed),
                     app.packageManager.getLaunchIntentForPackage(app.packageName) ?: return,
                 )
