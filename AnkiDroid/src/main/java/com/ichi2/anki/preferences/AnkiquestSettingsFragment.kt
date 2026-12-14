@@ -43,6 +43,7 @@ import com.ichi2.anki.ankiquest.AnkiquestAvatarEditor
 import com.ichi2.anki.ankiquest.AnkiquestAvatars
 import com.ichi2.anki.ankiquest.AnkiquestBoards
 import com.ichi2.anki.ankiquest.AnkiquestChangelogActivity
+import com.ichi2.anki.ankiquest.AnkiquestEcosystemActivity
 import com.ichi2.anki.ankiquest.AnkiquestCommunity
 import com.ichi2.anki.ankiquest.AnkiquestCommunity.Reminders
 import com.ichi2.anki.ankiquest.AnkiquestCompanion
@@ -611,6 +612,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 AnkiquestUpdater.installed() ?: getString(R.string.ankiquest_local_build),
             )
         bindAction(R.string.ankiquest_check_updates_key) { AnkiquestUpdater.checkNow(requireActivity()) }
+        requirePreference<Preference>(R.string.ankiquest_ecosystem_key).setOnPreferenceClickListener {
+            startActivity(AnkiquestEcosystemActivity.intent(requireContext()))
+            true
+        }
         requirePreference<Preference>(AnkiDroidR.string.ankiquest_countdowns_key).setOnPreferenceClickListener {
             startActivity(AnkiquestCountdownsActivity.intent(requireContext()))
             true
