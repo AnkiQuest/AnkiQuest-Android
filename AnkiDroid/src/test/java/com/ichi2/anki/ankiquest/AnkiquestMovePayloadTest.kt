@@ -20,9 +20,9 @@ class AnkiquestMovePayloadTest : RobolectricTest() {
 
     private val settings: Map<String, Any> =
         mapOf(
-            Ankiquest.PREF_URL to "https://ankiquest.example",
-            Ankiquest.PREF_USER to "cerro",
-            Ankiquest.PREF_TOKEN to "synthetic-token",
+            AnkiquestPreferences.PREF_URL to "https://ankiquest.example",
+            AnkiquestPreferences.PREF_USER to "cerro",
+            AnkiquestPreferences.PREF_TOKEN to "synthetic-token",
             "ankiquestUploadedThrough:scope" to 1_750_000_000_123L,
             "ankiquestGoalMinutes" to 20,
             "ankiquestMoodIcon" to true,

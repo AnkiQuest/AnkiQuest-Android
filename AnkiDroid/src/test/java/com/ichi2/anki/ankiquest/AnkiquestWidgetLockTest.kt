@@ -15,8 +15,8 @@ import androidx.core.widget.RemoteViewsCompat
 import androidx.core.widget.RemoteViewsCompat.RemoteCollectionItems
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.preferences.SharedPreferencesTestHook
 import com.ichi2.anki.common.preferences.sharedPrefs
 import io.mockk.Runs
@@ -88,17 +88,15 @@ class AnkiquestWidgetLockTest : RobolectricTest() {
                 val body =
                     when {
                         request.path == "/api/leaderboard" -> board
-                        // A server with scopes answers the Global setting with the player's decks.
-                        request.path.startsWith("/api/decks/") -> JSONObject().put(AnkiquestBoards.GLOBAL_SETTING, true)
                         else -> "{}"
                     }
                 val lock = if (uploaded == Uploaded.NOT_YET) mapOf(AnkiquestLock.HEADER to "upload_first") else emptyMap()
                 TestResponse.json(body, headers = lock)
             }
         AnkiDroidApp.sharedPrefs().edit {
-            putString(Ankiquest.PREF_URL, server.url)
-            putString(Ankiquest.PREF_USER, "aldanita")
-            putString(Ankiquest.PREF_TOKEN, "aldanita-token")
+            putString(AnkiquestPreferences.PREF_URL, server.url)
+            putString(AnkiquestPreferences.PREF_USER, "aldanita")
+            putString(AnkiquestPreferences.PREF_TOKEN, "aldanita-token")
         }
     }
 

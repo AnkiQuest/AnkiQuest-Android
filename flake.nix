@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 {
   description = "AnkiQuest for Android, a fork of AnkiDroid";
 
@@ -9,7 +10,7 @@
     # platforms and build tools of gradle/libs.versions.toml and
     # .github/workflows/tests_emulator.yml.
     ankiquest-dev = {
-      url = "github:AnkiQuest/Dev";
+      url = "github:AnkiQuest/Infra";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

@@ -8,8 +8,8 @@ import android.widget.TextView
 import androidx.core.view.allViews
 import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.preferences.PreferencesActivity
 import io.mockk.clearMocks
@@ -35,6 +35,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.ichi2.anki.R as AnkiDroidR
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33], qualifiers = "w320dp-h640dp")
@@ -50,9 +51,15 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
 
     @Before
     fun prepareProfile() {
-        mockkObject(AnkiquestHomeData, AnkiquestBoards, AnkiquestSocial, AnkiquestSubscriptions, AnkiquestRecords)
-        // An older server: invitations go by link and there is no Message.
-        every { AnkiquestHomeData.account(any()) } returns identity
+        mockkObject(
+            AnkiquestHomeData,
+            AnkiquestBoards,
+            AnkiquestSocial,
+            AnkiquestSubscriptions,
+            AnkiquestRecords,
+            HomeAccount.Companion,
+        )
+        every { HomeAccount.current(any()) } returns identity
         coEvery { AnkiquestBoards.player(identity, "hill") } returns own
         coEvery { AnkiquestSocial.overview(any()) } throws IOException("offline")
         every { AnkiquestSubscriptions.repository } returns repository
@@ -66,7 +73,14 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
 
     @After
     fun clearProfileMocks() {
-        unmockkObject(AnkiquestHomeData, AnkiquestBoards, AnkiquestSocial, AnkiquestSubscriptions, AnkiquestRecords)
+        unmockkObject(
+            AnkiquestHomeData,
+            AnkiquestBoards,
+            AnkiquestSocial,
+            AnkiquestSubscriptions,
+            AnkiquestRecords,
+            HomeAccount.Companion,
+        )
     }
 
     private fun person(user: String) = AnkiquestSocial.Person(user, user.replaceFirstChar(Char::uppercase))
@@ -209,7 +223,7 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
             field.setText(" Verbs tonight? ")
             dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
             advanceRobolectricLooper()
-            advanceRobolectricLooperUntil { !screen.findViewById<View>(R.id.aq_board_loading).isVisible }
+            advanceRobolectricLooperUntil { !screen.findViewById<View>(AnkiDroidR.id.aq_board_loading).isVisible }
             coVerify(exactly = 1) { AnkiquestMessages.send(identity, "cerro", "Verbs tonight?") }
 
             // Only friends get Message.
@@ -241,7 +255,7 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
             for (label in listOf(R.string.aq_profile_message, R.string.aq_profile_invite)) {
                 for (next in listOf(other, null)) {
                     val case = "${targetContext.getString(label)}, then ${next?.server ?: "signed out"}"
-                    every { AnkiquestHomeData.account(any()) } returns identity
+                    every { HomeAccount.current(any()) } returns identity
                     val controller =
                         startActivityControllerNormallyOpenCollectionWithIntent(
                             this,
@@ -249,7 +263,7 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
                             AnkiquestProfileActivity.intent(targetContext, "cerro"),
                         )
                     val screen = controller.get()
-                    advanceRobolectricLooperUntil { !screen.findViewById<View>(R.id.aq_board_loading).isVisible }
+                    advanceRobolectricLooperUntil { !screen.findViewById<View>(AnkiDroidR.id.aq_board_loading).isVisible }
                     advanceRobolectricLooper()
                     screen.click(screen.getString(label))
                     val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
@@ -261,7 +275,7 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
 
                     // The account changes while the profile is away.
                     controller.pause()
-                    every { AnkiquestHomeData.account(any()) } returns next
+                    every { HomeAccount.current(any()) } returns next
                     controller.resume()
                     advanceRobolectricLooper()
                     val stillOpen = dialog.isShowing
@@ -474,7 +488,7 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
     fun `the player's own profile shows level, streak, freezes, quests, wins and achievements`() {
         val screen = launch()
         coVerify { AnkiquestBoards.player(identity, "hill") }
-        assertEquals(screen.getString(R.string.ankiquest_me), screen.findViewById<TextView>(R.id.aq_board_title).text.toString())
+        assertEquals(screen.getString(R.string.ankiquest_me), screen.findViewById<TextView>(AnkiDroidR.id.aq_board_title).text.toString())
         assertTrue(screen.hasText(screen.getString(R.string.aq_profile_level, 2)))
         assertTrue(screen.hasText(screen.getString(R.string.aq_profile_level_progress, "1", "280", 3, "101")))
         assertTrue(screen.hasText(screen.getString(R.string.aq_profile_freezes_count, 2)))
@@ -520,7 +534,7 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
         coEvery { AnkiquestBoards.player(identity, "cerro") } returns
             AnkiquestBoards.PlayerPage(profile.copy(user = "cerro", display = "Cerro"), own = false, wins = emptyList())
         val screen = launch("cerro")
-        assertEquals("Cerro", screen.findViewById<TextView>(R.id.aq_board_title).text.toString())
+        assertEquals("Cerro", screen.findViewById<TextView>(AnkiDroidR.id.aq_board_title).text.toString())
         assertFalse(screen.hasText(screen.getString(R.string.aq_home_settings)))
         assertFalse(screen.hasText(screen.getString(R.string.aq_profile_wins)))
         screen.click(screen.getString(R.string.aq_profile_leaderboard))
@@ -576,7 +590,7 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
 
     @Test
     fun `without an account the profile asks to connect`() {
-        every { AnkiquestHomeData.account(any()) } returns null
+        every { HomeAccount.current(any()) } returns null
         val screen = launch()
         assertTrue(screen.hasText(screen.getString(R.string.aq_board_connect)))
         coVerify(exactly = 0) { AnkiquestBoards.player(any(), any()) }
@@ -584,17 +598,17 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
 
     private fun launch(user: String? = null): AnkiquestProfileActivity =
         startRegularActivity<AnkiquestProfileActivity>(AnkiquestProfileActivity.intent(targetContext, user))
-            .also { screen -> advanceRobolectricLooperUntil { !screen.findViewById<View>(R.id.aq_board_loading).isVisible } }
+            .also { screen -> advanceRobolectricLooperUntil { !screen.findViewById<View>(AnkiDroidR.id.aq_board_loading).isVisible } }
 
     private inline fun <reified T : View> AnkiquestProfileActivity.views(): List<T> =
-        findViewById<View>(R.id.aq_board_content).allViews.filterIsInstance<T>().toList()
+        findViewById<View>(AnkiDroidR.id.aq_board_content).allViews.filterIsInstance<T>().toList()
 
     private fun AnkiquestProfileActivity.hasText(value: String): Boolean = views<TextView>().any { it.text.toString() == value }
 
     private fun AnkiquestProfileActivity.click(label: String) {
         val control = views<TextView>().first { it.text.toString() == label && it.isClickable }
         control.performClick()
-        advanceRobolectricLooperUntil { !findViewById<View>(R.id.aq_board_loading).isVisible }
+        advanceRobolectricLooperUntil { !findViewById<View>(AnkiDroidR.id.aq_board_loading).isVisible }
         advanceRobolectricLooper()
     }
 }

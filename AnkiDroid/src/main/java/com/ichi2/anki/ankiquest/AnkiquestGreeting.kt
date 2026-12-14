@@ -6,7 +6,6 @@ import android.app.Dialog
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.widget.ImageView
-import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.fragment.app.DialogFragment
@@ -14,7 +13,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import com.ichi2.anki.AnkiDroidApp
-import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.utils.android.isRobolectric
 import com.ichi2.anki.preferences.AnkiquestSettingsFragment
 import kotlinx.coroutines.launch
@@ -77,7 +76,7 @@ internal class AnkiquestGreetingDialog : DialogFragment() {
         val context = requireContext()
         val view = requireActivity().layoutInflater.inflate(R.layout.dialog_ankiquest_greeting, null)
         val image = view.findViewById<ImageView>(R.id.ankiquest_greeting_image)
-        showArt(image, R.drawable.aki_welcome)
+        showArt(image, AnkiquestPose.WELCOME)
 
         // Signed-out players are offered the sign-in; signed-in players go straight to their decks.
         val builder = AlertDialog.Builder(context).setView(view)
@@ -98,17 +97,12 @@ internal class AnkiquestGreetingDialog : DialogFragment() {
         AnkiquestPostStudyPrompts.track(requireDialog())
     }
 
-    private fun account(): Account = if (AnkiquestHomeData.account()?.token?.isNotEmpty() == true) Account.SIGNED_IN else Account.SIGNED_OUT
+    private fun account(): Account = if (HomeAccount.current()?.token?.isNotEmpty() == true) Account.SIGNED_IN else Account.SIGNED_OUT
 
     private fun showArt(
         image: ImageView,
-        @DrawableRes art: Int,
+        pose: AnkiquestPose,
     ) {
-        val bitmap = AnkiquestArt.bitmap(image.context, art, image.layoutParams.width)
-        if (bitmap != null) {
-            image.setImageBitmap(bitmap)
-        } else {
-            image.setImageResource(art)
-        }
+        AnkiquestCompanion.show(image, pose, image.layoutParams.width, AnkiquestCompanion.Choice.AKI)
     }
 }
