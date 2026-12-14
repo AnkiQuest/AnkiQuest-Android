@@ -212,7 +212,7 @@ jobs:
       - name: Install ankiquest-ci
         if: needs.changes.outputs.code != 'false'
         working-directory: ${{ runner.temp }}
-        run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
       - name: Fetch AnkiQuest-Server data
         if: needs.changes.outputs.code != 'false'
         shell: bash

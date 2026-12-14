@@ -43,7 +43,7 @@ jobs:
       # The examples come from server master, or the manually requested ref (docs/ankiquest-server-data.md).
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
-        run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
       - name: Fetch the server's API examples and shared fixtures
         env:
           SERVER_REF: ${{ inputs.server_ref || 'master' }}

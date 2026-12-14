@@ -74,7 +74,7 @@ jobs:
       # (docs/ankiquest-server-data.md).
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
-        run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
       - name: Fetch AnkiQuest-Server data
         run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data'
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# What AnkiQuest-Dev's ankiquest-ci (tools/ci) needs to know about this repository.
+# What AnkiQuest/Infra's ankiquest-ci (tools/ci) needs to know about this repository.
 
 server_data:
   - {from: docs/api/examples, to: AnkiDroid/src/test/resources/ankiquest-api, keep: [names.json]}

@@ -65,7 +65,7 @@ jobs:
         run: node --experimental-strip-types --test .github/tests/*.test.ts
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
-        run: cargo install --locked --debug --git https://github.com/AnkiQuest/AnkiQuest-Dev --branch master --root . ankiquest-ci
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
       - name: Check the shared workflow rules
         env:
           GH_TOKEN: ${{ github.token }}

@@ -6,7 +6,7 @@ examples (`docs/api/examples/*.json`) from the test resources'
 `ankiquest/`. Neither is committed and nothing pins a server commit:
 
 ```sh
-cargo install --locked --git https://github.com/AnkiQuest/AnkiQuest-Dev ankiquest-ci
+cargo install --locked --git https://github.com/AnkiQuest/Infra ankiquest-ci
 ankiquest-ci server-data
 ```
 
