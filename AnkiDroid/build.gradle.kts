@@ -2,7 +2,6 @@
 @file:Suppress("DEPRECATION")
 
 import com.android.build.api.variant.FilterConfiguration.FilterType
-import com.ichi2.anki.gradle.AnkiquestArtMode
 import com.ichi2.anki.gradle.AnkiquestArtTask
 import com.ichi2.anki.gradle.AnkiquestBrandingTask
 import com.ichi2.anki.gradle.BundleAnkiquestPacks
@@ -502,11 +501,9 @@ androidComponents.onVariants { variant ->
 
 // AnkiQuest: no companion picture is committed. Every build draws its companions from the
 // AnkiQuest-Art release that ankiquest-art.json pins: launcher icon pictures unpacked into generated
-// resources, assets/ankiquest/art.json and, with -PankiquestArt=bundled (the default), the companion
-// packs; the slim APK (-PankiquestArt=download) downloads the packs in the app. Downloads are checked
-// and cached by SHA-256 in the Gradle user home, or in -PankiquestArtCache=<dir> /
-// ANKIQUEST_ART_CACHE, which CI and the F-Droid recipe fill beforehand.
-val ankiquestArt = AnkiquestArtMode.of(providers.gradleProperty("ankiquestArt").getOrElse("bundled"))
+// resources and the companion packs into generated assets. Downloads are checked and cached by
+// SHA-256 in the Gradle user home, or in -PankiquestArtCache=<dir> / ANKIQUEST_ART_CACHE, which CI
+// and the F-Droid recipe fill beforehand.
 val ankiquestArtPin = rootProject.layout.projectDirectory.file("ankiquest-art.json")
 
 // The pictures the launcher icons of src/quest/res draw, as its XML names them.
@@ -545,7 +542,6 @@ androidComponents.onVariants { variant ->
     val packs =
         tasks.register<BundleAnkiquestPacks>("bundle${name}AnkiquestPacks") {
             pin.set(ankiquestArtPin)
-            mode.set(ankiquestArt)
             cacheDir.set(ankiquestArtCache)
         }
     variant.sources.res?.addGeneratedSourceDirectory(art, AnkiquestArtTask::resDir)

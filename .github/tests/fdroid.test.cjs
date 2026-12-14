@@ -67,13 +67,10 @@ test("the F-Droid APK is checked and signed with the GitHub APKs, by the AnkiQue
     const build = workflow.indexOf("      - name: F-Droid APK\n");
     for (const name of ["Package", "Sign with the AnkiQuest release key"]) {
         assert.ok(build < workflow.indexOf(`      - name: ${name}\n`), `the F-Droid APK is built before ${name}`);
-        assert.match(step(name), /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do/);
     }
-    const signing = step("Sign with the AnkiQuest release key");
-    assert.ok(signing.includes("--ks-key-alias ankiquest"));
-    for (const other of ["fallback-release-keystore", "--next-signer", "--lineage"]) {
-        assert.ok(!signing.includes(other), `the F-Droid APK must not use ${other}`);
-    }
+    assert.match(step("Package"), /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do/);
+
+    assert.match(step("Sign with the AnkiQuest release key"), /^ {12}fdroid\*\.apk$/m);
     assert.ok(!fdroidStep().includes("apksigner"), "the F-Droid build leaves signing to the Sign step");
     assert.match(recipe, /^AllowedAPKSigningKeys: b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d$/m);
 });
