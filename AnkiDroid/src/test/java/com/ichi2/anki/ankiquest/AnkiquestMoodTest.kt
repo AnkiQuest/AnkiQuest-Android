@@ -26,6 +26,7 @@ import io.mockk.mockkObject
 import io.mockk.verify
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -44,6 +45,9 @@ import com.ichi2.anki.common.android.R as CommonR
  */
 @RunWith(AndroidJUnit4::class)
 class AnkiquestMoodTest : RobolectricTest() {
+    @Before
+    fun installCompanions() = AnkiquestTestPacks.installOfficial(targetContext)
+
     private val fixtures =
         JSONObject(
             checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")) { "missing streak moods" }.readText(),

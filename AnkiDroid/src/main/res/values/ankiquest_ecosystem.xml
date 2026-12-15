@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="ankiquest_ecosystem_key" translatable="false">ankiquestEcosystem</string>
+    <string name="ankiquest_ecosystem_title" maxLength="41">Companion apps</string>
+    <string name="ankiquest_ecosystem_summary">Install and update the apps that work with AnkiQuest, from their nightly releases</string>
+    <string name="ankiquest_ecosystem_install">Install</string>
+    <string name="ankiquest_ecosystem_update">Update</string>
+    <string name="ankiquest_ecosystem_installed">Installed</string>
+    <string name="ankiquest_ecosystem_not_installed">Not installed</string>
+    <!-- %1$s the commit the nightly was built from, %2$s when it was built -->
+    <string name="ankiquest_ecosystem_nightly">Latest nightly: %1$s, built %2$s</string>
+    <!-- %1$s the app's name -->
+    <string name="ankiquest_ecosystem_downloading">Downloading %1$s\u2026</string>
+    <!-- %1$s the app's name -->
+    <string name="ankiquest_ecosystem_failed">Could not install %1$s.</string>
+    <string name="ankiquest_ecosystem_open_releases">Open releases</string>
+</resources>

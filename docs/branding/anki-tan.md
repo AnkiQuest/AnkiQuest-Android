@@ -14,8 +14,7 @@ other pose is full body.
 
 Pictures that are no longer used, such as her neglected pose with all
 three headband stars lit, are in AnkiQuest-Art `archive/anki-tan/`. This
-repository commits no companion picture, in `docs/` either; the art check
-fails on one.
+repository commits only the launcher icons' pictures.
 
 ## Launcher icons
 
@@ -29,9 +28,8 @@ Companion `anki_tan` gets her own launcher icons (`AnkiquestIcon.Icon`).
 | sleepy | `anki_tan_icon_sleepy` | `emoji/Ankitan_35_sleeping.png` |
 | monochrome (themed icon) | `anki_tan_icon_mono` | line art of `emoji/Ankitan_00_smile.png` |
 
-The drawables are not committed: the build unpacks them from the
-`android-drawables.zip` of the AnkiQuest-Art release pinned in
-`ankiquest-art.json`, after checking its SHA-256.
+The drawables are in `AnkiDroid/src/quest/res/drawable-nodpi/`, copied from
+the `android-drawables.zip` of an Art release.
 The adaptive icons in `AnkiDroid/src/quest/res/` inset her app icon by 10%
 so its frame stays outside the launcher's mask, and the faces by 18%, inside
 the 72dp safe zone, as Aki's are.

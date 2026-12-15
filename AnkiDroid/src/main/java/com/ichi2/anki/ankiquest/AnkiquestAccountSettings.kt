@@ -18,6 +18,8 @@ import java.io.OutputStream
  * `docs/mobile-api.md`). Every request carries the device token of [HomeAccount].
  */
 internal object AnkiquestAccountSettings {
+    const val DISPLAY_NAME = "display_name"
+
     data class Provider(
         val key: String,
         val name: String,
@@ -83,6 +85,7 @@ internal object AnkiquestAccountSettings {
         val user: String,
         val password: Boolean,
         val confirmedUntil: Long?,
+        val display: String = user,
     ) {
         companion object {
             fun parse(json: JSONObject) =
@@ -90,6 +93,7 @@ internal object AnkiquestAccountSettings {
                     json.getString("user"),
                     json.getBoolean("password"),
                     if (json.isNull("confirmed_until")) null else json.optLong("confirmed_until"),
+                    json.optString("display").ifBlank { json.getString("user") },
                 )
         }
     }
@@ -186,6 +190,15 @@ internal object AnkiquestAccountSettings {
         io { Device.list(post(account, devicesPath(account), JSONObject().put("action", "sign_out_others"))) }
 
     suspend fun summary(account: HomeAccount): Summary = io { Summary.parse(get(account, "api/accounts/${account.encodedUser}")) }
+
+    /** A blank display name restores the username. Keep the server's normalized answer. */
+    suspend fun setDisplayName(
+        account: HomeAccount,
+        value: String,
+    ): String =
+        io {
+            post(account, "api/display-name/${account.encodedUser}", JSONObject().put("display", value)).getString("display")
+        }
 
     /** Writes the player's data download to [out] as the server sent it, and answers how many bytes it was. */
     suspend fun export(

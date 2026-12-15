@@ -79,10 +79,10 @@ object AnkiquestApi {
 
     /**
      * The companions the app has art for, as the server names them, for [COMPANION_ART_HEADER]. Core
-     * has no art, so the app sets this when it starts; until then no companion is named.
+     * has no art, so the app sets this when it starts. Read for each request: packs are downloaded later.
      */
     @Volatile
-    var drawnCompanions: List<String> = emptyList()
+    var drawnCompanions: () -> List<String> = { emptyList() }
 
     private val base =
         AnkiquestHttp.client
@@ -119,7 +119,7 @@ object AnkiquestApi {
             .Builder()
             .url(url)
             .header("Accept-Language", language)
-            .header(COMPANION_ART_HEADER, drawnCompanions.joinToString(", "))
+            .header(COMPANION_ART_HEADER, drawnCompanions().joinToString(", "))
             .apply { if (token.isNotEmpty()) header("Authorization", "Bearer $token") }
 
     /** A request to [path] on [account]'s server, with its credentials and language. */
