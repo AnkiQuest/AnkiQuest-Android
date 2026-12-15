@@ -95,7 +95,7 @@ class AnkiquestPackSharingTest {
     @Test
     fun `an imported pack zips back into a pack the reader accepts`() {
         val library =
-            AnkiquestPackLibrary(FilePackFolder(folder.newFolder()), FilePackFolder(folder.newFolder()), FilePackFolder(folder.newFolder()))
+            AnkiquestPackLibrary(FilePackFolder(folder.newFolder()), FilePackFolder(folder.newFolder()))
         library.import(pack("mochi").inputStream())
         val installed = assertNotNull(library.companion("mochi"))
         val again = AnkiquestPackReader.read(zipOf(installed).inputStream(), names)
