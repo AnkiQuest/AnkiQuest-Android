@@ -115,19 +115,6 @@ jobs:
           done
           cp AnkiDroid/build/outputs/bundle/playRelease/AnkiDroid-play-release.aab AnkiQuest.aab
 
-      # Every APK bundles the packs of the pinned art release.
-      - name: Companion packs
-        run: |
-          sha=$(jq -r '.assets["packs.json"]' ankiquest-art.json)
-          for apk in AnkiQuest*.apk; do
-            packs=$(unzip -Z1 "$apk" | grep -c '^assets/ankiquest/packs/.*/companion\.json$' || true)
-            bundled=$(unzip -p "$apk" assets/ankiquest/packs/packs.json | sha256sum | cut -d ' ' -f 1)
-            if [ "$packs" -eq 0 ] || [ "$bundled" != "$sha" ]; then
-              echo "::error::$apk does not bundle the pinned art release ($packs packs, packs.json $bundled)"
-              exit 1
-            fi
-          done
-
       # F-Droid rebuilds each release from docs/fdroid/recipe.yml and publishes our APK when its
       # rebuild matches it apart from the signature (Binaries in the recipe). The Gradle inputs
       # are the recipe's (fdroid.test.ts): no self-updater, universal APK. Package and Sign
@@ -140,7 +127,7 @@ jobs:
         run: |
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
           ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true --stacktrace \
-            -Pankiquest=true -PcustomName=AnkiQuest -PankiquestUpdates=none -PankiquestArtCache=ankiquest-art \
+            -Pankiquest=true -PcustomName=AnkiQuest -PankiquestUpdates=none \
             -PankiquestRelease="$RELEASE" -PupstreamCommit="$UPSTREAM"
           cp AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-universal-release.apk fdroid.apk
 

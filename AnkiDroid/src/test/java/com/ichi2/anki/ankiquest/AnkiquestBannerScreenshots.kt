@@ -77,6 +77,8 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
 
     @Before
     fun prepareSamples() {
+        // The banner shows the real companions, from the latest Art release.
+        AnkiquestPacks.update(targetContext)
         Settings.Global.putFloat(targetContext.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
     }
 

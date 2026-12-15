@@ -11,12 +11,9 @@ ankiquest-ci server-data
 ```
 
 copies them from a shallow, sparse clone of `master` and prints the server
-commit. The pose list is the pinned
-AnkiQuest-Art release's `poses.json`, which the same command downloads and
-checks against the SHA-256 `ankiquest-art.json` pins before writing it next
-to the server data. Every workflow that runs the unit tests (`tests_unit.yml`,
+commit. Every workflow that runs the unit tests (`tests_unit.yml`,
 `ankiquest_api_contract.yml`, the `screenshot_*.yml` workflows and
-`ankiquest_banner.yml`) runs it before Gradle. Server and Art files are read
+`ankiquest_banner.yml`) runs it before Gradle. Server files are read
 as JSON data only; no server code runs.
 
 The files live in `:ankiquest-core`'s test resources, which are not
