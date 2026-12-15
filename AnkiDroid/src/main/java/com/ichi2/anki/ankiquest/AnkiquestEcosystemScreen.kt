@@ -22,15 +22,16 @@ object AnkiquestEcosystemScreen {
     )
 
     /** The name each app goes by; the repositories' own names, not translatable. */
-    private val NAMES = mapOf(
-        "hoshi" to "Hoshi",
-        "microreview" to "Micro Review",
-        "ankiblock" to "AnkiBlock",
-        "wear" to "Wear",
-        "garmanki" to "GarmAnki",
-        "ankiconnect" to "AnkiConnect",
-        "mcp" to "AnkiDroid MCP",
-    )
+    private val NAMES =
+        mapOf(
+            "hoshi" to "Hoshi",
+            "microreview" to "Micro Review",
+            "ankiblock" to "AnkiBlock",
+            "wear" to "Wear",
+            "garmanki" to "GarmAnki",
+            "ankiconnect" to "AnkiConnect",
+            "mcp" to "AnkiDroid MCP",
+        )
 
     /** The screen's rows, in [AnkiquestEcosystem]'s order, from what [installed] reports. */
     fun rows(installed: (String) -> Boolean): List<Row> = AnkiquestEcosystem.apps().map { Row(it, installed(it.packageName)) }

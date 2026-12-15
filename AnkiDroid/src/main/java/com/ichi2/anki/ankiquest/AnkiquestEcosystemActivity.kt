@@ -24,8 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
-import java.io.File
 import timber.log.Timber
+import java.io.File
 import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /**
@@ -141,7 +141,12 @@ class AnkiquestEcosystemActivity : AnkiActivity(R.layout.activity_ankiquest_ecos
                     .show()
             try {
                 val file = withContext(Dispatchers.IO) { download(nightly) }
-                val uri = FileProvider.getUriForFile(this@AnkiquestEcosystemActivity, AnkiquestGallery.authority(this@AnkiquestEcosystemActivity), file)
+                val uri =
+                    FileProvider.getUriForFile(
+                        this@AnkiquestEcosystemActivity,
+                        AnkiquestGallery.authority(this@AnkiquestEcosystemActivity),
+                        file,
+                    )
                 startActivity(
                     Intent(Intent.ACTION_VIEW)
                         .setDataAndType(uri, "application/vnd.android.package-archive")
