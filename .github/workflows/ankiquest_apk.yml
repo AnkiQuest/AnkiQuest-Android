@@ -295,7 +295,10 @@ jobs:
           RELEASE: ${{ steps.release.outputs.number }}
         run: |
           cat AnkiDroid/src/main/assets/ankiquest/release-notes.md downloads.md > notes.md
-          gh release create "$GITHUB_REF_NAME" $(jq -r '.[].name' assets.json) \
+          # The shared rules release the APK was built with; the F-Droid build reads its tag
+          # (docs/ankiquest-server-data.md, "F-Droid").
+          unzip -p AnkiQuest.apk assets/ankiquest/rules-release.json > rules-release.json
+          gh release create "$GITHUB_REF_NAME" $(jq -r '.[].name' assets.json) rules-release.json \
             --title "AnkiQuest $RELEASE" \
             --notes-file notes.md
 

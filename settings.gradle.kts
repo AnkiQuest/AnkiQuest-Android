@@ -41,6 +41,7 @@ rootProject.name = "AnkiQuest-Android"
 include(
     ":anki-common",
     ":ankiquest-core",
+    ":ankiquest-rules",
     ":ankiquest-ui",
     ":api",
     ":AnkiDroid",
