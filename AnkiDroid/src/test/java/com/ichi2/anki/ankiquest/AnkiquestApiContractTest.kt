@@ -428,7 +428,7 @@ class AnkiquestApiContractTest : RobolectricTest() {
                 AnkiquestDailyGoal.ServerGoal.parse(AnkiquestSharing.goal(account)),
             )
             assertEquals("aki", AnkiquestCompanions.choice(account))
-            assertFalse(Ankiquest.setStreakProtection(false))
+            assertTrue(Ankiquest.setStreakProtection(true))
         }
 
     @Test

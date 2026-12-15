@@ -6,7 +6,7 @@ const test = require("node:test");
 
 // The F-Droid build reads the shared rules tag a quest-<n> APK was built with from the
 // rules-release.json of the GitHub release (docs/ankiquest-server-data.md, "F-Droid"). The
-// release step that uploads it is checked in apk-publication.test.cjs.
+// release step that uploads it is checked in apk-publication.test.ts.
 
 test("the F-Droid recipe reads the record from the release of its tag", () => {
     const docs = fs.readFileSync(path.join(__dirname, "../../docs/ankiquest-server-data.md"), "utf8");

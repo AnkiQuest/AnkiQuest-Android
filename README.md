@@ -110,7 +110,7 @@ See [docs/ankiquest-api.md](docs/ankiquest-api.md).
 ```sh
 ./gradlew ktlintCheck
 ./gradlew :AnkiDroid:testPlayDebugUnitTest --tests '…'
-node --test .github/tests/*.test.cjs
+node --experimental-strip-types --test .github/tests/*.test.ts
 ```
 
 Every build draws the companions from the AnkiQuest-Art release that `ankiquest-art.json` pins: it bundles that release's companion packs ([format](https://github.com/AnkiQuest/AnkiQuest-Art/blob/master/docs/packs.md)) and takes the launcher icons' pictures from its `android-drawables.zip`, each downloaded once, checked against the pin's SHA-256 and cached in `~/.gradle/caches/ankiquest-art` (or `-PankiquestArtCache=<dir>`). The app has no companion pictures of its own.
