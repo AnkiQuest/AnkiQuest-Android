@@ -4,7 +4,7 @@ package com.ichi2.anki.gradle
 
 /**
  * The newest upstream AnkiDroid commit merged into an AnkiQuest build, from `-PupstreamCommit`.
- * ankiquest_apk.yml passes it; local and unit-test builds have none and show [UNKNOWN].
+ * publish.yml passes it; local and unit-test builds have none and show [UNKNOWN].
  */
 object UpstreamCommit {
     const val UNKNOWN = "unknown"

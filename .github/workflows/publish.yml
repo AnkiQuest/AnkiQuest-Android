@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-name: ankiquest APK
+name: 🚀 Publish
 
+# Upstream's publish workflow, changed to build, sign and release AnkiQuest. Upstream merges
+# conflict here: keep this file and take over only the changes that apply to it.
+#
 # A documentation-only push to master builds no nightly, with paths-ignore: this is not a required
 # check and does not run in the merge queue. GitHub does not apply path filters to tag pushes, so
 # every quest-* tag still builds. The globs are the documentation list of lint.yml's
@@ -29,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ankiquest-apk-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -40,7 +43,8 @@ env:
   ABIS: arm64-v8a armeabi-v7a x86_64 x86
 
 jobs:
-  build:
+  release_app:
+    name: 'Release App'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:

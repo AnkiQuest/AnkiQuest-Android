@@ -8,12 +8,12 @@ const test = require("node:test");
 // recipe matches it. Both must build with the same inputs and agree on the file name.
 const root = path.join(__dirname, "../..");
 const recipe = fs.readFileSync(path.join(root, "docs/fdroid/recipe.yml"), "utf8");
-const workflow = fs.readFileSync(path.join(root, ".github/workflows/ankiquest_apk.yml"), "utf8");
+const workflow = fs.readFileSync(path.join(root, ".github/workflows/publish.yml"), "utf8");
 
 // A step of the workflow, from its name to the next step.
 function step(name) {
     const start = workflow.indexOf(`- name: ${name}\n`);
-    assert.notEqual(start, -1, `ankiquest_apk.yml must have a "${name}" step`);
+    assert.notEqual(start, -1, `publish.yml must have a "${name}" step`);
     const next = workflow.indexOf("\n      - ", start + 1);
     return workflow.slice(start, next === -1 ? undefined : next);
 }

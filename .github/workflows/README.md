@@ -25,10 +25,10 @@ the weekly de-flake schedule run the full unit test suite.
 
 ## Other Workflows
 
-`lint.yml`, `tests_unit.yml`, `tests_emulator.yml` and the three
+`lint.yml`, `tests_unit.yml`, `tests_emulator.yml`, `publish.yml` and the three
 `screenshot_*.yml` workflows are upstream's files with the fork's changes
 (`master` branch, Ubuntu-only pull request runs, concurrency, Gradle retries,
-manual screenshot baselines). Upstream merges conflict on them; keep the
+manual screenshot baselines, AnkiQuest's releases). Upstream merges conflict on them; keep the
 fork's lines and take upstream's other changes.
 
 Every workflow that runs the unit tests first copies AnkiQuest-Server master's API
@@ -45,3 +45,9 @@ GitHub can leave jobs running after their merge group has been removed.
 
 `cancel_merge_queue_runs.yml` is triggered when a temporary merge queue branch is deleted.
 The workflow cancels unfinished runs for unmerged groups.
+
+### Publish
+
+`publish.yml` builds and signs the app on every push to `master` that is not
+documentation only, and publishes the result as the nightly. A `quest-<number>` tag
+publishes that release on GitHub, with the APK F-Droid checks its own build against.
