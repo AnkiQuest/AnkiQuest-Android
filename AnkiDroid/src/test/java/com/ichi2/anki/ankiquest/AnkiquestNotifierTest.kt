@@ -21,6 +21,7 @@ import com.ichi2.anki.common.time.TimeManager
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -34,6 +35,9 @@ import kotlin.test.assertTrue
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [32])
 class AnkiquestNotifierTest : RobolectricTest() {
+    @Before
+    fun installCompanions() = AnkiquestTestPacks.installOfficial(targetContext)
+
     @Test
     fun `daily minimum posts a silent notification once`() {
         val manager = targetContext.getSystemService<NotificationManager>()!!

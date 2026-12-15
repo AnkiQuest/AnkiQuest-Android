@@ -814,7 +814,7 @@ class AnkiquestApiContractTest : RobolectricTest() {
             assertEquals(listOf("example-device-1"), AnkiquestAccountSettings.signOutOthers(account).map { it.id })
 
             val summary = AnkiquestAccountSettings.summary(account)
-            assertEquals(AnkiquestAccountSettings.Summary("ana", password = true, confirmedUntil = null), summary)
+            assertEquals(AnkiquestAccountSettings.Summary("ana", password = true, confirmedUntil = null, display = "Ana"), summary)
 
             assertFailsWith<AnkiquestAccountSettings.ForeignAddress>("the example points at another server than this test's") {
                 AnkiquestAccountSettings.browser(account, "github", AnkiquestAccountSettings.Purpose.REAUTH)

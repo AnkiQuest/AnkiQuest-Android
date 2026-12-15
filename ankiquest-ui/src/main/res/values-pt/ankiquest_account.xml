@@ -53,4 +53,7 @@
     <string name="ankiquest_delete_type_username">Escreve %s para confirmar.</string>
     <string name="ankiquest_delete_done">A tua conta foi eliminada e este dispositivo terminou a sessão.</string>
     <string name="ankiquest_password_prompt_body">Só inicias sessão com um token. Define uma palavra-passe para poderes iniciar sessão num dispositivo novo ou se o token deixar de funcionar.</string>
+    <string name="ankiquest_display_name_title">Nome a mostrar</string>
+    <string name="ankiquest_display_name_hint">Até 40 caracteres. Deixa em branco para usar o teu nome de utilizador.</string>
+    <string name="ankiquest_display_name_invalid">Usa no máximo 40 caracteres, sem caracteres de controlo.</string>
 </resources>

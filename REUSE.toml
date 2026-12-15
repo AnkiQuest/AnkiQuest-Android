@@ -7,6 +7,13 @@ path = "**.kt"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Contributors to the AnkiDroid project"
 
+# The launcher icons' pictures, from an Art release (docs/branding/anki-tan.md).
+[[annotations]]
+path = "AnkiDroid/src/quest/res/drawable-nodpi/anki_tan_*.webp"
+precedence = "override"
+SPDX-FileCopyrightText = "Shigeyuki (https://www.patreon.com/Shigeyuki)"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
 # A GitHub build provenance bundle and Sigstore's public trust root, from sigstore-java's tests
 # (sigstore/sigstore-java v2.4.0, sigstore-java/src/test/resources/dev/sigstore), for the rules
 # attestation test in buildSrc.
