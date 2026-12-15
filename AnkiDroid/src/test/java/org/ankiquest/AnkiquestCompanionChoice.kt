@@ -17,11 +17,11 @@ internal fun chooseCompanion(choice: Choice) {
     assertTrue(AnkiquestCompanion.remember(requireNotNull(HomeAccount.current()), choice.id))
 }
 
-/** Ankilope, earned at a level; a pack of the pinned Art release. */
+/** Ankilope, earned at a level; a pack of the Art release. */
 internal val Choice.Companion.ANKILOPE get() = Choice("ankilope")
 
-/** Bluma, earned by hours of study; a pack of the pinned Art release. */
+/** Bluma, earned by hours of study; a pack of the Art release. */
 internal val Choice.Companion.BLUMA get() = Choice("bluma")
 
-/** Anki-tan, earned by a streak; a pack of the pinned Art release. */
+/** Anki-tan, earned by a streak; a pack of the Art release. */
 internal val Choice.Companion.ANKI_TAN get() = Choice("anki_tan")

@@ -66,10 +66,12 @@ import org.ankiquest.AnkiquestDeckAdapter
 import org.ankiquest.AnkiquestDeckSharing
 import org.ankiquest.AnkiquestDeckTree
 import org.ankiquest.AnkiquestDialogOwner
+import org.ankiquest.AnkiquestEcosystemActivity
 import org.ankiquest.AnkiquestIcon
 import org.ankiquest.AnkiquestNotificationHealth
 import org.ankiquest.AnkiquestNotifier
 import org.ankiquest.AnkiquestOptimizeReminder
+import org.ankiquest.AnkiquestOptimizeRule
 import org.ankiquest.AnkiquestPoll
 import org.ankiquest.AnkiquestPreferences
 import org.ankiquest.AnkiquestRwkv
@@ -542,7 +544,6 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 }
             },
         )
-        // Older servers omit the global listing field.
         val global = AnkiquestBoards.GLOBAL_SETTING
         bindServerToggle(
             R.string.ankiquest_show_global_key,
@@ -611,6 +612,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 AnkiquestUpdater.installed() ?: getString(R.string.ankiquest_local_build),
             )
         bindAction(R.string.ankiquest_check_updates_key) { AnkiquestUpdater.checkNow(requireActivity()) }
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_ecosystem_key).setOnPreferenceClickListener {
+            startActivity(AnkiquestEcosystemActivity.intent(requireContext()))
+            true
+        }
         requirePreference<Preference>(AnkiDroidR.string.ankiquest_countdowns_key).setOnPreferenceClickListener {
             startActivity(AnkiquestCountdownsActivity.intent(requireContext()))
             true
@@ -634,12 +639,12 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     /** The switch is the reminder's off state; turning it on keeps a snooze or dismissal. */
     private fun bindOptimizeReminder() {
         val reminder = requirePreference<SwitchPreferenceCompat>(AnkiDroidR.string.ankiquest_optimize_reminder_key)
-        reminder.isChecked = AnkiquestOptimizeReminder.state() != AnkiquestOptimizeReminder.State.Off
+        reminder.isChecked = AnkiquestOptimizeReminder.state() != AnkiquestOptimizeRule.State.Off
         reminder.setOnPreferenceChangeListener { _, enabled ->
-            val event = if (enabled == true) AnkiquestOptimizeReminder.Event.TURN_ON else AnkiquestOptimizeReminder.Event.TURN_OFF
+            val event = if (enabled == true) AnkiquestOptimizeRule.Event.TURN_ON else AnkiquestOptimizeRule.Event.TURN_OFF
             launchCatchingTask {
                 AnkiquestOptimizeReminder.record(event)
-                reminder.isChecked = AnkiquestOptimizeReminder.state() != AnkiquestOptimizeReminder.State.Off
+                reminder.isChecked = AnkiquestOptimizeReminder.state() != AnkiquestOptimizeRule.State.Off
             }
             false
         }

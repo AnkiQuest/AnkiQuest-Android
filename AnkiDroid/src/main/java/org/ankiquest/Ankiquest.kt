@@ -117,12 +117,13 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
     fun init(app: Application) {
         this.app = app
         AnkiquestHost.install(AnkiquestAppHost)
-        AnkiquestApi.drawnCompanions = AnkiquestCompanion.drawn
+        AnkiquestApi.drawnCompanions = { AnkiquestCompanion.drawn }
         app.registerActivityLifecycleCallbacks(this)
         ChangeManager.unsubscribe(this)
         ChangeManager.subscribe(this, owner = null)
         ProcessLifecycleOwner.get().lifecycle.addObserver(AnkiquestIcon)
         AnkiquestPoll.schedule(app)
+        AnkiquestPackUpdates.schedule(app)
         AnkiquestSettingsSync.start(app)
     }
 
@@ -182,8 +183,8 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
         return withContext(Dispatchers.IO) { fetchDeckNotificationSettings(account) }
     }
 
-    /** Celebrations are on unless the player turned them off; older servers have no setting and always celebrate. */
-    fun celebrations(switches: JSONObject): Boolean = switches.optBoolean(CELEBRATIONS, true)
+    /** Whether the player keeps celebrations on, as the server's notification switches say. */
+    fun celebrations(switches: JSONObject): Boolean = switches.getBoolean(CELEBRATIONS)
 
     /** Turns one notification switch on or off and leaves deck sharing and the other switches as they are. */
     suspend fun setNotificationSwitch(
@@ -251,6 +252,17 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
             return
         }
         launchRefresh(showFeedback = reviewing)
+    }
+
+    /**
+     * Another app, such as a watch companion, answered a card through the content provider. No
+     * reviewer reports that answer, so this keeps its time zone and uploads it soon.
+     */
+    fun onProviderAnswer(context: Context) {
+        val account = HomeAccount.current() ?: return
+        if (account.token.isEmpty()) return
+        scope.launch { recordAnswers() }
+        AnkiquestPoll.uploadAnswered(context)
     }
 
     /** Remembers the time zone of the answers just made here, before they are uploaded. */

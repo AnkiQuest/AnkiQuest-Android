@@ -10,8 +10,7 @@ import java.util.TimeZone
 
 /**
  * The UTC offset each review answered on this device was made on, so an upload can say which
- * clock it was made on (`offset_west_min` on the review row, "review_offsets" in the server's
- * capabilities; older servers ignore the field).
+ * clock it was made on (`offset_west_min` on the review row).
  *
  * An upload's `clock` describes where the phone is when it is sent. Without stamps, a review
  * answered after a time-zone change but uploaded later, such as offline after a flight or

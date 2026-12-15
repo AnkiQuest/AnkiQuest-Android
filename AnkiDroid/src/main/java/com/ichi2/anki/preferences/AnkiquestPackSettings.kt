@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.ankiquest.AnkiquestPackUpdates
 import org.ankiquest.AnkiquestPacks
 import org.ankiquest.PackRefused
 import org.ankiquest.PackUpdate
@@ -77,7 +78,7 @@ internal class AnkiquestPackSettings(
         fragment.lifecycleScope.launch {
             val message =
                 try {
-                    when (val result = withContext(Dispatchers.IO) { AnkiquestPacks.update(context) }) {
+                    when (val result = withContext(Dispatchers.IO) { AnkiquestPackUpdates.update(context) }) {
                         PackUpdate.UpToDate -> fragment.getString(R.string.ankiquest_packs_up_to_date)
                         is PackUpdate.Updated -> fragment.getString(R.string.ankiquest_packs_downloaded, names(result.ids))
                     }

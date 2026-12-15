@@ -36,6 +36,7 @@ class AnkiquestGreetingTest : RobolectricTest() {
     @Before
     fun prepare() {
         setIntroductionSlidesShown(true)
+        AnkiquestTestPacks.installOfficial(targetContext)
         BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
         AnkiquestGreeting.remember(AnkiquestGreeting.State.PENDING)
     }

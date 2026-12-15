@@ -53,7 +53,6 @@ class AnkiquestLeaderboardActivityTest : RobolectricTest() {
         mockkObject(AnkiquestSocial, AnkiquestHomeData, AnkiquestBoards, HomeAccount.Companion)
         coEvery { AnkiquestSocial.overview(any()) } throws IOException("overview unavailable")
         every { HomeAccount.current(any()) } returns identity
-        coEvery { AnkiquestBoards.hasScopes(any()) } returns false
         coEvery { AnkiquestBoards.leaderboard(identity, any()) } returns AnkiquestBoards.Leaderboard(week)
         coEvery { AnkiquestBoards.weekEnds(identity) } returns NOW + 2 * 24 * 60 * 60 * 1000L
     }

@@ -67,10 +67,7 @@ data class AnkiquestWidgetSettings(
         return "$whose · ${language.getString(label)}"
     }
 
-    /**
-     * The `GET /api/leaderboard` request for a widget with its own standings ([ownBoard]). Servers
-     * without scopes ([AnkiquestBoards.hasScopes]) ignore `scope` and `group` and answer the circle.
-     */
+    /** The `GET /api/leaderboard` request for a widget with its own standings ([ownBoard]). */
     fun leaderboardUrl(account: HomeAccount): HttpUrl =
         account
             .url("api/leaderboard")

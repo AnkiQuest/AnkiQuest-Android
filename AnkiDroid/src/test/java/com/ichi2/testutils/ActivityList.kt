@@ -54,6 +54,7 @@ import org.ankiquest.AnkiquestChallengesActivity
 import org.ankiquest.AnkiquestChangelogActivity
 import org.ankiquest.AnkiquestConquestActivity
 import org.ankiquest.AnkiquestCountdownsActivity
+import org.ankiquest.AnkiquestEcosystemActivity
 import org.ankiquest.AnkiquestFriendsActivity
 import org.ankiquest.AnkiquestGalleryActivity
 import org.ankiquest.AnkiquestHomeActivity
@@ -152,6 +153,7 @@ object ActivityList {
             get(AnkiquestConquestActivity::class.java) { AnkiquestConquestActivity.intent(it, "hill", 1_793_097_000_000L) },
             get(AnkiquestChangelogActivity::class.java),
             get(AnkiquestCountdownsActivity::class.java),
+            get(AnkiquestEcosystemActivity::class.java),
         )
 
     private fun intentForCardTemplateBrowserAppearanceEditor(): Intent {

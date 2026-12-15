@@ -54,6 +54,7 @@ import com.ichi2.utils.Permissions.arePermissionsDefinedInManifest
 import net.ankiweb.rsdroid.BackendException
 import net.ankiweb.rsdroid.exceptions.BackendDeckIsFilteredException
 import net.ankiweb.rsdroid.exceptions.BackendNotFoundException
+import org.ankiquest.Ankiquest
 import org.json.JSONArray
 import org.json.JSONException
 import timber.log.Timber
@@ -1303,6 +1304,7 @@ class CardContentProvider : ContentProvider() {
                     cardToAnswer.timerStarted = TimeManager.time.intTimeMS() - timeTaken
                 }
                 col.sched.answerCard(cardToAnswer, CardAnswer.Rating.forNumber(ease.value - 1))
+                context?.let { Ankiquest.onProviderAnswer(it) }
             }
         } catch (e: RuntimeException) {
             Timber.e(e, "answerCard - RuntimeException on answering card")

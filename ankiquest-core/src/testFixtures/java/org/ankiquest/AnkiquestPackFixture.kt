@@ -2,22 +2,32 @@
 
 package org.ankiquest
 
+import android.content.Context
 import java.io.File
 
 /** Builds a pack library for app tests using the same parser and storage as the app. */
 object AnkiquestPackFixture {
     const val VERSION = PackFormat.VERSION
     const val INDEX = PackFormat.PACK_INDEX
-    const val ASSETS = AnkiquestPacks.ASSETS
+
+    /** Installs [packs] and their [index] in [context]'s application, as a download does. */
+    fun install(
+        context: Context,
+        packs: List<ByteArray>,
+        index: ByteArray,
+    ) {
+        val read = packs.map { AnkiquestPackReader.read(it.inputStream(), PoseNames.builtIn()) }
+        AnkiquestPacks.library(context).installDownloaded(read, index)
+    }
 
     fun library(
         root: File,
-        bundled: List<ByteArray>,
+        packs: List<ByteArray>,
         index: ByteArray? = null,
     ): AnkiquestPackLibrary {
-        val folder = FilePackFolder(File(root, "bundled"))
+        val folder = FilePackFolder(File(root, "downloaded"))
         index?.let(folder::writeIndex)
-        bundled.forEach { folder.install(AnkiquestPackReader.read(it.inputStream(), PoseNames.builtIn())) }
-        return AnkiquestPackLibrary(folder, FilePackFolder(File(root, "downloaded")), FilePackFolder(File(root, "imported")))
+        packs.forEach { folder.install(AnkiquestPackReader.read(it.inputStream(), PoseNames.builtIn())) }
+        return AnkiquestPackLibrary(folder, FilePackFolder(File(root, "imported")))
     }
 }

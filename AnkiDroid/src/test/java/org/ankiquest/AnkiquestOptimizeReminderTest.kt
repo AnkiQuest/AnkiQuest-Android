@@ -22,14 +22,14 @@ import com.ichi2.anki.setIntroductionSlidesShown
 import com.ichi2.testutils.BackupManagerTestUtilities
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
-import org.ankiquest.AnkiquestOptimizeReminder.Event
-import org.ankiquest.AnkiquestOptimizeReminder.Fsrs
-import org.ankiquest.AnkiquestOptimizeReminder.Inputs
-import org.ankiquest.AnkiquestOptimizeReminder.Scheduler
-import org.ankiquest.AnkiquestOptimizeReminder.Since
-import org.ankiquest.AnkiquestOptimizeReminder.State
-import org.ankiquest.AnkiquestOptimizeReminder.Verdict
-import org.ankiquest.AnkiquestOptimizeReminder.Wording
+import org.ankiquest.AnkiquestOptimizeRule.Event
+import org.ankiquest.AnkiquestOptimizeRule.Fsrs
+import org.ankiquest.AnkiquestOptimizeRule.Inputs
+import org.ankiquest.AnkiquestOptimizeRule.Scheduler
+import org.ankiquest.AnkiquestOptimizeRule.Since
+import org.ankiquest.AnkiquestOptimizeRule.State
+import org.ankiquest.AnkiquestOptimizeRule.Verdict
+import org.ankiquest.AnkiquestOptimizeRule.Wording
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Test
@@ -43,10 +43,13 @@ import kotlin.test.assertTrue
 /**
  * Checks [AnkiquestOptimizeReminder] against `tests/fixtures/optimize_reminder.json` from
  * AnkiQuest-Server, which the desktop add-on also follows, and its state against the
- * `optimize_reminder` row of `tests/fixtures/synced_settings.json`.
+ * `optimize_reminder` row of `tests/fixtures/synced_settings.json`. The rule's cases run through
+ * [AnkiquestSharedRules], so they test the shared rules library itself.
  */
 @RunWith(AndroidJUnit4::class)
 class AnkiquestOptimizeReminderTest : RobolectricTest() {
+    private val dayMs = 86_400_000L
+
     private val fixture =
         JSONObject(
             checkNotNull(javaClass.classLoader?.getResource("ankiquest/optimize_reminder.json")) { "missing optimize reminder" }.readText(),
@@ -65,16 +68,6 @@ class AnkiquestOptimizeReminderTest : RobolectricTest() {
     private fun JSONObject.ms(key: String): Long? = if (isNull(key)) null else getLong(key)
 
     private fun state(json: JSONObject): State = AnkiquestOptimizeReminder.decode(json.toString())
-
-    @Test
-    fun `the limits are the shared ones`() {
-        val limits = fixture.getJSONObject("limits")
-        assertEquals(
-            listOf(limits.getInt("days"), limits.getInt("reviews"), limits.getInt("snooze_days")),
-            listOf(AnkiquestOptimizeReminder.DAYS, AnkiquestOptimizeReminder.REVIEWS, AnkiquestOptimizeReminder.SNOOZE_DAYS),
-        )
-        assertEquals(86_400_000L, AnkiquestOptimizeReminder.DAY_MS)
-    }
 
     @Test
     fun `every optimization time`() {
@@ -134,7 +127,7 @@ class AnkiquestOptimizeReminderTest : RobolectricTest() {
                 case.getJSONArray("presets").let { list ->
                     (0 until list.length()).map { Scheduler.valueOf(list.getString(it).uppercase()) }
                 }
-            val inputs = Inputs(case.getLong("now_ms"), case.ms("last_optimized_ms"), case.getInt("reviews_since"), presets, deck = 1)
+            val inputs = Inputs(case.getLong("now_ms"), case.ms("last_optimized_ms"), case.getInt("reviews_since"), presets)
             val found =
                 when (val verdict = AnkiquestOptimizeReminder.verdict(inputs, state(case.getJSONObject("state")))) {
                     is Verdict.Silent -> JSONObject().put("verdict", verdict.quiet.name.lowercase())
@@ -349,7 +342,7 @@ class AnkiquestOptimizeReminderTest : RobolectricTest() {
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
         advanceRobolectricLooperUntil { AnkiquestOptimizeReminder.state() != State.On }
         val snoozed = AnkiquestOptimizeReminder.state() as State.Snoozed
-        val week = AnkiquestOptimizeReminder.SNOOZE_DAYS * AnkiquestOptimizeReminder.DAY_MS
+        val week = fixture.getJSONObject("limits").getInt("snooze_days") * dayMs
         assertTrue(snoozed.untilMs in pressed + week..TimeManager.time.intTimeMS() + week, snoozed.toString())
 
         dialog = show()
@@ -366,9 +359,8 @@ class AnkiquestOptimizeReminderTest : RobolectricTest() {
         val filtered = addDynamicDeck("Filtered Deck 1")
         col.decks.select(filtered)
 
-        val inputs = AnkiquestOptimizeReminder.load(col)
-        assertEquals(spanish, inputs.deck, "the first regular deck in the deck list")
-        assertEquals(col.decks.allConfig().size, inputs.presets.size)
+        assertEquals(spanish, AnkiquestOptimizeReminder.optionsDeck(col), "the first regular deck in the deck list")
+        assertEquals(col.decks.allConfig().size, AnkiquestOptimizeReminder.load(col).presets.size)
         assertEquals(filtered, col.decks.selected(), "the player's selection stays")
     }
 

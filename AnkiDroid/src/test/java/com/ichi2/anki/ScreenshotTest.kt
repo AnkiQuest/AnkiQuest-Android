@@ -24,6 +24,7 @@ import com.ichi2.anki.settings.PrefsRepository
 import com.ichi2.anki.settings.enums.AppTheme
 import com.ichi2.anki.settings.enums.DayTheme
 import com.ichi2.anki.settings.enums.NightTheme
+import org.ankiquest.AnkiquestTestPacks
 import org.ankiquest.heatmap.FixedHeatmapRule
 import org.junit.Before
 import org.junit.Rule
@@ -97,6 +98,8 @@ abstract class ScreenshotTest : RobolectricTest() {
     @Before
     open fun applyGlobalConfig() {
         stabilizeVersionName()
+        // AnkiQuest: plain test pictures, so new art changes no screenshot.
+        AnkiquestTestPacks.installOfficial(targetContext)
         applyDeviceConfig()
         applyThemeConfig()
     }

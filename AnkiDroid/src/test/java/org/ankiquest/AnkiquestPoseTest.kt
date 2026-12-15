@@ -2,47 +2,14 @@
 
 package org.ankiquest
 
-import org.json.JSONObject
 import org.junit.Test
 import kotlin.test.assertEquals
 
 /**
- * Checks [AnkiquestPose] against the pinned AnkiQuest-Art release's `poses.json`, which the
- * server-data fetch copies into the test resources and the desktop add-on also reads from its
- * pinned release.
+ * Checks [AnkiquestPose]'s fallbacks. An installed release's `packs.json` replaces them, so they
+ * need not match the latest Art release.
  */
 class AnkiquestPoseTest {
-    private val fixture =
-        JSONObject(
-            checkNotNull(javaClass.classLoader?.getResource("ankiquest-art/poses.json")) { "missing Art poses" }.readText(),
-        )
-
-    @Test
-    fun `the core poses and fallbacks are the shared ones`() {
-        val core = fixture.getJSONArray("core")
-        val expectedCore = (0 until core.length()).map { core.getString(it) }
-        assertEquals(expectedCore, AnkiquestPose.entries.filter { it.chain().count() == 1 }.map { it.id })
-        assertEquals(expectedCore, AnkiquestPose.entries.filter { it.group == AnkiquestPose.Group.CORE }.map { it.id })
-
-        // Each extension falls back to the fixture's pose, and so does each picture a mood shows.
-        val extensions = fixture.getJSONObject("extensions")
-        val pictures = fixture.getJSONObject("pictures")
-        val expected =
-            extensions.keys().asSequence().associateWith { extensions.getString(it) } +
-                pictures.keys().asSequence().associateWith { pictures.getString(it) }
-        val actual =
-            AnkiquestPose.entries
-                .filter { it.group == AnkiquestPose.Group.EXTENSION || it.group == AnkiquestPose.Group.PICTURE }
-                .mapNotNull { pose ->
-                    pose
-                        .chain()
-                        .drop(1)
-                        .firstOrNull()
-                        ?.let { pose.id to it.id }
-                }.toMap()
-        assertEquals(expected, actual)
-    }
-
     @Test
     fun `every moment picture and launcher icon falls back to a core pose`() {
         for (pose in AnkiquestPose.entries.filter { it.group == AnkiquestPose.Group.PICTURE || it.group == AnkiquestPose.Group.ICON }) {

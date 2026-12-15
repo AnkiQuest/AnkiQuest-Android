@@ -183,7 +183,7 @@ class AnkiquestUnlocksTest : RobolectricTest() {
         val planned = UnlockFixture.objects(fixture.getJSONArray("companions")).filter { it.getString("status") == "planned" }
         for (entry in planned) {
             val choice = Choice(entry.getString("companion"))
-            assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(choice, PackOrigin.BUNDLED, Found.NONE, Choice.AKI), choice.id)
+            assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(choice, PackOrigin.DOWNLOADED, Found.NONE, Choice.AKI), choice.id)
         }
     }
 
@@ -194,8 +194,8 @@ class AnkiquestUnlocksTest : RobolectricTest() {
         assertEquals(Offer.Hidden, AnkiquestUnlocks.offer(mine, PackOrigin.DOWNLOADED, null, Choice.AKI))
     }
 
-    /** Where the test's companions come from: the bundled packs, none for no companion. */
-    private fun origin(choice: Choice): PackOrigin? = if (choice == Choice.NONE) null else PackOrigin.BUNDLED
+    /** Where the test's companions come from: the downloaded packs, none for no companion. */
+    private fun origin(choice: Choice): PackOrigin? = if (choice == Choice.NONE) null else PackOrigin.DOWNLOADED
 
     @Test
     fun `Aki and no companion are always free`() {

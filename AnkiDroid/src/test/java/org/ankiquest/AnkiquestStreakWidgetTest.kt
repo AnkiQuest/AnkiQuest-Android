@@ -3,7 +3,6 @@
 package org.ankiquest
 
 import android.appwidget.AppWidgetManager
-import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
 import android.view.View
@@ -25,6 +24,7 @@ import io.mockk.verify
 import org.ankiquest.ui.R
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -39,6 +39,9 @@ import kotlin.test.assertTrue
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33])
 class AnkiquestStreakWidgetTest : RobolectricTest() {
+    @Before
+    fun installCompanions() = AnkiquestTestPacks.installOfficial(targetContext)
+
     @Test
     fun `the freeze window changes what the widget shows for an unchanged profile`() {
         val now = 60_000L
@@ -484,11 +487,7 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
     }
 
     @Test
-    @Config(qualifiers = "560dpi")
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `every streak pose covers the huge layout on a dense screen`() {
-        val shown = shownPx(AnkiquestStreakWidget.Size.HUGE)
-        // Every pose the big layouts rotate through, as Aki, Ankilope and Bluma's packs draw it.
+    fun `the big layouts rotate through every streak pose`() {
         val poses =
             AnkiquestMood.Mood.entries
                 .flatMap { mood -> listOf(0, 1, 7, 30, 100).flatMap { AnkiquestMood.poses(mood, it) } }
@@ -497,18 +496,6 @@ class AnkiquestStreakWidgetTest : RobolectricTest() {
         // face, and the five fire tiers.
         assertEquals(16, (poses - AnkiquestPose.HURT).size)
         assertContains(poses, AnkiquestPose.HURT)
-        val library = AnkiquestPacks.library(targetContext)
-        for (companion in listOf("aki", "ankilope", "bluma")) {
-            for (pose in poses) {
-                val bytes = assertNotNull(library.picture(companion, pose.id), "$companion ${pose.id}")
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                assertTrue(
-                    minOf(bounds.outWidth, bounds.outHeight) >= shown,
-                    "$companion ${pose.id} is ${bounds.outWidth} px for $shown px",
-                )
-            }
-        }
     }
 
     private companion object {

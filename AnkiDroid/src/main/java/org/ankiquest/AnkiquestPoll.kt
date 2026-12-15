@@ -45,11 +45,17 @@ object AnkiquestPoll {
     internal const val LEGACY_POLL_WORKER = "com.ichi2.anki.ankiquest.AnkiquestPollWorker" // ankiquest-packages: keep
     private const val NOW_NAME = "ankiquestPollNow"
     private const val DAY_END_NAME = "ankiquestPollDayEnd"
+
+    @VisibleForTesting
+    internal const val ANSWERED_NAME = "ankiquestUploadAnswered"
     private const val LAST_SUCCESS = "ankiquestLastSuccessfulPoll"
     private const val UNKNOWN_HOUR = -1
 
     /** How long after a study day ends the day-end poll runs, so the server already answers for the new day. */
     private const val DAY_END_DELAY_MS = 60_000L
+
+    /** How long after another app's last answer its reviews are uploaded, so a batch goes out at once. */
+    private const val ANSWERED_DELAY_MS = 10_000L
 
     internal fun lastSuccessfulPoll(
         prefs: SharedPreferences,
@@ -102,6 +108,22 @@ object AnkiquestPoll {
             dayEndQueued = dayEndsAt
         } catch (e: Exception) {
             Timber.w(e, "ankiquest could not schedule the day-end poll")
+        }
+    }
+
+    /** Uploads soon after another app's answers, each one putting the upload off again. */
+    internal fun uploadAnswered(context: Context) {
+        try {
+            val request =
+                OneTimeWorkRequestBuilder<AnkiquestUploadWorker>()
+                    .setInitialDelay(ANSWERED_DELAY_MS, TimeUnit.MILLISECONDS)
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .build()
+            WorkManager
+                .getInstance(context)
+                .enqueueUniqueWork(ANSWERED_NAME, ExistingWorkPolicy.REPLACE, request)
+        } catch (e: Exception) {
+            Timber.w(e, "ankiquest could not schedule the upload of another app's answers")
         }
     }
 
@@ -289,4 +311,15 @@ open class AnkiquestPollWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = AnkiquestPoll.run(applicationContext)
+}
+
+/** Uploads pending reviews without polling. A failed upload waits for the next poll. */
+class AnkiquestUploadWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        Ankiquest.uploadPending(applicationContext)
+        return Result.success()
+    }
 }

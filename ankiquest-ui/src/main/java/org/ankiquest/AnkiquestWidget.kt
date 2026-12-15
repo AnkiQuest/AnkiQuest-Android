@@ -461,19 +461,11 @@ open class AnkiquestWidget : AppWidgetProvider() {
                 val json = JSONObject(stored)
                 val scope = json.optString("account")
                 if (scope != HomeAccount.current()?.scope) return null
-                val note = OwnNote.entries.firstOrNull { it.name == json.optString("note") }?.text
                 val lock = AnkiquestLock.named(json.optString("lock"))
-                Drawn(json.optJSONArray("board") ?: JSONArray(), json.optLong("at"), json.optBoolean("offline"), note, scope, lock)
+                Drawn(json.optJSONArray("board") ?: JSONArray(), json.optLong("at"), json.optBoolean("offline"), scope = scope, lock = lock)
             } catch (_: JSONException) {
                 null
             }
-        }
-
-        /** Why a widget with its own standings shows none. */
-        private enum class OwnNote(
-            @StringRes val text: Int,
-        ) {
-            GLOBAL_UNAVAILABLE(R.string.ankiquest_widget_global_unavailable),
         }
 
         private fun storeOwnBoard(
@@ -482,7 +474,6 @@ open class AnkiquestWidget : AppWidgetProvider() {
             board: JSONArray,
             at: Long,
             offline: Boolean,
-            note: OwnNote? = null,
             lock: AnkiquestLock? = null,
         ) {
             val value =
@@ -491,19 +482,15 @@ open class AnkiquestWidget : AppWidgetProvider() {
                     .put("board", board)
                     .put("at", at)
                     .put("offline", offline)
-                    .put("note", note?.name ?: "")
                     .put("lock", lock?.name ?: "")
             AnkiquestStore.preferences().edit { putString("$BOARD_KEY:$id", value.toString()) }
         }
 
         /**
          * Fetches the standings of every placed widget that shows one group or everyone, and draws
-         * those widgets. Widgets asking the same thing share one request. A server without
-         * scopes ([AnkiquestBoards.hasScopes]) gets a group's standings from [circle], the
-         * standings every widget shares, by keeping the group's members; it has no global board.
-         * A group the player is no longer in (`403`) shows nobody. When a fetch fails otherwise, the
-         * widget keeps what it showed, marked offline. A group's standings taken from [circle] keep
-         * [circleLock], why the server left others out of it.
+         * those widgets. Widgets asking the same thing share one request. A group the player is no
+         * longer in (`403`) shows nobody. When a fetch fails otherwise, the widget keeps what it
+         * showed, marked offline.
          */
         suspend fun refreshOwnBoards(
             context: Context,
@@ -517,28 +504,12 @@ open class AnkiquestWidget : AppWidgetProvider() {
                     .filter { (_, id) -> settingsOf(id).ownBoard }
             if (placed.isEmpty() || circle == null) return
             val account = HomeAccount.current() ?: return
-            val scoped = fetch { AnkiquestBoards.hasScopes(account, AnkiquestApi.Timeout.STANDARD) }
             val fetched = mutableMapOf<String, Result<AnkiquestBoards.Standings>>()
-            var overview: Result<AnkiquestSocial.Overview>? = null
             for ((style, id) in placed) {
-                val settings = settingsOf(id)
+                val url = settingsOf(id).leaderboardUrl(account)
                 val now = TimeManager.time.intTimeMS()
-                val answer: Result<AnkiquestBoards.Standings>? =
-                    when {
-                        scoped.getOrNull() == true -> {
-                            val url = settings.leaderboardUrl(account)
-                            fetched.getOrPut(url.toString()) { fetch { leaderboard(account, url) } }
-                        }
-                        // Whether there is a global board is unknown while the server cannot be reached.
-                        scoped.isFailure && settings.who == AnkiquestWidgetSettings.Who.GLOBAL -> Result.failure(scoped.exceptionOrNull()!!)
-                        settings.who == AnkiquestWidgetSettings.Who.GROUP -> {
-                            val social = overview ?: fetch { AnkiquestSocial.overview(account) }.also { overview = it }
-                            social.map { AnkiquestBoards.Standings(groupBoard(circle, it, settings.group, account.user), circleLock) }
-                        }
-                        else -> null
-                    }
+                val answer = fetched.getOrPut(url.toString()) { fetch { leaderboard(account, url) } }
                 when {
-                    answer == null -> storeOwnBoard(id, account, JSONArray(), now, offline = false, note = OwnNote.GLOBAL_UNAVAILABLE)
                     answer.isSuccess -> {
                         val standings = answer.getOrThrow()
                         storeOwnBoard(id, account, standings.rows, now, offline = false, lock = standings.lock)
@@ -572,23 +543,6 @@ open class AnkiquestWidget : AppWidgetProvider() {
                 val request = AnkiquestApi.request(url, account.token, account.language).build()
                 AnkiquestApi.call(account, request) { AnkiquestBoards.Standings(AnkiquestApi.jsonArray(it), AnkiquestLock.of(it)) }
             }
-
-        /** The rows of [circle] for [group]'s members and [me], for servers that cannot answer one group. */
-        fun groupBoard(
-            circle: JSONArray,
-            overview: AnkiquestSocial.Overview,
-            group: Long?,
-            me: String,
-        ): JSONArray {
-            val members =
-                overview.groups
-                    .firstOrNull { it.id == group }
-                    ?.members
-                    .orEmpty()
-                    .map { it.user }
-                    .toSet() + me
-            return JSONArray(circle.objects().filter { it.optString("user") in members })
-        }
 
         /** Whether views of a fixed size can grow; launchers before Android 12 keep the layout's sizes. */
         private val boxesGrow get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

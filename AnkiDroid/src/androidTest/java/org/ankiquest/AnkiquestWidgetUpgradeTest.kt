@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.os.Process
+import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
@@ -54,7 +55,10 @@ class AnkiquestWidgetUpgradeTest {
         val key = target.packageName
         when (phase) {
             null -> return
-            "record" -> assertTrue(prefs.edit().putStringSet(key, snapshot).commit())
+            "record" -> {
+                prefs.edit(commit = true) { putStringSet(key, snapshot) }
+                assertEquals(snapshot, prefs.getStringSet(key, null))
+            }
             "verify" -> assertEquals(assertNotNull(prefs.getStringSet(key, null)).toSet(), snapshot.toSet())
             else -> error("Unknown widget upgrade phase: $phase")
         }

@@ -88,8 +88,6 @@ class AnkiquestWidgetLockTest : RobolectricTest() {
                 val body =
                     when {
                         request.path == "/api/leaderboard" -> board
-                        // A server with scopes answers the Global setting with the player's decks.
-                        request.path.startsWith("/api/decks/") -> JSONObject().put(AnkiquestBoards.GLOBAL_SETTING, true)
                         else -> "{}"
                     }
                 val lock = if (uploaded == Uploaded.NOT_YET) mapOf(AnkiquestLock.HEADER to "upload_first") else emptyMap()

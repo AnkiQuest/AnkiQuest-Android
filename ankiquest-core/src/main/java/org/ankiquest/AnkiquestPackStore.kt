@@ -7,8 +7,7 @@ import java.io.IOException
 
 /**
  * One folder of installed packs: `<id>/companion.json` and its pictures per pack, and the release
- * index `packs.json` that came with them. The app's assets and its storage look alike through this,
- * so the library never touches files or assets itself.
+ * index `packs.json` that came with them. The library never touches files itself.
  */
 internal interface PackFolder {
     /** The ids of the packs in this folder. */
@@ -22,10 +21,7 @@ internal interface PackFolder {
 
     /** The release index stored with these packs, or null. */
     fun index(): ByteArray?
-}
 
-/** A [PackFolder] packs can be installed into. */
-internal interface WritablePackFolder : PackFolder {
     /** Installs [pack], replacing a pack with its id; a reader never sees half a pack. */
     fun install(pack: Pack)
 
@@ -36,10 +32,10 @@ internal interface WritablePackFolder : PackFolder {
     fun writeIndex(bytes: ByteArray)
 }
 
-/** A [WritablePackFolder] in the directory [root] of app storage. */
+/** A [PackFolder] in the directory [root] of app storage. */
 internal class FilePackFolder(
     private val root: File,
-) : WritablePackFolder {
+) : PackFolder {
     @Synchronized
     override fun ids(): List<String> =
         root

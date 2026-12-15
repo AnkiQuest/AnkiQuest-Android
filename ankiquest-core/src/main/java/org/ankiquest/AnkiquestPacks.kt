@@ -3,22 +3,16 @@
 package org.ankiquest
 
 import android.content.Context
-import android.content.res.AssetManager
 import androidx.annotation.VisibleForTesting
 import com.ichi2.anki.common.android.ApplicationContextInitializer
-import timber.log.Timber
 import java.io.File
-import java.io.IOException
 
 /**
- * The app's companion packs: the bundled ones in assets, and the downloaded and imported ones in
- * app storage. Everything else asks [library] and [download].
+ * The app's companion packs, downloaded and imported, in app storage; the app ships none.
+ * Everything else asks [library] and [update].
  */
 object AnkiquestPacks {
-    /** Where a release build puts its bundled packs and their index, inside assets. */
-    internal const val ASSETS = "ankiquest/packs"
-
-    /** Where downloaded and imported packs live, inside the app's files. */
+    /** Where the packs live, inside the app's files. */
     private const val STORAGE = "ankiquest/packs"
 
     /**
@@ -47,7 +41,6 @@ object AnkiquestPacks {
             held?.takeIf { it.serves(storage) }?.let { return it.library }
             val library =
                 AnkiquestPackLibrary(
-                    bundled = AssetPackFolder(app.assets, ASSETS),
                     downloaded = FilePackFolder(File(storage, "downloaded")),
                     imported = FilePackFolder(File(storage, "imported")),
                 )
@@ -79,7 +72,7 @@ object AnkiquestPacks {
     /** Whether [id] can name a companion pack. */
     fun validId(id: String): Boolean = PackFormat.validId(id)
 
-    /** Gets the newest official packs on request. */
+    /** Gets the newest official packs. Blocking. */
     fun update(context: Context): PackUpdate = download(context).update()
 
     @Volatile
@@ -93,40 +86,4 @@ object AnkiquestPacks {
             return AnkiquestPackDownload(library(context), GithubPackFetch(AnkiquestHttp.client)).also { download = it }
         }
     }
-}
-
-/** The bundled packs in assets under [root]; empty in a build without them. */
-internal class AssetPackFolder(
-    private val assets: AssetManager,
-    private val root: String,
-) : PackFolder {
-    /** The index names the packs: listing assets answers folders or files depending on the platform. */
-    override fun ids(): List<String> {
-        val bytes = index() ?: return emptyList()
-        return try {
-            PackIndex.parse(bytes.decodeToString()).companions.map { it.id }
-        } catch (e: PackRefused) {
-            Timber.w(e, "AnkiQuest bundled pack index refused")
-            emptyList()
-        }
-    }
-
-    override fun read(
-        id: String,
-        file: String,
-    ): ByteArray? {
-        if (!PackFormat.validId(id) || file.contains('/')) {
-            return null
-        }
-        return open("$root/$id/$file")
-    }
-
-    override fun index(): ByteArray? = open("$root/${PackFormat.RELEASE_INDEX}")
-
-    private fun open(path: String): ByteArray? =
-        try {
-            assets.open(path).use { it.readBytes() }
-        } catch (e: IOException) {
-            null
-        }
 }
