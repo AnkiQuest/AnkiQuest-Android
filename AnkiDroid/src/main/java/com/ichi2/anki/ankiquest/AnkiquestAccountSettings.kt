@@ -18,9 +18,6 @@ import java.io.OutputStream
  * `docs/mobile-api.md`). Every request carries the device token of [HomeAccount].
  */
 internal object AnkiquestAccountSettings {
-    /** The server lets the app link a provider or sign in again in a browser it opens. */
-    const val APP_SIGN_IN = "app_sign_in"
-
     data class Provider(
         val key: String,
         val name: String,
