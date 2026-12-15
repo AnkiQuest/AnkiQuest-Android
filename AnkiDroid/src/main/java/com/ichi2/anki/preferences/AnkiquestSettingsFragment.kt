@@ -51,6 +51,7 @@ import com.ichi2.anki.ankiquest.AnkiquestDeckAdapter
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing
 import com.ichi2.anki.ankiquest.AnkiquestDeckTree
 import com.ichi2.anki.ankiquest.AnkiquestDialogOwner
+import com.ichi2.anki.ankiquest.AnkiquestEcosystemActivity
 import com.ichi2.anki.ankiquest.AnkiquestIcon
 import com.ichi2.anki.ankiquest.AnkiquestNotificationHealth
 import com.ichi2.anki.ankiquest.AnkiquestNotifier
@@ -611,6 +612,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 AnkiquestUpdater.installed() ?: getString(R.string.ankiquest_local_build),
             )
         bindAction(R.string.ankiquest_check_updates_key) { AnkiquestUpdater.checkNow(requireActivity()) }
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_ecosystem_key).setOnPreferenceClickListener {
+            startActivity(AnkiquestEcosystemActivity.intent(requireContext()))
+            true
+        }
         requirePreference<Preference>(AnkiDroidR.string.ankiquest_countdowns_key).setOnPreferenceClickListener {
             startActivity(AnkiquestCountdownsActivity.intent(requireContext()))
             true
