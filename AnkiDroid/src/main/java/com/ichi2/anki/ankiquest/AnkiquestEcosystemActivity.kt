@@ -125,7 +125,9 @@ class AnkiquestEcosystemActivity : AnkiActivity(R.layout.activity_ankiquest_ecos
         lifecycleScope.launch {
             val nightly =
                 try {
-                    nightlies.getOrPut(row.app.id) { AnkiquestEcosystemScreen.fetchNightly(row.app) }
+                    // A failed fetch is not kept, so the next click reads GitHub again.
+                    nightlies[row.app.id]
+                        ?: AnkiquestEcosystemScreen.fetchNightly(row.app)?.also { nightlies[row.app.id] = it }
                         ?: return@launch offerReleases(row, name)
                 } catch (e: CancellationException) {
                     throw e
