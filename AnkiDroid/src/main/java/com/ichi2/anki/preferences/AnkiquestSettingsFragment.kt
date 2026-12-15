@@ -44,8 +44,8 @@ import com.ichi2.anki.ankiquest.AnkiquestAvatars
 import com.ichi2.anki.ankiquest.AnkiquestBoards
 import com.ichi2.anki.ankiquest.AnkiquestChangelogActivity
 import com.ichi2.anki.ankiquest.AnkiquestCommunity
-import com.ichi2.anki.ankiquest.AnkiquestEcosystemActivity
 import com.ichi2.anki.ankiquest.AnkiquestCommunity.Reminders
+import com.ichi2.anki.ankiquest.AnkiquestEcosystemActivity
 import com.ichi2.anki.ankiquest.AnkiquestCompanion
 import com.ichi2.anki.ankiquest.AnkiquestCountdownsActivity
 import com.ichi2.anki.ankiquest.AnkiquestDeckAdapter

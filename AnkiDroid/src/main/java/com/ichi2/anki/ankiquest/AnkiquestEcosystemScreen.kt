@@ -46,8 +46,7 @@ object AnkiquestEcosystemScreen {
     fun displayName(app: AnkiquestEcosystem.App): String = NAMES.getValue(app.id)
 
     /** An absent app is offered its first install, an installed one its nightly update. */
-    fun actionLabel(row: Row): Int =
-        if (row.installed) R.string.ankiquest_ecosystem_update else R.string.ankiquest_ecosystem_install
+    fun actionLabel(row: Row): Int = if (row.installed) R.string.ankiquest_ecosystem_update else R.string.ankiquest_ecosystem_install
 
     /**
      * Reads the app's `nightly` release from [url] (its own by default) and picks the APK for
