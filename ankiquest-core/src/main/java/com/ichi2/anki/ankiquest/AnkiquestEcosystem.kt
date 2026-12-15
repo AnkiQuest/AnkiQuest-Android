@@ -62,19 +62,38 @@ object AnkiquestEcosystem {
      * [abis] the release carries, falling back to the universal APK. A release without
      * any of the app's APKs is not a nightly, so there is nothing to offer: `null`.
      */
-    fun nightly(body: String, abis: List<String>, app: App): Nightly? {
+    fun nightly(
+        body: String,
+        abis: List<String>,
+        app: App,
+    ): Nightly? {
         val release = JSONObject(body)
         val assets = release.optJSONArray("assets") ?: return null
         val byName = (0 until assets.length()).associate { assets.getJSONObject(it).optString("name") to assets.getJSONObject(it) }
 
         val asset =
-            abis.asSequence().map { abi -> "${app.apkPrefix}$abi.apk" }.map { byName[it] }.filterNotNull().firstOrNull()
+            abis
+                .asSequence()
+                .map { abi -> "${app.apkPrefix}$abi.apk" }
+                .map { byName[it] }
+                .filterNotNull()
+                .firstOrNull()
                 ?: byName["${app.apkPrefix}universal.apk"]
                 ?: return null
 
         val name = release.optString("name")
-        val commit = Regex("\\(([^)]+)\\)").find(name)?.groupValues?.get(1)
-        val builtAt = release.optString("body").substringAfter("built ", "").substringBefore(" UTC").ifEmpty { null }?.let { "$it UTC" }
+        val commit =
+            Regex("\\(([^)]+)\\)")
+                .find(name)
+                ?.groupValues
+                ?.get(1)
+        val builtAt =
+            release
+                .optString("body")
+                .substringAfter("built ", "")
+                .substringBefore(" UTC")
+                .ifEmpty { null }
+                ?.let { "$it UTC" }
 
         return Nightly(
             apkUrl = asset.optString("browser_download_url"),
