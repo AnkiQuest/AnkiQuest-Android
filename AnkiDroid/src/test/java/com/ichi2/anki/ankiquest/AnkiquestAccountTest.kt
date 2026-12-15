@@ -157,6 +157,17 @@ class AnkiquestAccountTest : RobolectricTest() {
         }
 
     @Test
+    fun `a failed choice in Friends is retried in place of the sign-up answer`() =
+        runBlocking {
+            AnkiquestProfileChoice.signIn(AnkiquestAccount.Signed(url, "refused", "first-token", AnkiquestAccount.Profile.PUBLIC))
+            val account = checkNotNull(HomeAccount.current())
+            assertFailsWith<AnkiquestHttpException> {
+                AnkiquestProfileChoice.choose(account, AnkiquestSocial.Change.Visibility(false))
+            }
+            assertEquals(AnkiquestAccount.Profile.PRIVATE, AnkiquestProfileChoice.pending(account))
+        }
+
+    @Test
     fun `failed retries keep a public answer until sign-out`() =
         runBlocking {
             val signed = AnkiquestAccount.submit(credentials(user = "refused", create = true, profile = AnkiquestAccount.Profile.PUBLIC))
