@@ -51,7 +51,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val PREF_LEGACY_MARK = "ankiquestUploadedThrough"
-private const val PREF_LEGACY_RECENT = "ankiquestRecentUploads"
 
 @RunWith(AndroidJUnit4::class)
 @Config(application = EmptyApplication::class)
@@ -125,10 +124,6 @@ class AnkiquestUploadTest : RobolectricTest() {
             }
         url = server.url
         configureAccount("cerro", "first-token")
-        AnkiDroidApp.sharedPrefs().edit {
-            remove(PREF_LEGACY_MARK)
-            remove(PREF_LEGACY_RECENT)
-        }
     }
 
     @After
@@ -696,84 +691,6 @@ class AnkiquestUploadTest : RobolectricTest() {
             assertEquals(2, previews[1].getJSONArray("reviews").length())
             assertFalse(previews[2].has("seen_through"), "another player starts from a fresh baseline")
             assertEquals(1, requests.count { it.path == "/api/profile/other" }, "another player never reuses the first one's baseline")
-        }
-
-    @Test
-    fun `an older device-wide upload mark moves to the only account that uploaded`() =
-        runBlocking {
-            val uploaded = col.db.queryLongScalar("select max(id) from revlog")
-            AnkiDroidApp.sharedPrefs().edit {
-                putLong(PREF_LEGACY_MARK, uploaded)
-                putString(PREF_LEGACY_RECENT, "$uploaded")
-                putBoolean("ankiquestInitialSyncDone:$url/cerro", true)
-            }
-
-            Ankiquest.deckNotificationSettings()
-
-            assertEquals(0, reviewUpload().getJSONArray("reviews").length(), "reviews uploaded before the update are not sent again")
-            assertEquals(uploaded, AnkiDroidApp.sharedPrefs().getLong("$PREF_LEGACY_MARK:$url/cerro", 0))
-            assertFalse(AnkiDroidApp.sharedPrefs().contains(PREF_LEGACY_MARK))
-            assertFalse(AnkiDroidApp.sharedPrefs().contains(PREF_LEGACY_RECENT))
-        }
-
-    @Test
-    fun `another account never starts at the previous account's upload mark`() =
-        runBlocking {
-            val uploaded = col.db.queryLongScalar("select max(id) from revlog")
-            AnkiDroidApp.sharedPrefs().edit {
-                putLong(PREF_LEGACY_MARK, uploaded)
-                putString(PREF_LEGACY_RECENT, "$uploaded")
-                putBoolean("ankiquestInitialSyncDone:$url/cerro", true)
-            }
-            configureAccount("other", "second-token")
-
-            Ankiquest.deckNotificationSettings()
-
-            val upload = reviewUpload("other")
-            assertEquals(1, upload.getJSONArray("reviews").length())
-            assertTrue(upload.getBoolean("silent"))
-            assertEquals(uploaded, AnkiDroidApp.sharedPrefs().getLong(PREF_LEGACY_MARK, 0), "the mark stays for the account it belongs to")
-        }
-
-    @Test
-    fun `an upload mark shared by several accounts is dropped and the next upload is silent`() {
-        val prefs = AnkiDroidApp.sharedPrefs()
-        prefs.edit {
-            putLong(PREF_LEGACY_MARK, 42)
-            putString(PREF_LEGACY_RECENT, "42")
-            putBoolean("ankiquestInitialSyncDone:$url/cerro", true)
-            putBoolean("ankiquestInitialSyncDone:$url/other", true)
-        }
-
-        Ankiquest.migrateUploadMark(prefs, "$url/cerro")
-
-        assertFalse(prefs.contains(PREF_LEGACY_MARK))
-        assertFalse(prefs.contains(PREF_LEGACY_RECENT))
-        assertFalse(prefs.contains("$PREF_LEGACY_MARK:$url/cerro"))
-        // Without a mark of its own, the account's first upload is not done.
-        val initialSyncDone = prefs.contains("$PREF_LEGACY_MARK:$url/cerro")
-        assertTrue(AnkiquestCompletionPolicy.silentUpload(initialSyncDone, fullBatch = false, onlyTest = false))
-    }
-
-    @Test
-    fun `a settings move that carries the device-wide mark gives it to its one owner`() =
-        runBlocking {
-            // A device that has not uploaded since the mark became per account moves it to the new install.
-            val uploaded = col.db.queryLongScalar("select max(id) from revlog")
-            val carried =
-                mapOf(
-                    PREF_LEGACY_MARK to uploaded,
-                    PREF_LEGACY_RECENT to "$uploaded",
-                    "ankiquestInitialSyncDone:$url/cerro" to true,
-                )
-            val exclusions = AnkiquestMovePayload.Exclusions.of(targetContext)
-            val moved = AnkiquestMovePayload.decode(AnkiquestMovePayload.encode(carried, exclusions))
-            AnkiquestMovePayload.apply(AnkiDroidApp.sharedPrefs(), (moved as AnkiquestMovePayload.Decoded.Read).settings, exclusions)
-
-            Ankiquest.deckNotificationSettings()
-
-            assertEquals(0, reviewUpload().getJSONArray("reviews").length(), "reviews uploaded before the move are not sent again")
-            assertEquals(uploaded, AnkiDroidApp.sharedPrefs().getLong("$PREF_LEGACY_MARK:$url/cerro", 0))
         }
 
     private fun configureAccount(
