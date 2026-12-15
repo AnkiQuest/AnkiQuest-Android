@@ -282,7 +282,7 @@ class StudyOptionsViewModelTest : JvmTest() {
         }
 
     @Test
-    fun `refreshData - buried siblings are counted`() =
+    fun `refreshData - the new count agrees with the deck list when siblings are buried`() =
         runTest {
             addBasicAndReversedNote("Front", "Back")
             withCol {
@@ -294,8 +294,8 @@ class StudyOptionsViewModelTest : JvmTest() {
             viewModel.refreshData()
 
             val state = assertIs<StudyOptionsState.StudyOptions>(viewModel.state)
-            assertEquals(1, state.data.buriedNew)
             assertEquals(1, state.data.newCardsToday)
+            assertEquals(state.data.newCardsToday, withCol { sched.deckDueTree(decks.current().id)!!.newCount })
         }
 
     @Test

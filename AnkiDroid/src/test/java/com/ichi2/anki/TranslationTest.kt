@@ -206,6 +206,8 @@ class TranslationTest : JvmTest() {
                 "Answer", // CommonString.card_side_answer | TR.browsingAnswer()
                 "Back", // CommonString.back_field_name, CommonString.previewer_back
                 // TR.notetypesBackField()
+                "Calculating…", // CommonString.pref__etc__snackbar__calculating
+                // TR.deckConfigRwkvStatusCalculating()
                 "Cancel", // CommonString.dialog_cancel
                 // TR.actionsCancel()
                 // TR.syncCancelButton()
