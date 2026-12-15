@@ -11,8 +11,7 @@ record = ["./gradlew", ":AnkiDroid:recordRoborazziPlayDebug", "-Pscreenshot", "-
 readme = "docs/graphics/logos/banner_readme.png"
 social = "docs/graphics/logos/social_preview.png"
 
-# The pose master, from the AnkiQuest-Art release that ankiquest-art.json pins,
-# staged at art/ by AnkiQuest/Infra's banner workflow. Shorter than on the
+# The pose master, from the latest Art release, staged at art/ by AnkiQuest/Infra's banner workflow. Shorter than on the
 # other banners, so the phones start below it.
 [companion]
 pose = "art/duo/friends.png"

@@ -63,6 +63,14 @@
         />
 
     <queries>
+        <!-- The companion settings check which of these apps are installed. -->
+        <package android:name="org.ankiquest.hoshi" />
+        <package android:name="org.ankiquest.microreview" />
+        <package android:name="org.ankiquest.ankiblock" />
+        <package android:name="org.ankiquest.wear" />
+        <package android:name="org.ankiquest.garmanki" />
+        <package android:name="org.ankiquest.ankiconnectandroid" />
+        <package android:name="org.ankiquest.ankimcp" />
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
@@ -408,6 +416,11 @@
         <activity
             android:name="com.ichi2.anki.ankiquest.AnkiquestCountdownsActivity"
             android:label="@string/ankiquest_countdowns"
+            android:exported="false"
+            />
+        <activity
+            android:name="com.ichi2.anki.ankiquest.AnkiquestEcosystemActivity"
+            android:label="@string/ankiquest_ecosystem_title"
             android:exported="false"
             />
 
