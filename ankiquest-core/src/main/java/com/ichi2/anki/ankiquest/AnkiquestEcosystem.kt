@@ -40,7 +40,12 @@ object AnkiquestEcosystem {
         val builtAt: String?,
     )
 
-    /** Every companion app, in the order the settings list them. */
+    /**
+     * Every companion app, in the order the settings list them. The nightly asset prefix is
+     * what every adopted repository's release workflow names its APKs after, and the package
+     * name is the repository's release `applicationId`, so a row can tell an install from an
+     * absent app without asking GitHub for it.
+     */
     fun apps(): List<App> =
         listOf(
             App("hoshi", "Hoshi-Reader-Android", "org.ankiquest.hoshi", "AnkiQuest-Hoshi-nightly-"),
