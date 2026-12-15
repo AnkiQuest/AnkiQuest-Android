@@ -2,6 +2,7 @@
 
 package com.ichi2.anki.ankiquest
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -21,8 +22,12 @@ import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.Request
 import timber.log.Timber
 import java.io.File
@@ -30,17 +35,17 @@ import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
 
 /**
  * The companion apps: every adopted app in one list, offered the latest nightly of its
- * repository. None of them updates itself, so Install and Update both fetch the newest
- * nightly and hand it to the package installer; Open is not offered, because the newest
- * nightly is always at least what is installed.
+ * repository. GitHub builds use the package installer. Other builds open the release page.
  */
 class AnkiquestEcosystemActivity : AnkiActivity(R.layout.activity_ankiquest_ecosystem) {
     private lateinit var list: LinearLayout
+    private var installation: Job? = null
+    private var downloadCall: Call? = null
 
     /** One row per app, refreshed on every resume so an install shows up once it is done. */
     private var rows: List<AnkiquestEcosystemScreen.Row> = emptyList()
 
-    /** The nightlies already read this session, so a row does not ask GitHub twice. */
+    /** Metadata for the last nightly offered for each app. */
     private val nightlies = mutableMapOf<String, AnkiquestEcosystem.Nightly?>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,6 +63,16 @@ class AnkiquestEcosystemActivity : AnkiActivity(R.layout.activity_ankiquest_ecos
             insets
         }
         list = findViewById(R.id.aq_ecosystem_list)
+    }
+
+    override fun onDestroy() {
+        cancelInstall()
+        super.onDestroy()
+    }
+
+    private fun cancelInstall() {
+        installation?.cancel()
+        downloadCall?.cancel()
     }
 
     override fun onResume() {
@@ -122,61 +137,93 @@ class AnkiquestEcosystemActivity : AnkiActivity(R.layout.activity_ankiquest_ecos
      */
     private fun install(row: AnkiquestEcosystemScreen.Row) {
         val name = AnkiquestEcosystemScreen.displayName(row.app)
-        lifecycleScope.launch {
-            val nightly =
+        if (installation?.isCompleted == false) {
+            return
+        }
+        if (AnkiquestUpdater.source() != AnkiquestUpdater.Source.GITHUB) {
+            openReleases(row)
+            return
+        }
+        installation =
+            lifecycleScope.launch {
+                val dialog =
+                    AlertDialog
+                        .Builder(this@AnkiquestEcosystemActivity)
+                        .setMessage(getString(R.string.ankiquest_ecosystem_downloading, name))
+                        .setNegativeButton(android.R.string.cancel) { _, _ -> cancelInstall() }
+                        .setOnCancelListener { cancelInstall() }
+                        .show()
                 try {
-                    // A failed fetch is not kept, so the next click reads GitHub again.
-                    nightlies[row.app.id]
-                        ?: AnkiquestEcosystemScreen.fetchNightly(row.app)?.also { nightlies[row.app.id] = it }
-                        ?: return@launch offerReleases(row, name)
+                    val nightly = AnkiquestEcosystemScreen.fetchNightly(row.app) ?: return@launch offerReleases(row, name)
+                    nightlies[row.app.id] = nightly
+                    val call = AnkiquestHttp.client.newCall(Request.Builder().url(nightly.apkUrl).build())
+                    downloadCall = call
+                    val file = withContext(Dispatchers.IO) { download(call, nightly, row.app) }
+                    val uri =
+                        FileProvider.getUriForFile(
+                            this@AnkiquestEcosystemActivity,
+                            AnkiquestGallery.authority(this@AnkiquestEcosystemActivity),
+                            file,
+                        )
+                    startActivity(
+                        Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(uri, "application/vnd.android.package-archive")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Timber.w(e, "ankiquest companion nightly fetch failed")
-                    return@launch offerReleases(row, name)
+                    currentCoroutineContext().ensureActive()
+                    Timber.w(e, "ankiquest companion install failed")
+                    offerReleases(row, name)
+                } finally {
+                    downloadCall = null
+                    dialog.dismiss()
                 }
-            val dialog =
-                AlertDialog
-                    .Builder(this@AnkiquestEcosystemActivity)
-                    .setMessage(getString(R.string.ankiquest_ecosystem_downloading, name))
-                    .setCancelable(false)
-                    .show()
-            try {
-                val file = withContext(Dispatchers.IO) { download(nightly) }
-                val uri =
-                    FileProvider.getUriForFile(
-                        this@AnkiquestEcosystemActivity,
-                        AnkiquestGallery.authority(this@AnkiquestEcosystemActivity),
-                        file,
-                    )
-                startActivity(
-                    Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.w(e, "ankiquest companion install failed")
-                offerReleases(row, name)
-            } finally {
-                dialog.dismiss()
             }
-        }
     }
 
     /** Downloads [nightly] into the cache; the installer copies from there. */
-    private fun download(nightly: AnkiquestEcosystem.Nightly): File {
+    private fun download(
+        call: Call,
+        nightly: AnkiquestEcosystem.Nightly,
+        app: AnkiquestEcosystem.App,
+    ): File {
         val folder = File(cacheDir, "ankiquest").apply { mkdirs() }
-        val file = File(folder, "companion-${nightly.apkName}")
-        val request = Request.Builder().url(nightly.apkUrl).build()
-        AnkiquestHttp.client.newCall(request).execute().use { response ->
-            check(response.isSuccessful) { "download returned ${response.code}" }
-            response.body.byteStream().use { input ->
-                file.outputStream().use { input.copyTo(it) }
+        val file = File.createTempFile("companion-", ".apk", folder)
+        try {
+            call.execute().use { response ->
+                check(response.isSuccessful) { "download returned ${response.code}" }
+                response.body.byteStream().use { input ->
+                    file.outputStream().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var remaining = nightly.apkSize
+                        while (remaining > 0) {
+                            val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+                            check(count > 0) { "incomplete download" }
+                            output.write(buffer, 0, count)
+                            remaining -= count
+                        }
+                        check(input.read() == -1) { "oversized download" }
+                    }
+                }
             }
+            check(packageManager.getPackageArchiveInfo(file.path, 0)?.packageName == app.packageName) {
+                "unexpected companion package"
+            }
+            return file
+        } catch (e: Exception) {
+            file.delete()
+            throw e
         }
-        return file
+    }
+
+    private fun openReleases(row: AnkiquestEcosystemScreen.Row) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, row.app.releasesUrl.toUri()))
+        } catch (e: ActivityNotFoundException) {
+            Timber.w(e, "No browser for companion releases")
+        }
     }
 
     /** The nightly could not be installed: the releases page carries the same APK. */
@@ -188,7 +235,7 @@ class AnkiquestEcosystemActivity : AnkiActivity(R.layout.activity_ankiquest_ecos
             .Builder(this)
             .setMessage(getString(R.string.ankiquest_ecosystem_failed, name))
             .setPositiveButton(R.string.ankiquest_ecosystem_open_releases) { _, _ ->
-                startActivity(Intent(Intent.ACTION_VIEW, row.app.releasesUrl.toUri()))
+                openReleases(row)
             }.setNegativeButton(android.R.string.cancel, null)
             .show()
     }

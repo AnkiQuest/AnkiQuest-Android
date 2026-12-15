@@ -68,6 +68,9 @@ object AnkiquestEcosystem {
         app: App,
     ): Nightly? {
         val release = JSONObject(body)
+        if (release.optString("tag_name") != "nightly") {
+            return null
+        }
         val assets = release.optJSONArray("assets") ?: return null
         val byName = (0 until assets.length()).associate { assets.getJSONObject(it).optString("name") to assets.getJSONObject(it) }
 
@@ -80,6 +83,13 @@ object AnkiquestEcosystem {
                 .firstOrNull()
                 ?: byName["${app.apkPrefix}universal.apk"]
                 ?: return null
+
+        val file = asset.getString("name")
+        val url = "${app.releasesUrl}/download/nightly/$file"
+        val size = asset.optLong("size")
+        if (asset.optString("browser_download_url") != url || size !in 1..Int.MAX_VALUE.toLong()) {
+            return null
+        }
 
         val name = release.optString("name")
         val commit =
@@ -96,9 +106,9 @@ object AnkiquestEcosystem {
                 ?.let { "$it UTC" }
 
         return Nightly(
-            apkUrl = asset.optString("browser_download_url"),
-            apkName = asset.optString("name"),
-            apkSize = asset.optInt("size"),
+            apkUrl = url,
+            apkName = file,
+            apkSize = size.toInt(),
             commit = commit,
             builtAt = builtAt,
         )

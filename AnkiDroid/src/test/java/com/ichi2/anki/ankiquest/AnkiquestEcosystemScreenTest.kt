@@ -28,8 +28,8 @@ class AnkiquestEcosystemScreenTest {
           "name": "Nightly (5756d1b)",
           "body": "Build of 5756d1b26634eaa3efebda89e445b374af4aec74 from master, built 2026-12-09 19:08 UTC.",
           "assets": [
-            {"name": "AnkiQuest-Hoshi-nightly-arm64-v8a.apk", "browser_download_url": "http://example.test/arm64.apk", "size": 100},
-            {"name": "AnkiQuest-Hoshi-nightly-universal.apk", "browser_download_url": "http://example.test/universal.apk", "size": 200}
+            {"name": "AnkiQuest-Hoshi-nightly-arm64-v8a.apk", "browser_download_url": "https://github.com/AnkiQuest/Hoshi-Reader-Android/releases/download/nightly/AnkiQuest-Hoshi-nightly-arm64-v8a.apk", "size": 100},
+            {"name": "AnkiQuest-Hoshi-nightly-universal.apk", "browser_download_url": "https://github.com/AnkiQuest/Hoshi-Reader-Android/releases/download/nightly/AnkiQuest-Hoshi-nightly-universal.apk", "size": 200}
           ]
         }
         """.trimIndent()

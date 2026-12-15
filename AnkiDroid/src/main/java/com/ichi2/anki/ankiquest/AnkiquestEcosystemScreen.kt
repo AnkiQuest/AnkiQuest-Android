@@ -5,6 +5,7 @@ package com.ichi2.anki.ankiquest
 import android.content.Context
 import android.os.Build
 import com.ichi2.anki.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
@@ -58,7 +59,7 @@ object AnkiquestEcosystemScreen {
         url: String = app.nightlyUrl,
     ): AnkiquestEcosystem.Nightly? =
         withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 val request =
                     Request
                         .Builder()
@@ -67,10 +68,14 @@ object AnkiquestEcosystemScreen {
                         .build()
                 AnkiquestHttp.client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
-                        return@runCatching null
+                        return@withContext null
                     }
                     AnkiquestEcosystem.nightly(response.body.string(), abis, app)
                 }
-            }.getOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
         }
 }

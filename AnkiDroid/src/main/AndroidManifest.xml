@@ -63,6 +63,14 @@
         />
 
     <queries>
+        <!-- The companion settings check which of these apps are installed. -->
+        <package android:name="org.ankiquest.hoshi" />
+        <package android:name="org.ankiquest.microreview" />
+        <package android:name="org.ankiquest.ankiblock" />
+        <package android:name="org.ankiquest.wear" />
+        <package android:name="org.ankiquest.garmanki" />
+        <package android:name="org.ankiquest.ankiconnectandroid" />
+        <package android:name="org.ankiquest.ankimcp" />
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>

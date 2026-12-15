@@ -23,9 +23,9 @@ class AnkiquestEcosystemTest {
           "name": "Nightly (5756d1b)",
           "body": "Build of 5756d1b26634eaa3efebda89e445b374af4aec74 from master, built 2026-12-09 19:08 UTC.",
           "assets": [
-            {"name":"AnkiQuest-Hoshi-nightly-arm64-v8a.apk","browser_download_url":"https://example.test/arm64.apk","size":100},
-            {"name":"AnkiQuest-Hoshi-nightly-universal.apk","browser_download_url":"https://example.test/universal.apk","size":200},
-            {"name":"AnkiQuest-Hoshi-nightly-x86_64.apk","browser_download_url":"https://example.test/x86_64.apk","size":300},
+            {"name":"AnkiQuest-Hoshi-nightly-arm64-v8a.apk","browser_download_url":"https://github.com/AnkiQuest/Hoshi-Reader-Android/releases/download/nightly/AnkiQuest-Hoshi-nightly-arm64-v8a.apk","size":100},
+            {"name":"AnkiQuest-Hoshi-nightly-universal.apk","browser_download_url":"https://github.com/AnkiQuest/Hoshi-Reader-Android/releases/download/nightly/AnkiQuest-Hoshi-nightly-universal.apk","size":200},
+            {"name":"AnkiQuest-Hoshi-nightly-x86_64.apk","browser_download_url":"https://github.com/AnkiQuest/Hoshi-Reader-Android/releases/download/nightly/AnkiQuest-Hoshi-nightly-x86_64.apk","size":300},
             {"name":"SHA256SUMS.txt","browser_download_url":"https://example.test/sums.txt","size":400}
           ]
         }
@@ -59,11 +59,17 @@ class AnkiquestEcosystemTest {
     fun `the nightly offers the device's apk, or the universal one`() {
         val app = AnkiquestEcosystem.apps().first { it.id == "hoshi" }
         val arm64 = assertNotNull(AnkiquestEcosystem.nightly(release, listOf("arm64-v8a", "x86"), app))
-        assertEquals("https://example.test/arm64.apk", arm64.apkUrl)
+        assertEquals(
+            "https://github.com/AnkiQuest/Hoshi-Reader-Android/releases/download/nightly/AnkiQuest-Hoshi-nightly-arm64-v8a.apk",
+            arm64.apkUrl,
+        )
         assertEquals("AnkiQuest-Hoshi-nightly-arm64-v8a.apk", arm64.apkName)
         assertEquals(100, arm64.apkSize)
         val universal = assertNotNull(AnkiquestEcosystem.nightly(release, listOf("mips"), app))
-        assertEquals("https://example.test/universal.apk", universal.apkUrl)
+        assertEquals(
+            "https://github.com/AnkiQuest/Hoshi-Reader-Android/releases/download/nightly/AnkiQuest-Hoshi-nightly-universal.apk",
+            universal.apkUrl,
+        )
         assertEquals("AnkiQuest-Hoshi-nightly-universal.apk", universal.apkName)
     }
 
@@ -76,6 +82,21 @@ class AnkiquestEcosystemTest {
                 put("assets", listOf("AnkiQuest-Wear-nightly-universal.apk").map { name -> JSONObject().put("name", name) })
             }
         assertNull(AnkiquestEcosystem.nightly(other.toString(), listOf("arm64-v8a"), app))
+    }
+
+    @Test
+    fun `only the selected app's nightly can supply an apk`() {
+        val app = AnkiquestEcosystem.apps().first()
+        val invalidReleases =
+            listOf(
+                release.replace("github.com", "example.test"),
+                release.replace("/Hoshi-Reader-Android/", "/AnkiBlock/"),
+                release.replace("\"nightly\"", "\"stable\""),
+                release.replace("\"size\":100", "\"size\":0"),
+            )
+        for (invalid in invalidReleases) {
+            assertNull(AnkiquestEcosystem.nightly(invalid, listOf("arm64-v8a"), app))
+        }
     }
 
     @Test
