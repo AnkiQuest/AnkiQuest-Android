@@ -8,9 +8,6 @@ import java.util.concurrent.atomic.AtomicLong
 
 /** Where an installed pack came from (docs/packs.md, "Where packs come from"). */
 enum class PackOrigin {
-    /** In the APK's assets, from the Art release the build pins. */
-    BUNDLED,
-
     /** Downloaded from the latest Art release. */
     DOWNLOADED,
 
@@ -37,14 +34,12 @@ class InstalledPack internal constructor(
 }
 
 /**
- * Every installed companion pack, and which one shows each companion. An official companion (one
- * an Art index lists) shows the bundled or downloaded pack with the higher version; imported packs
- * add companions of their own and never replace an official one.
+ * Every installed companion pack. Downloaded packs show the official companions (those an Art index
+ * lists); imported packs add companions of their own and never replace an official one.
  */
 class AnkiquestPackLibrary internal constructor(
-    private val bundled: PackFolder,
-    private val downloaded: WritablePackFolder,
-    private val imported: WritablePackFolder,
+    private val downloaded: PackFolder,
+    private val imported: PackFolder,
 ) {
     /** How often the installed packs changed; numbers the copies read since, see [InstalledPack.key]. */
     private var copy = copies.incrementAndGet()
@@ -52,7 +47,7 @@ class AnkiquestPackLibrary internal constructor(
     /** What the folders held when last read; null until read or after a change. */
     private var snapshot: Snapshot? = null
 
-    /** The installed packs and the newest index, read together. */
+    /** The installed packs and their index, read together. */
     private class Snapshot(
         val index: PackIndex?,
         val names: PoseNames,
@@ -60,10 +55,10 @@ class AnkiquestPackLibrary internal constructor(
         val imported: List<InstalledPack>,
     )
 
-    /** The newest Art index installed: bundled or downloaded, by release version. */
+    /** The index of the Art release the downloaded packs came from. */
     internal fun index(): PackIndex? = read().index
 
-    /** The names packs may use: the newest index's, else this build's own. */
+    /** The names packs may use: the index's, else this build's own. */
     internal fun names(): PoseNames = read().names
 
     /** Every companion, official ones in the index's order, then imported ones by name. */
@@ -72,7 +67,7 @@ class AnkiquestPackLibrary internal constructor(
     /** The pack that shows companion [id], or null. */
     fun companion(id: String): InstalledPack? = companions().firstOrNull { it.info.id == id }
 
-    /** Ids an imported pack may not use: every companion an index lists or a bundled or downloaded pack has. */
+    /** Ids an imported pack may not use: every companion the index lists or a downloaded pack has. */
     internal fun officialIds(): Set<String> =
         read().let { snapshot ->
             snapshot.official.map { it.info.id }.toSet() +
@@ -158,27 +153,23 @@ class AnkiquestPackLibrary internal constructor(
     private fun read(): Snapshot {
         snapshot?.let { return it }
 
-        // The newer index decides the names and the order of official companions.
-        val index = listOfNotNull(parseIndex(bundled), parseIndex(downloaded)).maxByOrNull { it.version }
+        // The index decides the names and the order of official companions.
+        val index = parseIndex(downloaded)
         val names = index?.names ?: PoseNames.builtIn()
 
-        // Per official id, the higher version of bundled and downloaded; bundled wins a tie.
-        val candidates = packs(bundled, PackOrigin.BUNDLED, names) + packs(downloaded, PackOrigin.DOWNLOADED, names)
-        val best = candidates.groupBy { it.info.id }.mapValues { (_, packs) -> packs.maxWith(newest) }
         val order = index?.companions.orEmpty().map { it.id }
-        val official = best.values.sortedWith(compareBy({ rank(order, it.info.id) }, { it.info.id }))
+        val official =
+            packs(downloaded, PackOrigin.DOWNLOADED, names)
+                .sortedWith(compareBy({ rank(order, it.info.id) }, { it.info.id }))
 
         // Imported packs never shadow an official companion.
-        val reserved = best.keys + order
+        val reserved = official.map { it.info.id } + order
         val imported =
             packs(imported, PackOrigin.IMPORTED, names)
                 .filter { it.info.id !in reserved }
                 .sortedBy { it.info.name.lowercase() }
         return Snapshot(index, names, official, imported).also { snapshot = it }
     }
-
-    /** Higher version first; on a tie the bundled pack, which needs no storage. */
-    private val newest = compareBy<InstalledPack> { it.info.version }.thenBy { it.origin == PackOrigin.BUNDLED }
 
     /** [id]'s place in [order]; ids the index does not list go last. */
     private fun rank(

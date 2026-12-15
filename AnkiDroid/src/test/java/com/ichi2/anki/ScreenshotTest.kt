@@ -20,6 +20,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.checkRoboAccessibility
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider
+import com.ichi2.anki.ankiquest.AnkiquestTestPacks
 import com.ichi2.anki.ankiquest.heatmap.FixedHeatmapRule
 import com.ichi2.anki.settings.PrefsRepository
 import com.ichi2.anki.settings.enums.AppTheme
@@ -97,6 +98,8 @@ abstract class ScreenshotTest : RobolectricTest() {
     @Before
     open fun applyGlobalConfig() {
         stabilizeVersionName()
+        // AnkiQuest: plain test pictures, so new art changes no screenshot.
+        AnkiquestTestPacks.installOfficial(targetContext)
         applyDeviceConfig()
         applyThemeConfig()
     }

@@ -22,6 +22,7 @@ import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.FlashCardsContract
+import com.ichi2.anki.ankiquest.Ankiquest
 import com.ichi2.anki.api.Flag
 import com.ichi2.anki.backend.queryCursor
 import com.ichi2.anki.common.crashreporting.CrashReportService
@@ -1303,6 +1304,7 @@ class CardContentProvider : ContentProvider() {
                     cardToAnswer.timerStarted = TimeManager.time.intTimeMS() - timeTaken
                 }
                 col.sched.answerCard(cardToAnswer, CardAnswer.Rating.forNumber(ease.value - 1))
+                context?.let { Ankiquest.onProviderAnswer(it) }
             }
         } catch (e: RuntimeException) {
             Timber.e(e, "answerCard - RuntimeException on answering card")

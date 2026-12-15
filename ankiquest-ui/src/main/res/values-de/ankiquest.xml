@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="ankiquest_dashboard_title">Rangliste</string>
-    <string name="ankiquest_streak_protection_summary">Standardmäßig an. Wenn der Schutz aktiviert ist, erhältst du für alle drei täglichen Aufgaben einen Serienschutz pro Anki-Tag, bis zu 3. Für jeden Tag ohne Wiederholungen wird automatisch einer verwendet. Beim Ausschalten pausieren Sammeln und Einsatz; gesammelte Schutzmöglichkeiten bleiben erhalten.</string>
+    <string name="ankiquest_streak_protection_summary">Standardmäßig an. Für alle drei täglichen Aufgaben erhältst du einen Serienschutz pro Anki-Tag, bis zu 3. Für jeden Tag ohne Wiederholungen wird automatisch einer verwendet. Beim Ausschalten verschwindet der Serienschutz aus deinem ganzen Verlauf, und die geschützten Tage zählen als verpasst; beim Einschalten kommt er zurück.</string>
     <string name="ankiquest_avatar_title">Profilbild</string>
     <string name="ankiquest_avatar_summary">Wähle ein Bild für dein Profil, die Rangliste und die Widgets.</string>
     <string name="ankiquest_avatar_choose">Bild auswählen</string>
@@ -108,6 +108,8 @@
     <string name="ankiquest_update_later">@string/button_backup_later</string>
     <string name="ankiquest_update_downloading">Wird heruntergeladen… %1$d%%</string>
     <string name="ankiquest_update_failed">Das Update konnte nicht heruntergeladen werden. Es wird später erneut angeboten.</string>
+    <string name="ankiquest_update_ready_title">%1$s heruntergeladen</string>
+    <string name="ankiquest_update_ready_text">Tippe zum Installieren. Deine Sammlung bleibt erhalten.</string>
     <string name="ankiquest_moved_title">AnkiQuest ist in eine neue App umgezogen</string>
     <string name="ankiquest_moved_message">Installiere das neue AnkiQuest von der Release-Seite. Wenn beide Apps denselben AnkiDroid-Ordner nutzen, beende diese App über „Stopp erzwingen“ in den Android-Einstellungen, bevor du die Sammlung in der neuen App öffnest. Bei getrennten Ordnern synchronisiere mit AnkiWeb oder exportiere die Sammlung hier und importiere sie dort.</string>
     <string name="ankiquest_moved_open">Release-Seite öffnen</string>
@@ -155,6 +157,5 @@
     <string name="ankiquest_widget_scale_large">Groß</string>
     <string name="ankiquest_widget_scale_medium">Mittel</string>
     <string name="ankiquest_widget_scale_small">Klein</string>
-    <string name="ankiquest_widget_global_unavailable">Dieser Server hat noch keine globale Rangliste</string>
     <string name="ankiquest_widget_who_global">Global</string>
 </resources>

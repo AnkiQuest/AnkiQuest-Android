@@ -2,14 +2,13 @@
 @file:Suppress("DEPRECATION")
 
 import com.android.build.api.variant.FilterConfiguration.FilterType
-import com.ichi2.anki.gradle.AnkiquestArtTask
 import com.ichi2.anki.gradle.AnkiquestBrandingTask
-import com.ichi2.anki.gradle.BundleAnkiquestPacks
 import com.ichi2.anki.gradle.UpstreamCommit
 import com.ichi2.anki.gradle.VersionCodeTasks
 import com.ichi2.anki.gradle.WriteReleaseMetadata
 import com.ichi2.anki.gradle.addAnkiBackendDependencies
 import com.ichi2.anki.gradle.isCoverageEnabled
+import com.ichi2.anki.gradle.useRulesHostLibrary
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -465,8 +464,11 @@ android {
         // AnkiQuest: the native libraries come stripped from their AARs. Package them as they are,
         // so the APK does not depend on whether the build machine has an NDK to strip with
         // (F-Droid rebuilds releases, docs/fdroid/README.md).
+        // JNA's AAR also carries ABIs the app doesn't build (armeabi, mips, mips64); without the
+        // shared rules' library a device of those would install the universal APK and fail.
         jniLibs {
             keepDebugSymbols += "**/*.so"
+            excludes += listOf("lib/armeabi/**", "lib/mips/**", "lib/mips64/**")
         }
     }
 }
@@ -499,54 +501,9 @@ androidComponents.onVariants { variant ->
     variant.sources.res?.addGeneratedSourceDirectory(ankiquestBranding, AnkiquestBrandingTask::output)
 }
 
-// AnkiQuest: no companion picture is committed. Every build draws its companions from the
-// AnkiQuest-Art release that ankiquest-art.json pins: launcher icon pictures unpacked into generated
-// resources and the companion packs into generated assets. Downloads are checked and cached by
-// SHA-256 in the Gradle user home, or in -PankiquestArtCache=<dir> / ANKIQUEST_ART_CACHE, which CI
-// and the F-Droid recipe fill beforehand.
-val ankiquestArtPin = rootProject.layout.projectDirectory.file("ankiquest-art.json")
-
-// The pictures the launcher icons of src/quest/res draw, as its XML names them.
-val ankiquestLauncherArt =
-    setOf(
-        "aki_face",
-        "aki_icon_happy",
-        "aki_icon_worried",
-        "aki_icon_frozen",
-        "aki_icon_sleepy",
-        "anki_tan_icon",
-        "anki_tan_icon_happy",
-        "anki_tan_icon_worried",
-        "anki_tan_icon_sleepy",
-        "anki_tan_icon_mono",
-        "ankilope_icon",
-        "ankilope_icon_mono",
-        "bluma_icon",
-        "bluma_icon_mono",
-    )
-val ankiquestArtCache =
-    providers
-        .gradleProperty("ankiquestArtCache")
-        .orElse(providers.environmentVariable("ANKIQUEST_ART_CACHE"))
-        .map { rootProject.file(it) }
-        .getOrElse(File(gradle.gradleUserHomeDir, "caches/ankiquest-art"))
-androidComponents.onVariants { variant ->
-    // One task per variant: AGP gives each generated source directory its own output folder.
-    val name = variant.name.replaceFirstChar { it.uppercase() }
-    val art =
-        tasks.register<AnkiquestArtTask>("ankiquestArt$name") {
-            pin.set(ankiquestArtPin)
-            drawables.set(ankiquestLauncherArt)
-            cacheDir.set(ankiquestArtCache)
-        }
-    val packs =
-        tasks.register<BundleAnkiquestPacks>("bundle${name}AnkiquestPacks") {
-            pin.set(ankiquestArtPin)
-            cacheDir.set(ankiquestArtCache)
-        }
-    variant.sources.res?.addGeneratedSourceDirectory(art, AnkiquestArtTask::resDir)
-    variant.sources.assets?.addGeneratedSourceDirectory(packs, BundleAnkiquestPacks::outputDir)
-}
+// AnkiQuest: the shared rules come from :ankiquest-rules; the unit tests load this machine's desktop
+// library from the same release (buildSrc AnkiquestRules.kt).
+useRulesHostLibrary()
 
 androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
     // We want the same version stream for all ABIs in debug but for release we can split them
@@ -972,11 +929,21 @@ dependencies {
     // Backend libraries
     addAnkiBackendDependencies(project)
 
+    // The shared rules, through their bindings. Those call their library through JNA, whose AAR
+    // comes with the module; the unit tests also need the jar, with the desktop JVMs' JNA library.
+    implementation(project(":ankiquest-rules"))
+    testImplementation(libs.jna)
+
     // May need a resolution strategy for support libs to our versions
     implementation(libs.acra.limiter)
     implementation(libs.acra.toast)
     implementation(libs.acra.dialog)
     implementation(libs.acra.http)
+    constraints {
+        implementation(libs.guava) {
+            because("ACRA and Media3 bring a Guava with GHSA-xxph-c9ww-hj94")
+        }
+    }
 
     implementation(libs.commons.compress)
     implementation(libs.commons.io) // FileUtils.contentEquals
