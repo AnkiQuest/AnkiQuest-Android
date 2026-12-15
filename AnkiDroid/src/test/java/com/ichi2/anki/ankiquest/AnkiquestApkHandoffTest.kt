@@ -41,7 +41,7 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
         setupNotificationChannels(targetContext)
         // FileProvider knows no Robolectric cache folder, so the installer intent is stubbed.
         mockkConstructor(ApkDownload::class)
-        every { anyConstructed<ApkDownload>().installIntent(any()) } returns Intent(INSTALL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        every { anyConstructed<ApkDownload>().installIntent(any()) } returns Intent(ACTION_INSTALL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     @After
@@ -55,7 +55,7 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
 
         AnkiquestApkHandoff.open(null, targetContext, ApkDownload(targetContext, APK))
 
-        assertEquals(INSTALL, application.nextStartedActivity?.action)
+        assertEquals(ACTION_INSTALL, application.nextStartedActivity?.action)
     }
 
     @Test
@@ -72,7 +72,7 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
         assertEquals(READY, shown?.text())
 
         returned()
-        assertEquals(INSTALL, application.nextStartedActivity?.action, "the kept APK opens on return")
+        assertEquals(ACTION_INSTALL, application.nextStartedActivity?.action, "the kept APK opens on return")
         assertNull(notification(), "the notification is gone once the installer opened")
     }
 
@@ -92,12 +92,12 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
     @Test
     fun `a failure is told only while the app is away`() {
         away()
-        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(RELEASES))
+        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(ACTION_RELEASES))
 
         assertEquals(FAILED, notification()?.text())
 
         returned()
-        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(RELEASES))
+        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(ACTION_RELEASES))
         assertEquals(FAILED, notification()?.text(), "nothing more is posted while the app is in front")
     }
 
@@ -125,8 +125,8 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
 
     private companion object {
         const val APK = "handoff-test.apk"
-        const val INSTALL = "install"
-        const val RELEASES = "releases"
+        const val ACTION_INSTALL = "install"
+        const val ACTION_RELEASES = "releases"
         const val NAME = "Hoshi"
         const val READY = "ready"
         const val FAILED = "failed"

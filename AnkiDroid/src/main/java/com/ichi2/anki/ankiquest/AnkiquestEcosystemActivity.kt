@@ -308,7 +308,8 @@ class AnkiquestEcosystemActivity : AnkiActivity(R.layout.activity_ankiquest_ecos
         private const val MB = 1024 * 1024
         private const val HALF_MB = MB / 2
 
+        // The release uses a fixed UTC timestamp. date() formats it in the player's language.
         private val BUILT_FORMAT =
-            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
     }
 }
