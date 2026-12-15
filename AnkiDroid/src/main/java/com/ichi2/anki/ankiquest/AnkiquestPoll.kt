@@ -145,6 +145,7 @@ object AnkiquestPoll {
                 Timber.w(e, "ankiquest account check failed")
             }
         }
+        HomeAccount.current(prefs)?.let { AnkiquestProfileChoice.retry(it) }
         Ankiquest.uploadPending(context)
         val configured = Ankiquest.dashboardUrl() != null
         val pollingAccount = HomeAccount.current(prefs)

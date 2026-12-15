@@ -32,19 +32,20 @@ class AnkiquestDisplayNameTest : RobolectricTest() {
                     }
                 }
             server.use {
-                AnkiDroidApp.sharedPrefs().edit {
-                    putString(AnkiquestPreferences.PREF_URL, server.url)
-                    putString(AnkiquestPreferences.PREF_USER, "ana")
-                    putString(AnkiquestPreferences.PREF_TOKEN, "device-token")
-                }
+                val privateProfile = AnkiquestAccount.Profile.PRIVATE
+                AnkiquestProfileChoice.signIn(AnkiquestAccount.Signed(server.url, "ana", "device-token", privateProfile))
                 val original = checkNotNull(HomeAccount.current())
                 val saved = AnkiquestAccountSettings.setUsername(original, "mia", "test password")
                 assertEquals(true, AnkiquestAccountSettings.adoptUsername(original, saved))
                 assertEquals(false, AnkiquestAccountSettings.adoptUsername(original, "stale"))
                 val mia = checkNotNull(HomeAccount.current())
                 assertEquals("mia", mia.user)
+                assertEquals(null, AnkiquestProfileChoice.pending(original))
+                assertEquals(privateProfile, AnkiquestProfileChoice.pending(mia))
                 assertEquals(true, AnkiquestAccountSettings.recoverUsername(mia))
                 assertEquals("zoe", AnkiquestAccountSettings.signInUsername(server.url))
+                assertEquals(null, AnkiquestProfileChoice.pending(mia))
+                assertEquals(privateProfile, AnkiquestProfileChoice.pending(checkNotNull(HomeAccount.current())))
                 assertEquals("device-token", HomeAccount.current()?.token)
                 assertEquals(setOf("Bearer device-token"), server.requests.map { it.authorization }.toSet())
             }

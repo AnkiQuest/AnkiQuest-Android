@@ -213,6 +213,7 @@ internal object AnkiquestAccountSettings {
     ): Boolean {
         if (value == account.user || !usernamePattern.matches(value) || HomeAccount.current()?.scope != account.scope) return false
         AnkiDroidApp.sharedPrefs().edit {
+            AnkiquestProfileChoice.rename(this, account, value)
             putString(AnkiquestPreferences.PREF_USER, value)
             putString(usernameKey(account.server), value)
         }
@@ -303,6 +304,7 @@ internal object AnkiquestAccountSettings {
         if (HomeAccount.current()?.scope != account.scope) return
         AnkiDroidApp.sharedPrefs().edit {
             if (rememberUsername) putString(usernameKey(account.server), account.user) else remove(usernameKey(account.server))
+            AnkiquestProfileChoice.clear(this, account)
             remove(AnkiquestPreferences.PREF_TOKEN)
             remove(AnkiquestPreferences.PREF_USER)
         }
