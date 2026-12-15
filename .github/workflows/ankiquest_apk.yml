@@ -4,7 +4,7 @@ name: ankiquest APK
 # A documentation-only push to master builds no nightly, with paths-ignore: this is not a required
 # check and does not run in the merge queue. GitHub does not apply path filters to tag pushes, so
 # every quest-* tag still builds. The globs are the documentation list of lint.yml's
-# changes job (.github/tests/docs-only.test.cjs); they leave out the release notes in the app's
+# changes job (.github/tests/docs-only.test.ts); they leave out the release notes in the app's
 # assets, which ship in the APK.
 on:
   push:
@@ -116,22 +116,9 @@ jobs:
           done
           cp AnkiDroid/build/outputs/bundle/playRelease/AnkiDroid-play-release.aab AnkiQuest.aab
 
-      # Every APK bundles the packs of the pinned art release.
-      - name: Companion packs
-        run: |
-          sha=$(jq -r '.assets["packs.json"]' ankiquest-art.json)
-          for apk in AnkiQuest*.apk; do
-            packs=$(unzip -Z1 "$apk" | grep -c '^assets/ankiquest/packs/.*/companion\.json$' || true)
-            bundled=$(unzip -p "$apk" assets/ankiquest/packs/packs.json | sha256sum | cut -d ' ' -f 1)
-            if [ "$packs" -eq 0 ] || [ "$bundled" != "$sha" ]; then
-              echo "::error::$apk does not bundle the pinned art release ($packs packs, packs.json $bundled)"
-              exit 1
-            fi
-          done
-
       # F-Droid rebuilds each release from docs/fdroid/recipe.yml and publishes our APK when its
       # rebuild matches it apart from the signature (Binaries in the recipe). The Gradle inputs
-      # are the recipe's (fdroid.test.cjs): no self-updater, universal APK. Package and Sign
+      # are the recipe's (fdroid.test.ts): no self-updater, universal APK. Package and Sign
       # below check and sign it like the GitHub APKs: the AnkiQuest key alone.
       - name: F-Droid APK
         if: startsWith(github.ref, 'refs/tags/quest-')
@@ -141,7 +128,7 @@ jobs:
         run: |
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
           ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true --stacktrace \
-            -Pankiquest=true -PcustomName=AnkiQuest -PankiquestUpdates=none -PankiquestArtCache=ankiquest-art \
+            -Pankiquest=true -PcustomName=AnkiQuest -PankiquestUpdates=none \
             -PankiquestRelease="$RELEASE" -PupstreamCommit="$UPSTREAM"
           cp AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-universal-release.apk fdroid.apk
 
@@ -296,7 +283,10 @@ jobs:
           RELEASE: ${{ steps.release.outputs.number }}
         run: |
           cat AnkiDroid/src/main/assets/ankiquest/release-notes.md downloads.md > notes.md
-          gh release create "$GITHUB_REF_NAME" $(jq -r '.[].name' assets.json) \
+          # The shared rules release the APK was built with; the F-Droid build reads its tag
+          # (docs/ankiquest-server-data.md, "F-Droid").
+          unzip -p AnkiQuest.apk assets/ankiquest/rules-release.json > rules-release.json
+          gh release create "$GITHUB_REF_NAME" $(jq -r '.[].name' assets.json) rules-release.json \
             --title "AnkiQuest $RELEASE" \
             --notes-file notes.md
 

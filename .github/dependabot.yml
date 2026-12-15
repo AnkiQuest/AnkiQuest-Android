@@ -39,6 +39,10 @@ updates:
   - "dependencies"
   allow:
   - dependency-name: "org.ankiquest:*"
+  cooldown:
+    default-days: 7
+    exclude:
+      - "org.ankiquest:*"
   groups:
     backend:
       patterns:
