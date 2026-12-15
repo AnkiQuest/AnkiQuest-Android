@@ -85,8 +85,8 @@ class AnkiquestEcosystemScreenTest {
     fun `the screen fetches the app's nightly from its url`() {
         serve { release }
         val hoshi = AnkiquestEcosystem.apps().first { it.id == "hoshi" }
-        val nightly =
-            runBlocking { AnkiquestEcosystemScreen.fetchNightly(hoshi, abis = listOf("arm64-v8a"), url = "http://127.0.0.1:${server.address.port}/nightly") }
+        val url = "http://127.0.0.1:${server.address.port}/nightly"
+        val nightly = runBlocking { AnkiquestEcosystemScreen.fetchNightly(hoshi, abis = listOf("arm64-v8a"), url = url) }
         assertEquals("AnkiQuest-Hoshi-nightly-arm64-v8a.apk", nightly?.apkName)
         assertEquals("5756d1b", nightly?.commit)
     }
@@ -95,8 +95,8 @@ class AnkiquestEcosystemScreenTest {
     fun `a failed fetch leaves nothing to install`() {
         serve { "not json" }
         val hoshi = AnkiquestEcosystem.apps().first { it.id == "hoshi" }
-        val nightly =
-            runBlocking { AnkiquestEcosystemScreen.fetchNightly(hoshi, abis = listOf("arm64-v8a"), url = "http://127.0.0.1:${server.address.port}/nightly") }
+        val url = "http://127.0.0.1:${server.address.port}/nightly"
+        val nightly = runBlocking { AnkiquestEcosystemScreen.fetchNightly(hoshi, abis = listOf("arm64-v8a"), url = url) }
         assertNull(nightly)
     }
 }

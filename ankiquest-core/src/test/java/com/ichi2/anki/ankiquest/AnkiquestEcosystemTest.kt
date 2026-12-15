@@ -21,12 +21,12 @@ class AnkiquestEcosystemTest {
         {
           "tag_name": "nightly",
           "name": "Nightly (5756d1b)",
-          "body": "Build of 5756d1b26634eaa3efebda89e445b374af4aec74 from master, built 2026-12-09 19:08 UTC. Replaced on every push to master.",
+          "body": "Build of 5756d1b26634eaa3efebda89e445b374af4aec74 from master, built 2026-12-09 19:08 UTC.",
           "assets": [
-            {"name": "AnkiQuest-Hoshi-nightly-arm64-v8a.apk", "browser_download_url": "https://example.test/arm64.apk", "size": 100},
-            {"name": "AnkiQuest-Hoshi-nightly-universal.apk", "browser_download_url": "https://example.test/universal.apk", "size": 200},
-            {"name": "AnkiQuest-Hoshi-nightly-x86_64.apk", "browser_download_url": "https://example.test/x86_64.apk", "size": 300},
-            {"name": "SHA256SUMS.txt", "browser_download_url": "https://example.test/sums.txt", "size": 400}
+            {"name":"AnkiQuest-Hoshi-nightly-arm64-v8a.apk","browser_download_url":"https://example.test/arm64.apk","size":100},
+            {"name":"AnkiQuest-Hoshi-nightly-universal.apk","browser_download_url":"https://example.test/universal.apk","size":200},
+            {"name":"AnkiQuest-Hoshi-nightly-x86_64.apk","browser_download_url":"https://example.test/x86_64.apk","size":300},
+            {"name":"SHA256SUMS.txt","browser_download_url":"https://example.test/sums.txt","size":400}
           ]
         }
         """.trimIndent()
