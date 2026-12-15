@@ -178,6 +178,20 @@ class AnkiquestWidgetTest : RobolectricTest() {
     }
 
     @Test
+    fun `players without xp in the period are left out except the player's own row`() {
+        val board =
+            JSONArray(
+                listOf(
+                    player("away", week = 10, day = 0),
+                    player("me", week = 5, day = 0),
+                    player("busy", week = 7, day = 7),
+                ),
+            )
+        assertEquals(listOf("busy", "me"), AnkiquestWidget.forPeriod(board, "day", me = "me").names())
+        assertEquals(listOf("away", "busy", "me"), AnkiquestWidget.forPeriod(board, "week", me = "me").names())
+    }
+
+    @Test
     fun `selected period determines rendered xp and progress in both widget styles`() {
         val board =
             JSONArray(

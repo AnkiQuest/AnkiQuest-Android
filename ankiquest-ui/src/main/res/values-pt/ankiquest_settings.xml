@@ -38,6 +38,8 @@
     <string name="aq_goal_change">Mudar meta</string>
     <string name="aq_profile_deck_alerts_start">Voltar a receber avisos de baralhos de %1$s</string>
     <string name="aq_profile_freezes_pause">Desativar a proteção da sequência</string>
+    <string name="aq_profile_rest_days">Dias de descanso</string>
+    <string name="aq_profile_rest_days_title">Dias de descanso: até dois por semana</string>
     <string name="aq_profile_freezes_resume">Ativar a proteção da sequência</string>
     <string name="ankiquest_streak_cue_title">Aviso de sequência ao rever</string>
     <string name="ankiquest_show_global_title">Mostrar-me na classificação global</string>

@@ -39,7 +39,7 @@
     <string name="ankiquest_goal_invalid">Choisis un nombre de %1$d à %2$d.</string>
     <string name="ankiquest_goal_estimating">Calcul de ce que cela représente pour ta collection…</string>
     <string name="ankiquest_goal_estimate_failed">Impossible de lire ta collection, donc pas d’estimation.</string>
-    <string name="ankiquest_goal_estimate_off">Sans objectif : chaque révision compte toujours pour ta série.</string>
+    <string name="ankiquest_goal_estimate_off">Sans objectif. Ta série a son propre minimum et continue sans objectif.</string>
     <string name="ankiquest_goal_estimate_cards">Cartes aujourd’hui : %1$d</string>
     <string name="ankiquest_goal_estimate_time">Temps aujourd’hui : %1$s</string>
     <plurals name="ankiquest_goal_estimate_cleared">

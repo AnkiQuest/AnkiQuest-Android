@@ -282,7 +282,7 @@ class AnkiquestWidgetLockTest : RobolectricTest() {
             .put("user", user)
             .put("display", display)
             .put("level", 1)
-            .put("xp", 0)
-            .put("week_xp", 0)
+            .put("xp", 10)
+            .put("week_xp", 10)
             .put("streak", 0)
 }

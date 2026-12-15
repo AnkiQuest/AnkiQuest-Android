@@ -122,11 +122,13 @@ open class AnkiquestWidget : AppWidgetProvider() {
         /**
          * Orders [board] by the XP of [period]. Rows without `periods`, like strangers on the global
          * board, carry the asked period's `xp`; a board whose rows all have a `rank` keeps the
-         * server's order, where the player's own row may come last with its own place.
+         * server's order, where the player's own row may come last with its own place. Players without
+         * XP in the period are left out, except [me].
          */
         fun forPeriod(
             board: JSONArray,
             period: String,
+            me: String? = null,
         ): JSONArray {
             val entries = board.objects()
             val xpOf = { entry: JSONObject ->
@@ -136,6 +138,7 @@ open class AnkiquestWidget : AppWidgetProvider() {
             val ranked = entries.isNotEmpty() && entries.all { it.optInt("rank") > 0 }
             val ordered = JSONArray()
             entries
+                .filter { xpOf(it) > 0 || it.optString("user") == me }
                 .sortedWith(
                     if (ranked) {
                         compareBy { it.optInt("rank") }
@@ -442,7 +445,7 @@ open class AnkiquestWidget : AppWidgetProvider() {
                 } else {
                     shown
                 }
-            val ranked = source.board?.let { forPeriod(withFreshRow(it, source.fetchedAt), settings.period) }
+            val ranked = source.board?.let { forPeriod(withFreshRow(it, source.fetchedAt), settings.period, HomeAccount.current()?.user) }
             val items = collection(context, ranked ?: JSONArray(), style, scale, source.lock)
             val views = layout(context, ranked, source.fetchedAt, source.offline, style, settings, scale, id, source.note, source.lock)
             RemoteViewsCompat.setRemoteAdapter(context, views, id, R.id.ankiquest_widget_list, items)
