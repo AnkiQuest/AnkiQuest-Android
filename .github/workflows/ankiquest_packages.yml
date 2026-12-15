@@ -76,6 +76,27 @@ jobs:
           persist-credentials: false
           ref: 492995ef883d46393e2e8492c2d2b95fc2cdf093
           path: .quest-25
+      # The art-18 download disappeared when the art repository moved. Rebuild the
+      # identical archive from the source pinned by quest-25, using its release tools.
+      - name: Check out the art used by quest-25
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: AnkiQuest/AnkiQuest.github.io
+          ref: 267c027b5ae887d12e8c1709f61aa81bca09c596
+          path: .art-18
+          persist-credentials: false
+      - name: Rebuild and verify the quest-25 drawables
+        run: |
+          pin=.quest-25/ankiquest-art.json
+          commit=$(git -C .art-18 rev-parse HEAD)
+          test "$commit" = "$(jq -er '.commit' "$pin")"
+          digest=$(jq -er '.assets["android-drawables.zip"]' "$pin")
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          out="$RUNNER_TEMP/quest-25-art"
+          (cd .art-18 && sh tools/release/build.sh art-18 "$commit" "$out")
+          cd "$out"
+          echo "$digest  android-drawables.zip" | sha256sum -c -
+          mv android-drawables.zip "$digest"
       - name: Enable the emulator on the hosted runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -93,6 +114,8 @@ jobs:
           mode: restore
           group: emulator
       - name: Build quest-25, the update and the instrumentation APK with one debug key
+        env:
+          ANKIQUEST_ART_CACHE: ${{ runner.temp }}/quest-25-art
         run: |
           echo "org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8" >> "$GRADLE_USER_HOME/gradle.properties"
           (cd .quest-25 && ./gradlew :AnkiDroid:assemblePlayDebug -Pankiquest -PabiFilter=x86_64 -PankiquestRelease=25 --no-configuration-cache)
