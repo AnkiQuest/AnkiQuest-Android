@@ -168,12 +168,29 @@ class AnkiquestAccountTest : RobolectricTest() {
         }
 
     @Test
+    fun `a poll cannot publish a profile made private on another device`() =
+        runBlocking {
+            val public = AnkiquestAccount.Profile.PUBLIC
+            AnkiquestProfileChoice.signIn(AnkiquestAccount.Signed(url, "bo", "first-token", public))
+            val account = checkNotNull(HomeAccount.current())
+            AnkiquestProfileChoice.retry(account)
+            AnkiquestProfileChoice.retry(account, confirmed = AnkiquestAccount.Profile.PRIVATE)
+            assertTrue(received.isEmpty())
+            assertEquals(public, AnkiquestProfileChoice.pending(account))
+
+            AnkiquestProfileChoice.retry(account, confirmed = public)
+            assertTrue(received.single().second.getBoolean("public"))
+            assertEquals(null, AnkiquestProfileChoice.pending(account))
+        }
+
+    @Test
     fun `failed retries keep a public answer until sign-out`() =
         runBlocking {
             val signed = AnkiquestAccount.submit(credentials(user = "refused", create = true, profile = AnkiquestAccount.Profile.PUBLIC))
             AnkiquestProfileChoice.signIn(signed)
             val account = checkNotNull(HomeAccount.current())
-            AnkiquestProfileChoice.retry(account)
+            AnkiquestProfileChoice.retry(account, confirmed = AnkiquestAccount.Profile.PUBLIC)
+            assertEquals(3, received.size)
             assertTrue(received.last().second.getBoolean("public"))
             assertEquals(AnkiquestAccount.Profile.PUBLIC, AnkiquestProfileChoice.pending(account))
             AnkiquestAccountSettings.signOut(account)

@@ -375,14 +375,16 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     }
 
     private fun askProfileRetry(account: HomeAccount) {
-        if (!isAdded || signedIn()?.scope != account.scope || AnkiquestProfileChoice.pending(account) == null) return
+        if (!isAdded || signedIn()?.scope != account.scope) return
+        val choice = AnkiquestProfileChoice.pending(account) ?: return
+        val publish = choice == AnkiquestAccount.Profile.PUBLIC
         AlertDialog
             .Builder(requireContext())
-            .setMessage(R.string.ankiquest_profile_pending)
+            .setMessage(if (publish) R.string.ankiquest_profile_public_pending else R.string.ankiquest_profile_pending)
             .setNegativeButton(R.string.ankiquest_greeting_later, null)
-            .setPositiveButton(R.string.ankiquest_profile_retry) { _, _ ->
+            .setPositiveButton(if (publish) R.string.ankiquest_profile_publish else R.string.ankiquest_profile_retry) { _, _ ->
                 lifecycleScope.launch {
-                    AnkiquestProfileChoice.retry(account)
+                    AnkiquestProfileChoice.retry(account, confirmed = choice)
                     askProfileRetry(account)
                 }
             }.show()

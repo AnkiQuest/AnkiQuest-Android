@@ -257,6 +257,18 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
 
     @Test
     fun `a failed visibility request offers retry without asking for the password again`() {
+        checkProfilePrompt(false, R.string.ankiquest_profile_retry)
+    }
+
+    @Test
+    fun `a public retry tells the player it will make their profile public`() {
+        checkProfilePrompt(true, R.string.ankiquest_profile_publish)
+    }
+
+    private fun checkProfilePrompt(
+        publish: Boolean,
+        action: Int,
+    ) {
         AnkiquestAccountSettings.signOut(assertNotNull(HomeAccount.current()))
         mockkObject(AnkiquestAccount)
         try {
@@ -268,12 +280,13 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             fragment.preference<Preference>(R.string.ankiquest_sign_in_key).performClick()
             val dialog = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
             dialog.findViewById<CheckBox>(R.id.ankiquest_sign_in_create)!!.isChecked = true
+            dialog.findViewById<CheckBox>(R.id.ankiquest_sign_in_public)!!.isChecked = publish
             dialog.findViewById<EditText>(R.id.ankiquest_sign_in_password)!!.setText("long enough pw")
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
             val prompt = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
             assertEquals(
-                targetContext.getString(R.string.ankiquest_profile_retry),
+                targetContext.getString(action),
                 prompt.getButton(AlertDialog.BUTTON_POSITIVE).text.toString(),
             )
             prompt.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()

@@ -41,10 +41,16 @@ internal object AnkiquestProfileChoice {
         return Profile.entries.firstOrNull { it.name == saved }
     }
 
-    suspend fun retry(account: HomeAccount) {
+    // A later choice on another device may have made the profile private.
+    // Only the retry dialog can authorize a public write, for the choice it showed.
+    suspend fun retry(
+        account: HomeAccount,
+        confirmed: Profile? = null,
+    ) {
         writes.withLock {
             if (HomeAccount.current()?.scope != account.scope) return
             val choice = pending(account) ?: return
+            if (choice != (confirmed ?: Profile.PRIVATE)) return
             try {
                 AnkiquestSocial.change(account, AnkiquestSocial.Change.Visibility(choice == Profile.PUBLIC))
             } catch (_: IOException) {
@@ -62,7 +68,7 @@ internal object AnkiquestProfileChoice {
     ): AnkiquestSocial.Overview =
         writes.withLock {
             AnkiquestApi.requireCurrent(account)
-            // Until the server confirms it, this choice is retried in place of the sign-up answer.
+            // Keep the newer choice in place of the sign-up answer until the server confirms it.
             if (pending(account) != null) {
                 val choice = if (change.public) Profile.PUBLIC else Profile.PRIVATE
                 AnkiquestStore.preferences().edit { putString(key(account), choice.name) }

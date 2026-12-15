@@ -3,4 +3,6 @@
 <resources>
     <string name="ankiquest_profile_pending">Du bist angemeldet, aber der Server hat deine Wahl für „Öffentliches Profil“ nicht bestätigt. Dein Profil ist möglicherweise öffentlich. Wir versuchen es automatisch erneut. Du kannst die Einstellung auch unter „Freunde“ ändern.</string>
     <string name="ankiquest_profile_retry">Erneut versuchen</string>
+    <string name="ankiquest_profile_public_pending">Du bist angemeldet, aber der Server hat dein öffentliches Profil nicht bestätigt. Wähle „Öffentlich machen“, um es erneut zu versuchen, oder ändere dein Profil unter „Freunde“.</string>
+    <string name="ankiquest_profile_publish">Öffentlich machen</string>
 </resources>
