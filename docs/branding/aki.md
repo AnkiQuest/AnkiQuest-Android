@@ -15,9 +15,9 @@ beside this document. The artwork ships inside the app and works offline.
 - Existing local notifications, using a monochrome small icon and a sampled
   face bitmap as the large icon.
 
-Aki's pictures (`aki_*` drawables) are not committed: the build unpacks them
-from the `android-drawables.zip` of the AnkiQuest-Art release pinned in
-`ankiquest-art.json`. Their masters are in AnkiQuest-Art.
+Only the launcher icons' pictures (`aki_*` drawables) are committed, in
+`AnkiDroid/src/quest/res/drawable-nodpi/`, copied from the `android-drawables.zip`
+of an Art release. The app downloads every other picture.
 Use welcome for introductions, review for studying, celebrate for confirmed
 completion, streak for today's studying, freeze for confirmed streak
 protection, winner for completed quests or records, and face for compact

@@ -23,6 +23,7 @@ import org.gradle.workers.WorkerExecutor
 import java.io.File
 import java.io.IOException
 import java.net.URI
+import java.security.MessageDigest
 import javax.inject.Inject
 
 /**
@@ -38,7 +39,7 @@ import javax.inject.Inject
  * `-PankiquestRulesDir=<dir>` or `ANKIQUEST_RULES_DIR` takes the assets and their `SHA256SUMS`
  * from a folder, for a release not published yet or one built from source (F-Droid,
  * docs/fdroid/README.md); a folder is trusted as it is, without an attestation. Assets are cached by
- * SHA-256 like the art ([AnkiquestArt]), and only once their attestation verified; offline, a build
+ * SHA-256, and only once their attestation verified; offline, a build
  * uses the newest release it saw before.
  */
 object AnkiquestRules {
@@ -145,7 +146,7 @@ object AnkiquestRules {
         tag: String?,
         cache: File,
         names: List<String>,
-        download: (URI) -> ByteArray = AnkiquestArt::get,
+        download: (URI) -> ByteArray = ::get,
         verify: (bundle: File, digests: Map<String, String>) -> Unit,
     ): Release {
         // The tag: the one asked for, the newest online, or the newest seen before.
@@ -187,12 +188,12 @@ object AnkiquestRules {
         // What the cache has was verified before; the rest is downloaded and checked against the
         // sums, then against the attestation, and only then cached.
         val expected = names.associateWith { listed(sums, chosen, it) }
-        val missing = expected.filterValues { !AnkiquestArt.isCached(cache, it) }
+        val missing = expected.filterValues { !isCached(cache, it) }
         if (missing.isNotEmpty()) {
             val downloaded =
                 missing.mapValues { (name, sha256) ->
                     val bytes = download(URI("$RELEASES/$chosen/$name"))
-                    val actual = AnkiquestArt.sha256(bytes)
+                    val actual = sha256(bytes)
                     if (actual != sha256) {
                         throw GradleException("$name of $chosen has SHA-256 $actual; its $SUMS says $sha256")
                     }
@@ -219,13 +220,26 @@ object AnkiquestRules {
             names.associateWith { name ->
                 val file = folder.resolve(name)
                 val sha256 = listed(sums, label, name)
-                if (!file.isFile || AnkiquestArt.sha256(file.readBytes()) != sha256) {
+                if (!file.isFile || sha256(file.readBytes()) != sha256) {
                     throw GradleException("$name in $folder does not have the SHA-256 its $SUMS lists")
                 }
                 file
             }
         return Release(label, sums, files)
     }
+
+    fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    /** Whether [cache] holds the bytes with SHA-256 [sha256] (one file per asset, named by its hash), undamaged. */
+    private fun isCached(
+        cache: File,
+        sha256: String,
+    ): Boolean {
+        val cached = cache.resolve(sha256)
+        return cached.isFile && sha256(cached.readBytes()) == sha256
+    }
+
+    private fun get(url: URI): ByteArray = url.toURL().openStream().use { it.readBytes() }
 
     /** Writes the bindings into [kotlin], the libraries into [jniLibs] and the record into [assets]. */
     fun stageApp(

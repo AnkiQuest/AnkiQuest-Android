@@ -3,7 +3,6 @@
 package com.ichi2.anki.ankiquest
 
 import android.content.Context
-import android.content.res.AssetManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.RobolectricTest
@@ -31,14 +30,11 @@ class AnkiquestPacksTest : RobolectricTest() {
         AnkiquestPacks.use(null)
     }
 
-    /** An application whose files live in a folder of its own and whose assets hold nothing. */
+    /** An application whose files live in a folder of its own. */
     private fun app(): Context {
         val app = mockk<Context>()
-        val assets = mockk<AssetManager>()
-        every { assets.list(any()) } returns emptyArray()
         every { app.applicationContext } returns app
         every { app.filesDir } returns folder.newFolder()
-        every { app.assets } returns assets
         return app
     }
 

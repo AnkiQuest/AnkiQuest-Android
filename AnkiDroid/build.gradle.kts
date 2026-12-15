@@ -2,9 +2,7 @@
 @file:Suppress("DEPRECATION")
 
 import com.android.build.api.variant.FilterConfiguration.FilterType
-import com.ichi2.anki.gradle.AnkiquestArtTask
 import com.ichi2.anki.gradle.AnkiquestBrandingTask
-import com.ichi2.anki.gradle.BundleAnkiquestPacks
 import com.ichi2.anki.gradle.UpstreamCommit
 import com.ichi2.anki.gradle.VersionCodeTasks
 import com.ichi2.anki.gradle.WriteReleaseMetadata
@@ -501,55 +499,6 @@ val ankiquestBranding =
     }
 androidComponents.onVariants { variant ->
     variant.sources.res?.addGeneratedSourceDirectory(ankiquestBranding, AnkiquestBrandingTask::output)
-}
-
-// AnkiQuest: no companion picture is committed. Every build draws its companions from the
-// AnkiQuest-Art release that ankiquest-art.json pins: launcher icon pictures unpacked into generated
-// resources and the companion packs into generated assets. Downloads are checked and cached by
-// SHA-256 in the Gradle user home, or in -PankiquestArtCache=<dir> / ANKIQUEST_ART_CACHE, which CI
-// and the F-Droid recipe fill beforehand.
-val ankiquestArtPin = rootProject.layout.projectDirectory.file("ankiquest-art.json")
-
-// The pictures the launcher icons of src/quest/res draw, as its XML names them.
-val ankiquestLauncherArt =
-    setOf(
-        "aki_face",
-        "aki_icon_happy",
-        "aki_icon_worried",
-        "aki_icon_frozen",
-        "aki_icon_sleepy",
-        "anki_tan_icon",
-        "anki_tan_icon_happy",
-        "anki_tan_icon_worried",
-        "anki_tan_icon_sleepy",
-        "anki_tan_icon_mono",
-        "ankilope_icon",
-        "ankilope_icon_mono",
-        "bluma_icon",
-        "bluma_icon_mono",
-    )
-val ankiquestArtCache =
-    providers
-        .gradleProperty("ankiquestArtCache")
-        .orElse(providers.environmentVariable("ANKIQUEST_ART_CACHE"))
-        .map { rootProject.file(it) }
-        .getOrElse(File(gradle.gradleUserHomeDir, "caches/ankiquest-art"))
-androidComponents.onVariants { variant ->
-    // One task per variant: AGP gives each generated source directory its own output folder.
-    val name = variant.name.replaceFirstChar { it.uppercase() }
-    val art =
-        tasks.register<AnkiquestArtTask>("ankiquestArt$name") {
-            pin.set(ankiquestArtPin)
-            drawables.set(ankiquestLauncherArt)
-            cacheDir.set(ankiquestArtCache)
-        }
-    val packs =
-        tasks.register<BundleAnkiquestPacks>("bundle${name}AnkiquestPacks") {
-            pin.set(ankiquestArtPin)
-            cacheDir.set(ankiquestArtCache)
-        }
-    variant.sources.res?.addGeneratedSourceDirectory(art, AnkiquestArtTask::resDir)
-    variant.sources.assets?.addGeneratedSourceDirectory(packs, BundleAnkiquestPacks::outputDir)
 }
 
 // AnkiQuest: the shared rules come from :ankiquest-rules; the unit tests load this machine's desktop

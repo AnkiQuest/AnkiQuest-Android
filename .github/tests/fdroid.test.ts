@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
@@ -91,39 +90,4 @@ test("Binaries names the file the step uploads", () => {
 
 test("the fdroid release never becomes the latest release the updater reads", () => {
     assert.ok(step("Publish F-Droid APK").includes("--latest=false"));
-});
-
-// The art the build bundles comes from the Art release ankiquest-art.json pins. F-Droid
-// fetches it in prebuild and checks it against the pin before the build reads it from the cache.
-test("the recipe prefetches every pinned pack and checks its SHA-256", () => {
-    const prebuild = lastBuildList("prebuild");
-    const list = prebuild.find((line) => line.startsWith("sed -n") && line.includes("SHA256SUMS"));
-    assert.ok(list, "the prebuild lists the pinned assets");
-
-    // The listing, run on the pin, names packs.json, every pack and the launcher icons with their hashes.
-    const script = list.match(/^sed -n '([^']*)' \.\.\/ankiquest-art\.json > /);
-    assert.ok(script, list);
-    const listed = execFileSync("sed", ["-n", script[1], path.join(root, "ankiquest-art.json")], { encoding: "utf8" });
-    const pin = JSON.parse(fs.readFileSync(path.join(root, "ankiquest-art.json"), "utf8"));
-    const wanted = Object.entries(pin.assets)
-        .filter(([name]) => /^(packs\.json|pack-[a-z0-9_]+\.zip|android-drawables\.zip)$/.test(name))
-        .map(([name, sha]) => `${sha}  ${name}`);
-    assert.ok(wanted.length > 0);
-    assert.deepEqual(listed.trim().split("\n").sort(), wanted.sort());
-
-    // Each is downloaded from the pinned tag, checked, then stored by hash as the build's cache expects.
-    const steps = prebuild.join("\n");
-    assert.ok(steps.includes("https://github.com/${repo:-AnkiQuest/AnkiQuest-Art}/releases/download/$tag/$name"));
-
-    // The repository is the one the pin names, AnkiQuest/<name> only; a pin naming none means AnkiQuest-Art.
-    const repoScript = steps.match(/repo=\$\(sed -n '([^']*)' \.\.\/ankiquest-art\.json\)/);
-    assert.ok(repoScript, "the prebuild reads the pin's repository");
-    const repository = (text) => execFileSync("sed", ["-n", repoScript[1]], { input: text, encoding: "utf8" }).trim();
-    assert.equal(repository('  "tag": "art-24",\n'), "");
-    assert.equal(repository('  "repository": "AnkiQuest/ankiquest.github.io",\n'), "AnkiQuest/ankiquest.github.io");
-    assert.equal(repository('  "repository": "Evil/x",\n'), "");
-    assert.match(steps, /sha256sum -c SHA256SUMS && while read -r sum name; do mv "\$name" "\$sum"; done/);
-    assert.ok(lastBuildList("gradleprops").includes("ankiquestArtCache=ankiquest-art"));
-    assert.ok(steps.includes("mkdir -p ../ankiquest-art"));
-    assert.deepEqual(lastBuildList("scanignore"), ["ankiquest-art"]);
 });

@@ -24,7 +24,7 @@ class AnkiquestRulesTest {
     private val app = AnkiquestRules.APP_ASSETS
 
     private fun sums(files: Map<String, ByteArray> = assets) =
-        files.entries.joinToString("") { (name, bytes) -> "${AnkiquestArt.sha256(bytes)}  $name\n" }
+        files.entries.joinToString("") { (name, bytes) -> "${AnkiquestRules.sha256(bytes)}  $name\n" }
 
     private val refs =
         """
@@ -142,7 +142,7 @@ class AnkiquestRulesTest {
     @Test
     fun `downloaded assets are cached only once their attestation verifies`() {
         val cache = dir.resolve("cache")
-        val digests = app.associateWith { AnkiquestArt.sha256(it.toByteArray()) }
+        val digests = app.associateWith { AnkiquestRules.sha256(it.toByteArray()) }
 
         refuse = true
         assertThrows<GradleException> { released(null, cache, app, server()::get) }
@@ -192,7 +192,7 @@ class AnkiquestRulesTest {
         }
         val record = assetsDir.resolve(AnkiquestRules.RECORD).readText()
         assertTrue(record.contains("\"tag\": \"rules-10\""), record)
-        assertTrue(record.contains(AnkiquestArt.sha256(AnkiquestRules.BINDINGS.toByteArray())), record)
+        assertTrue(record.contains(AnkiquestRules.sha256(AnkiquestRules.BINDINGS.toByteArray())), record)
         assertTrue(AnkiquestRules.HOSTS.none { record.contains(it.asset) }, record)
     }
 
