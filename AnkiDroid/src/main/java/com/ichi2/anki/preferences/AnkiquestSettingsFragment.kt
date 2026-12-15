@@ -51,6 +51,8 @@ import com.ichi2.anki.ankiquest.AnkiquestDeckAdapter
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing
 import com.ichi2.anki.ankiquest.AnkiquestDeckTree
 import com.ichi2.anki.ankiquest.AnkiquestDialogOwner
+import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule
 import com.ichi2.anki.ankiquest.AnkiquestEcosystemActivity
 import com.ichi2.anki.ankiquest.AnkiquestIcon
 import com.ichi2.anki.ankiquest.AnkiquestNotificationHealth
@@ -634,6 +636,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
         bindRwkv()
         bindOptimizeReminder()
+        bindDonation()
     }
 
     /** The switch is the reminder's off state; turning it on keeps a snooze or dismissal. */
@@ -646,6 +649,30 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 AnkiquestOptimizeReminder.record(event)
                 reminder.isChecked = AnkiquestOptimizeReminder.state() != AnkiquestOptimizeRule.State.Off
             }
+            false
+        }
+    }
+
+    /**
+     * The switch is this device's consent, which never leaves it. Until the app can make the
+     * donation export, it is off, disabled and says why; the prompt asks when the export arrives.
+     */
+    private fun bindDonation() {
+        val donation = requirePreference<SwitchPreferenceCompat>(AnkiDroidR.string.ankiquest_donation_key)
+        val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
+        donation.isChecked = available && AnkiquestDonationPrompt.enrolled()
+        donation.isEnabled = available
+        donation.setSummary(
+            if (available) {
+                AnkiDroidR.string.aq_donation_setting_summary
+            } else {
+                AnkiDroidR.string.aq_donation_setting_unavailable
+            },
+        )
+        donation.setOnPreferenceChangeListener { _, enabled ->
+            val event = if (enabled == true) AnkiquestDonationRule.Event.TURN_ON else AnkiquestDonationRule.Event.TURN_OFF
+            AnkiquestDonationPrompt.record(event)
+            donation.isChecked = AnkiquestDonationPrompt.enrolled()
             false
         }
     }

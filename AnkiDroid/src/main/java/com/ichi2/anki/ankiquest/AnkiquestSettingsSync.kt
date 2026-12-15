@@ -103,7 +103,12 @@ internal object AnkiquestSettingsSync {
             AnkiquestOptimizeRule.State.On,
             Storage.OPTIMIZE_REMINDER,
         ),
-        DONATION_PROMPT("donation_prompt", "ankiquestDonationPrompt", DonationPrompt.Unasked, Storage.DONATION_PROMPT),
+        DONATION_PROMPT(
+            "donation_prompt",
+            AnkiquestDonationPrompt.PREF_PROMPT,
+            AnkiquestDonationRule.Prompt.Unasked,
+            Storage.DONATION_PROMPT,
+        ),
         ;
 
         /** Whether this app can use [value] for this setting. */
@@ -113,7 +118,7 @@ internal object AnkiquestSettingsSync {
                 Storage.NUMBER_TEXT -> value is Int && range?.contains(value) != false
                 Storage.COUNTDOWNS -> value is AnkiquestCountdowns.Countdowns
                 Storage.OPTIMIZE_REMINDER -> value is AnkiquestOptimizeRule.State
-                Storage.DONATION_PROMPT -> value is DonationPrompt
+                Storage.DONATION_PROMPT -> value is AnkiquestDonationRule.Prompt
             }
 
         /** [raw] from JSON as this app keeps it; a value it cannot use stays as it is, so [usable] refuses it. */
@@ -121,7 +126,7 @@ internal object AnkiquestSettingsSync {
             when (storage) {
                 Storage.COUNTDOWNS -> AnkiquestCountdowns.parse(raw) ?: raw
                 Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.parse(raw) ?: raw
-                Storage.DONATION_PROMPT -> DonationPrompt.parse(raw) ?: raw
+                Storage.DONATION_PROMPT -> AnkiquestDonationPrompt.parsePrompt(raw) ?: raw
                 Storage.BOOLEAN, Storage.NUMBER_TEXT -> raw
             }
 
@@ -130,7 +135,7 @@ internal object AnkiquestSettingsSync {
             when (storage) {
                 Storage.COUNTDOWNS -> (value as AnkiquestCountdowns.Countdowns).toJson()
                 Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.encode(value as AnkiquestOptimizeRule.State)
-                Storage.DONATION_PROMPT -> (value as DonationPrompt).toJson()
+                Storage.DONATION_PROMPT -> AnkiquestDonationPrompt.encodePrompt(value as AnkiquestDonationRule.Prompt)
                 Storage.BOOLEAN, Storage.NUMBER_TEXT -> value
             }
 
@@ -143,7 +148,7 @@ internal object AnkiquestSettingsSync {
                         Storage.NUMBER_TEXT -> prefs.getString(pref, null)?.toIntOrNull() ?: default
                         Storage.COUNTDOWNS -> AnkiquestCountdowns.read(prefs)
                         Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.state(prefs)
-                        Storage.DONATION_PROMPT -> DonationPrompt.parse(json(prefs, pref)) ?: default
+                        Storage.DONATION_PROMPT -> AnkiquestDonationPrompt.prompt(prefs)
                     }
                 } catch (_: ClassCastException) {
                     default
@@ -749,40 +754,5 @@ internal object AnkiquestSettingsSync {
             result.put(setting.key, JSONObject().put("value", setting.encode(local.value)).put("at", local.changedAt))
         }
         return result.toString()
-    }
-}
-
-/** Server `DonationPrompt`, the account's preference for when to ask about donating study data. */
-private sealed interface DonationPrompt {
-    data object Unasked : DonationPrompt
-
-    data object NeverAsk : DonationPrompt
-
-    data class AskLater(
-        val untilMs: Long,
-    ) : DonationPrompt
-
-    fun toJson(): JSONObject =
-        when (this) {
-            Unasked -> JSONObject().put("kind", "unasked")
-            NeverAsk -> JSONObject().put("kind", "never_ask")
-            is AskLater -> JSONObject().put("kind", "ask_later").put("until_ms", untilMs)
-        }
-
-    companion object {
-        fun parse(raw: Any?): DonationPrompt? {
-            val json = raw as? JSONObject ?: return null
-            val kind = json.opt("kind") as? String ?: return null
-            return when (kind) {
-                "unasked" -> Unasked.takeIf { json.length() == 1 }
-                "never_ask" -> NeverAsk.takeIf { json.length() == 1 }
-                "ask_later" -> {
-                    val until = json.opt("until_ms")
-                    val milliseconds = (until as? Long) ?: (until as? Int)?.toLong() ?: return null
-                    AskLater(milliseconds).takeIf { json.length() == 2 && milliseconds >= 0 }
-                }
-                else -> null
-            }
-        }
     }
 }

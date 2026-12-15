@@ -30,6 +30,8 @@ import com.ichi2.anki.ankiquest.AnkiquestCompanions
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing.Mode
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing.Setting
+import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule
 import com.ichi2.anki.ankiquest.AnkiquestNotifier
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeReminder
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule
@@ -99,6 +101,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     fun clearMocks() {
         unmockkObject(AnkiquestCommunity, AnkiquestSharing, AnkiquestSubscriptions, AnkiquestPoll, Ankiquest, AnkiquestCompanions)
         unmockkObject(AnkiquestDeckSharing)
+        AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.MISSING
     }
 
     private fun signIn() =
@@ -411,6 +414,38 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
         val reminder = open().switch(AnkiDroidR.string.ankiquest_optimize_reminder_key)
         assertTrue(reminder.isChecked)
         assertEquals(AnkiquestOptimizeRule.State.Snoozed(10), AnkiquestOptimizeReminder.state())
+    }
+
+    @Test
+    fun `the donation switch is off, disabled and says why until the export exists`() {
+        val donation = open().switch(AnkiDroidR.string.ankiquest_donation_key)
+        assertTrue(donation.isVisible)
+        assertFalse(donation.isEnabled)
+        assertFalse(donation.isChecked)
+        assertEquals(
+            targetContext.getString(AnkiDroidR.string.aq_donation_setting_unavailable),
+            donation.summary.toString(),
+        )
+    }
+
+    @Test
+    fun `the donation switch is this device's consent, also after don't ask again`() {
+        AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.AVAILABLE
+        AnkiquestDonationPrompt.record(AnkiquestDonationRule.Event.DONT_ASK_AGAIN)
+
+        val donation = open().switch(AnkiDroidR.string.ankiquest_donation_key)
+        assertTrue(donation.isVisible)
+        assertTrue(donation.isEnabled)
+        assertFalse(donation.isChecked)
+
+        donation.performClick()
+        assertTrue(donation.isChecked)
+        assertEquals(AnkiquestDonationRule.Consent.Enrolled(AnkiquestDonationRule.DISCLOSURE), AnkiquestDonationPrompt.consent())
+        assertTrue(AnkiquestDonationPrompt.uploads(AnkiquestDonationPrompt.consent(), AnkiquestDonationRule.DISCLOSURE))
+
+        donation.performClick()
+        assertFalse(donation.isChecked)
+        assertEquals(AnkiquestDonationRule.Consent.OptedOut, AnkiquestDonationPrompt.consent())
     }
 
     @Test
