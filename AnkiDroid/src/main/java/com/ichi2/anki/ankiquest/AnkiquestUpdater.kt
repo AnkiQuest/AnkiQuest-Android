@@ -2,13 +2,15 @@
 
 package com.ichi2.anki.ankiquest
 
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInfo
 import android.os.Build
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.FileProvider
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
@@ -19,10 +21,13 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.DeckPicker
+import com.ichi2.anki.NotificationChannel
+import com.ichi2.anki.ankiquest.BackgroundWork.Notice
+import com.ichi2.anki.ankiquest.BackgroundWork.Work
 import com.ichi2.anki.ankiquest.ui.R
+import com.ichi2.anki.common.permissions.canPostNotifications
 import com.ichi2.anki.common.time.TimeManager
-import com.ichi2.anki.compat.PackageInfoFlagsCompat
-import com.ichi2.anki.compat.getPackageArchiveInfoCompat
+import com.ichi2.anki.notifications.NotificationId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,9 +38,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
 import timber.log.Timber
-import java.io.File
 import java.lang.ref.WeakReference
-import java.util.concurrent.TimeUnit
 
 /**
  * Offers new AnkiQuest builds from the GitHub releases of the fork.
@@ -106,12 +109,6 @@ object AnkiquestUpdater {
         }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val client =
-        AnkiquestHttp.client
-            .newBuilder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .build()
 
     private val downloadFiles = Any()
     private var state: UpdateState = UpdateState.Idle
@@ -128,7 +125,7 @@ object AnkiquestUpdater {
 
         /** Downloaded while the app was off screen: the installer opens when it comes back. */
         class Downloaded(
-            val file: File,
+            val apk: ApkDownload,
         ) : UpdateState
     }
 
@@ -353,7 +350,7 @@ object AnkiquestUpdater {
     private fun nightly(): Release? {
         val request = Request.Builder().url(NIGHTLY_URL + "nightly.json").build()
         val json =
-            client.newCall(request).execute().use { response ->
+            ApkDownload.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
                 JSONObject(response.body.string())
             }
@@ -395,7 +392,7 @@ object AnkiquestUpdater {
                 .header("Accept", "application/vnd.github+json")
                 .build()
         val json =
-            client.newCall(request).execute().use { response ->
+            ApkDownload.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return null
                 JSONObject(response.body.string())
             }
@@ -426,10 +423,12 @@ object AnkiquestUpdater {
         if (!AnkiquestPostStudyPrompts.ready(activity)) {
             return
         }
+        val downloaded = isDownloaded(apk(activity), release)
+        val title = if (downloaded) R.string.ankiquest_update_ready_title else R.string.ankiquest_update_title
         val dialog =
             AlertDialog
                 .Builder(activity)
-                .setTitle(activity.getString(R.string.ankiquest_update_title, release.name))
+                .setTitle(activity.getString(title, release.name))
                 .setMessage(
                     activity.getString(
                         if (release.nightly) R.string.ankiquest_update_nightly_message else R.string.ankiquest_update_message,
@@ -515,29 +514,31 @@ object AnkiquestUpdater {
         val app = activity.applicationContext
         watchReturn()
 
-        // The service keeps the process running, so leaving the app does not stall the download.
-        AnkiquestUpdateService.start(app, release.name)
+        // Leaving the app does not stall the download.
+        BackgroundWork.start(app, Work.UPDATE, notice(app, release, percent = 0))
         scope.launch {
-            var output: File? = null
+            val apk = apk(app)
             var finish = Finish.CANCELLED
             try {
-                val file = apkFile(app).also { output = it }
-                // The file guard serializes cleanup and the download claim.
-                synchronized(downloadFiles) { deleteDownloads(file) }
-                fetch(release, file) { done ->
-                    synchronized(downloadFiles) { attempt.percent = done }
-                    AnkiquestUpdateService.update(app, release.name, done)
-                    withContext(Dispatchers.Main) {
-                        progress?.update(app.getString(R.string.ankiquest_update_downloading, done))
+                // The player may have put off installing this very release.
+                if (!isDownloaded(apk, release)) {
+                    // The file guard serializes cleanup and the download claim.
+                    synchronized(downloadFiles) { apk.delete() }
+                    apk.fetch(release.apkUrl, release.apkSize) { done ->
+                        synchronized(downloadFiles) { attempt.percent = done }
+                        BackgroundWork.update(app, Work.UPDATE, notice(app, release, done))
+                        withContext(Dispatchers.Main) {
+                            progress?.update(app.getString(R.string.ankiquest_update_downloading, done))
+                        }
                     }
                 }
 
                 // Install only an APK of this package; see classify.
                 finish =
-                    when (classify(app.packageName, archiveInfo(app, file)?.packageName)) {
+                    when (classify(app.packageName, apk.info()?.packageName)) {
                         Download.UNREADABLE -> Finish.FAILED
                         Download.MOVED -> Finish.MOVED
-                        Download.OWN -> install(app, file, release)
+                        Download.OWN -> install(app, apk, release)
                     }
             } catch (e: CancellationException) {
                 throw e
@@ -546,14 +547,14 @@ object AnkiquestUpdater {
                 finish = Finish.FAILED
             } finally {
                 if (finish != Finish.INSTALLING && finish != Finish.WAITING) {
-                    synchronized(downloadFiles) { output?.let(::deleteDownloads) }
+                    synchronized(downloadFiles) { apk.delete() }
                 }
-                AnkiquestUpdateService.stop(app)
+                BackgroundWork.stop(app, Work.UPDATE)
                 withContext(NonCancellable + Dispatchers.Main) {
                     val host = progress?.attached()
                     finishProgress()
                     synchronized(downloadFiles) {
-                        state = output?.takeIf { finish == Finish.WAITING }?.let { UpdateState.Downloaded(it) } ?: UpdateState.Idle
+                        state = if (finish == Finish.WAITING) UpdateState.Downloaded(apk) else UpdateState.Idle
                     }
                     // A dialog waits on its activity; off screen, a notification says it too.
                     if (host != null) {
@@ -581,36 +582,26 @@ object AnkiquestUpdater {
     /** Opens the installer, or leaves it for when the app comes back ([watchReturn]). */
     private suspend fun install(
         app: Context,
-        file: File,
+        apk: ApkDownload,
         release: Release,
     ): Finish =
         withContext(Dispatchers.Main) {
             when (handoff(screen())) {
                 Handoff.OPEN -> {
-                    (progress?.attached() ?: app).startActivity(installIntent(app, file))
+                    (progress?.attached() ?: app).startActivity(apk.installIntent(app))
                     Finish.INSTALLING
                 }
                 Handoff.WAIT -> {
-                    AnkiquestUpdateService.tell(
+                    tell(
                         app,
                         app.getString(R.string.ankiquest_update_ready_title, release.name),
                         app.getString(R.string.ankiquest_update_ready_text),
-                        installIntent(app, file),
+                        apk.installIntent(app),
                     )
                     Finish.WAITING
                 }
             }
         }
-
-    private fun installIntent(
-        app: Context,
-        file: File,
-    ): Intent {
-        val uri = FileProvider.getUriForFile(app, AnkiquestGallery.authority(app), file)
-        return Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
 
     private var watching = false
 
@@ -628,9 +619,9 @@ object AnkiquestUpdater {
                         (state as? UpdateState.Downloaded)?.also { state = UpdateState.Idle }
                     } ?: return@LifecycleEventObserver
                 val app = AnkiDroidApp.instance
-                AnkiquestUpdateService.clear(app)
-                if (waiting.file.exists()) {
-                    app.startActivity(installIntent(app, waiting.file))
+                NotificationManagerCompat.from(app).cancel(NotificationId.ANKIQUEST_UPDATE_DONE)
+                if (waiting.apk.file.exists()) {
+                    app.startActivity(waiting.apk.installIntent(app))
                 }
             },
         )
@@ -644,20 +635,48 @@ object AnkiquestUpdater {
         when (finish) {
             Finish.CANCELLED, Finish.INSTALLING, Finish.WAITING -> return
             Finish.FAILED ->
-                AnkiquestUpdateService.tell(
+                tell(
                     app,
                     app.getString(com.ichi2.anki.R.string.app_name),
                     app.getString(R.string.ankiquest_update_failed),
                     app.packageManager.getLaunchIntentForPackage(app.packageName) ?: return,
                 )
             Finish.MOVED ->
-                AnkiquestUpdateService.tell(
+                tell(
                     app,
                     app.getString(R.string.ankiquest_moved_title),
                     app.getString(R.string.ankiquest_moved_message),
                     Intent(Intent.ACTION_VIEW, RELEASES_URL.toUri()),
                 )
         }
+    }
+
+    /**
+     * Tells the player how a download that ended while the app was off screen went. Tapping
+     * it runs [action]: the installer, or the release page.
+     */
+    @SuppressLint("MissingPermission") // canPostNotifications covers it.
+    private fun tell(
+        context: Context,
+        title: String,
+        text: String,
+        action: Intent,
+    ) {
+        if (!canPostNotifications(context)) {
+            return
+        }
+        val tap = PendingIntent.getActivity(context, 0, action, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val notification =
+            NotificationCompat
+                .Builder(context, NotificationChannel.GENERAL.id)
+                .setSmallIcon(com.ichi2.anki.R.drawable.ic_star_notify)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(tap)
+                .setAutoCancel(true)
+                .build()
+        NotificationManagerCompat.from(context).notify(NotificationId.ANKIQUEST_UPDATE_DONE, notification)
     }
 
     private fun showFinish(
@@ -689,11 +708,29 @@ object AnkiquestUpdater {
         progress = null
     }
 
-    private fun apkFile(context: Context) = File(File(context.cacheDir, "ankiquest").apply { mkdirs() }, "AnkiQuest.apk")
+    private fun apk(context: Context) = ApkDownload(context, UNIVERSAL_APK)
 
-    private fun deleteDownloads(file: File) {
-        file.delete()
-        File(file.path + ".part").delete()
+    /** "<release> available", "Downloading… 42%". */
+    private fun notice(
+        context: Context,
+        release: Release,
+        percent: Int,
+    ) = Notice(
+        title = context.getString(R.string.ankiquest_update_title, release.name),
+        text = context.getString(R.string.ankiquest_update_downloading, percent),
+        percent = percent,
+    )
+
+    /** Whether [apk] already holds [release], downloaded but not installed. */
+    private fun isDownloaded(
+        apk: ApkDownload,
+        release: Release,
+    ): Boolean {
+        if (apk.file.length() != release.apkSize) {
+            return false
+        }
+        val code = apk.info()?.let { PackageInfoCompat.getLongVersionCode(it) } ?: return false
+        return baseCode(code) == if (release.nightly) baseCode(release.versionCode) else stableCode(release.number)
     }
 
     private fun cleanOnce(context: Context) {
@@ -722,68 +759,21 @@ object AnkiquestUpdater {
     internal fun cleanStale(
         context: Context,
         installedCode: Long = BuildConfig.VERSION_CODE.toLong(),
-        versionOf: (File) -> Long? = { archiveVersionCode(context, it) },
+        versionOf: (ApkDownload) -> Long? = { apk -> apk.info()?.let { PackageInfoCompat.getLongVersionCode(it) } },
     ) {
         synchronized(downloadFiles) {
             if (state is UpdateState.Downloading || state is UpdateState.Downloaded) {
                 return
             }
-            val file = apkFile(context)
-            File(file.path + ".part").delete()
-            if (!file.exists()) {
+            val apk = apk(context)
+            apk.deletePartial()
+            if (!apk.file.exists()) {
                 return
             }
-            val downloaded = versionOf(file)
+            val downloaded = versionOf(apk)
             if (downloaded == null || baseCode(downloaded) <= baseCode(installedCode)) {
-                file.delete()
+                apk.delete()
             }
         }
-    }
-
-    private fun archiveVersionCode(
-        context: Context,
-        file: File,
-    ): Long? = archiveInfo(context, file)?.let { PackageInfoCompat.getLongVersionCode(it) }
-
-    private fun archiveInfo(
-        context: Context,
-        file: File,
-    ): PackageInfo? =
-        runCatching {
-            context.packageManager.getPackageArchiveInfoCompat(file.path, PackageInfoFlagsCompat.EMPTY)
-        }.getOrNull()
-
-    private suspend fun fetch(
-        release: Release,
-        file: File,
-        onProgress: suspend (Int) -> Unit,
-    ) {
-        val partial = File(file.path + ".part")
-        client.newCall(Request.Builder().url(release.apkUrl).build()).execute().use { response ->
-            check(response.isSuccessful) { "download returned ${response.code}" }
-            val body = response.body
-            val total = body.contentLength().takeIf { it > 0 } ?: release.apkSize
-            var done = 0L
-            var shown = -1
-            body.byteStream().use { input ->
-                partial.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        done += read
-                        val percent = if (total > 0) (done * 100 / total).toInt() else 0
-                        if (percent != shown) {
-                            shown = percent
-                            onProgress(percent)
-                        }
-                    }
-                }
-            }
-            check(total <= 0 || done == total) { "download incomplete: $done of $total" }
-        }
-        file.delete()
-        check(partial.renameTo(file)) { "cannot move the download into place" }
     }
 }

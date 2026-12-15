@@ -12,6 +12,7 @@ import anki.backend.backendError
 import anki.sync.SyncAuth
 import anki.sync.SyncCollectionResponse
 import com.ichi2.anki.CollectionManager.TR
+import com.ichi2.anki.ankiquest.BackgroundWorkService
 import com.ichi2.anki.common.time.MockTime
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.dialogs.SyncErrorDialog
@@ -40,6 +41,9 @@ import kotlin.test.assertTrue
 class SyncTest : RobolectricTest() {
     private lateinit var syncFailure: BackendSyncException
 
+    /** The service that was started by the time the backend synced. */
+    private var heldForSync: String? = null
+
     @Before
     fun setUpFailingSync() {
         runBlocking { CollectionManager.discardBackend() }
@@ -48,7 +52,10 @@ class SyncTest : RobolectricTest() {
                 override fun syncCollection(
                     auth: SyncAuth,
                     syncMedia: Boolean,
-                ): SyncCollectionResponse = throw syncFailure
+                ): SyncCollectionResponse {
+                    heldForSync = shadowOf(AnkiDroidApp.instance).peekNextStartedService()?.component?.className
+                    throw syncFailure
+                }
             }
         }
     }
@@ -231,6 +238,14 @@ class SyncTest : RobolectricTest() {
             assertEquals("", Prefs.hkey)
             assertEquals("", Prefs.username)
             assertEquals(message, dialog.findViewById<TextView>(android.R.id.message)?.text?.toString())
+        }
+
+    // Without it, Android freezes the app soon after it leaves the screen, and the sync stalls.
+    @Test
+    fun `a sync the user starts keeps the app running`() =
+        deckPicker {
+            failSync(BackendSyncException(backendError { message = "offline" }))
+            assertEquals(BackgroundWorkService::class.java.name, heldForSync)
         }
 
     private fun DeckPicker.failSync(exception: BackendSyncException): AlertDialog {

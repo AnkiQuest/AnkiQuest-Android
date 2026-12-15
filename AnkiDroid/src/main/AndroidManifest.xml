@@ -508,9 +508,9 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
-        <!-- Keeps the app running while the backend replays the review history for RWKV -->
+        <!-- Keeps the app running off screen during a sync, an update download or an RWKV replay -->
         <service
-            android:name="com.ichi2.anki.ankiquest.RwkvRebuildService"
+            android:name="com.ichi2.anki.ankiquest.BackgroundWorkService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <service
