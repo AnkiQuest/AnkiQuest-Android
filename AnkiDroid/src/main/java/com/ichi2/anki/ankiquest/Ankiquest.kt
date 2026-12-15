@@ -253,6 +253,17 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
         launchRefresh(showFeedback = reviewing)
     }
 
+    /**
+     * Another app, such as a watch companion, answered a card through the content provider. No
+     * reviewer reports that answer, so this keeps its time zone and uploads it soon.
+     */
+    fun onProviderAnswer(context: Context) {
+        val account = HomeAccount.current() ?: return
+        if (account.token.isEmpty()) return
+        scope.launch { recordAnswers() }
+        AnkiquestPoll.uploadAnswered(context)
+    }
+
     /** Remembers the time zone of the answers just made here, before they are uploaded. */
     private suspend fun recordAnswers() {
         try {
