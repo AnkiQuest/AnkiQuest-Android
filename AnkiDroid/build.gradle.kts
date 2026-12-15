@@ -939,6 +939,11 @@ dependencies {
     implementation(libs.acra.toast)
     implementation(libs.acra.dialog)
     implementation(libs.acra.http)
+    constraints {
+        implementation(libs.guava) {
+            because("ACRA and Media3 bring a Guava with GHSA-xxph-c9ww-hj94")
+        }
+    }
 
     implementation(libs.commons.compress)
     implementation(libs.commons.io) // FileUtils.contentEquals
