@@ -71,6 +71,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
 
     /** Whether the server offers two-factor authentication; false until known. */
     private var twoFactor = false
+    private var canRename = false
     private var displayName: String? = null
     private var nameEditor: AlertDialog? = null
     private var status: String? = null
@@ -94,9 +95,13 @@ class AnkiquestSignInFragment : SettingsFragment() {
             refresh()
             true
         }
+        requirePreference<Preference>(R.string.ankiquest_change_username_key).setOnPreferenceClickListener {
+            if (canRename) startRename()
+            true
+        }
         requirePreference<Preference>(R.string.ankiquest_display_name_key).setOnPreferenceClickListener {
             val account = current() ?: return@setOnPreferenceClickListener true
-            displayName?.let { showDisplayName(account, it) }
+            displayName?.let { editName(account, it) }
             true
         }
         requirePreference<Preference>(R.string.ankiquest_password_key).setOnPreferenceClickListener {
@@ -265,6 +270,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
         devices = null
         twoFactor = false
         displayName = null
+        canRename = false
         if (account == null) {
             status = getString(R.string.ankiquest_account_configure)
             render()
@@ -284,6 +290,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
                 if (request != generation || !isAdded || current()?.scope != account.scope) return@launch
                 methods = loaded
                 devices = signedIn
+                canRename = loaded.account && AnkiquestAccountSettings.USERNAME_CHANGE in offered
                 twoFactor = AnkiquestAccount.TWO_FACTOR in offered
                 status = null
                 if (loaded.account && AnkiquestAccountSettings.DISPLAY_NAME in offered) {
@@ -339,6 +346,11 @@ class AnkiquestSignInFragment : SettingsFragment() {
         }
         // Only a signed-in account stores reviews on the server.
         requirePreference<Preference>(R.string.ankiquest_upload_all_key).isVisible = current() != null
+        requirePreference<Preference>(R.string.ankiquest_change_username_key).apply {
+            isVisible = canRename
+            isEnabled = !busy
+            summary = current()?.user
+        }
         requirePreference<Preference>(R.string.ankiquest_display_name_key).apply {
             isVisible = displayName != null
             isEnabled = !busy
@@ -527,25 +539,51 @@ class AnkiquestSignInFragment : SettingsFragment() {
         return true
     }
 
-    private fun showDisplayName(
+    private fun startRename() {
+        act { account ->
+            val summary = AnkiquestAccountSettings.summary(account)
+            if (!isAdded || current()?.scope != account.scope) return@act
+            if (!summary.password && (summary.confirmedUntil ?: 0) <= TimeManager.time.intTimeMS()) {
+                reauthenticate(::startRename)
+            } else {
+                editName(account, account.user, summary)
+            }
+        }
+    }
+
+    private fun editName(
         account: HomeAccount,
         original: String,
+        rename: Summary? = null,
     ) {
         val context = requireContext()
+        val title = if (rename != null) R.string.ankiquest_change_username_title else R.string.ankiquest_display_name_title
         val field =
             EditText(context).apply {
                 setSingleLine()
                 setText(original)
                 selectAll()
-                setHint(R.string.ankiquest_display_name_title)
+                setHint(title)
             }
-        val hint = TextView(context).apply { setText(R.string.ankiquest_display_name_hint) }
+        val hint =
+            TextView(context).apply {
+                setText(if (rename != null) R.string.ankiquest_change_username_hint else R.string.ankiquest_display_name_hint)
+            }
+        val password =
+            if (rename?.password == true) {
+                EditText(context).apply {
+                    setHint(R.string.ankiquest_password_title)
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                }
+            } else {
+                null
+            }
         val message = TextView(context)
         val dialog =
             AlertDialog
                 .Builder(context)
-                .setTitle(R.string.ankiquest_display_name_title)
-                .setView(column(field, hint, message))
+                .setTitle(title)
+                .setView(column(*listOfNotNull(field, hint, password, message).toTypedArray()))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(CommonString.save, null)
                 .show()
@@ -553,12 +591,18 @@ class AnkiquestSignInFragment : SettingsFragment() {
         dialog.setOnDismissListener { if (nameEditor === dialog) nameEditor = null }
         val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         save.setOnClickListener {
-            val value = field.text.toString().trim()
+            val typed = field.text.toString().trim()
+            val value = if (rename == null) typed else typed.lowercase()
+            val secret = password?.text?.toString()
+            if (password != null && password.text.isEmpty()) {
+                password.requestFocus()
+                return@setOnClickListener
+            }
             if (current()?.scope != account.scope || value == original) {
                 dialog.dismiss()
                 return@setOnClickListener
             }
-            if (value.codePointCount(0, value.length) > MAX_DISPLAY_NAME || value.any(Char::isISOControl)) {
+            if (rename == null && (value.codePointCount(0, value.length) > MAX_DISPLAY_NAME || value.any(Char::isISOControl))) {
                 message.setText(R.string.ankiquest_display_name_invalid)
                 return@setOnClickListener
             }
@@ -569,15 +613,26 @@ class AnkiquestSignInFragment : SettingsFragment() {
             render()
             lifecycleScope.launch {
                 try {
-                    val confirmed = AnkiquestAccountSettings.setDisplayName(account, value)
-                    if (!isAdded || current()?.scope != account.scope) return@launch
-                    displayName = confirmed
+                    password?.text?.clear()
+                    if (rename == null) {
+                        val confirmed = AnkiquestAccountSettings.setDisplayName(account, value)
+                        if (!isAdded || current()?.scope != account.scope) return@launch
+                        displayName = confirmed
+                    } else {
+                        val confirmed = AnkiquestAccountSettings.setUsername(account, value, secret)
+                        if (!AnkiquestAccountSettings.adoptUsername(account, confirmed) || !isAdded) return@launch
+                    }
                     dialog.dismiss()
                     AnkiquestPoll.refreshNow(requireContext())
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     if (!isAdded || current()?.scope != account.scope) return@launch
+                    if (rename != null && e is AnkiquestHttpException && e.reauth) {
+                        dialog.dismiss()
+                        reauthenticate(::startRename)
+                        return@launch
+                    }
                     save.isEnabled = true
                     field.isEnabled = true
                     if (dialog.isShowing) message.text = failure(e) else alert(failure(e))

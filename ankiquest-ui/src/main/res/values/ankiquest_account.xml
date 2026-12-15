@@ -68,6 +68,9 @@
     <string name="ankiquest_delete_done">Your account was deleted and this device is signed out.</string>
     <string name="ankiquest_password_prompt_body">You sign in with a token only. Set a password so you can still sign in on a new device or if the token stops working.</string>
     <string name="ankiquest_display_name_key" translatable="false">ankiquestDisplayName</string>
+    <string name="ankiquest_change_username_key" translatable="false">ankiquestChangeUsername</string>
+    <string name="ankiquest_change_username_title">Change username</string>
+    <string name="ankiquest_change_username_hint">You can change your username once every 30 days. Your old name stays reserved and old links stop working.</string>
     <string name="ankiquest_display_name_title">Display name</string>
     <string name="ankiquest_display_name_hint">Up to 40 characters. Leave blank to use your username.</string>
     <string name="ankiquest_display_name_invalid">Use at most 40 characters without control characters.</string>

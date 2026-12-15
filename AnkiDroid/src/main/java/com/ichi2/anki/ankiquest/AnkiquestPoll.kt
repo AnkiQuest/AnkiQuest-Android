@@ -108,8 +108,20 @@ object AnkiquestPoll {
      * Optional pictures come after the inbox, so unavailable photos cannot delay messages.
      */
     suspend fun run(context: Context): Result {
-        Ankiquest.uploadPending(context)
         val prefs = AnkiDroidApp.sharedPrefs()
+        val signedIn = HomeAccount.current(prefs)
+        if (signedIn != null && signedIn.token.isNotEmpty()) {
+            try {
+                if (AnkiquestAccountSettings.USERNAME_CHANGE in AnkiquestCapabilities.current(signedIn)) {
+                    AnkiquestAccountSettings.recoverUsername(signedIn)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "ankiquest account check failed")
+            }
+        }
+        Ankiquest.uploadPending(context)
         val configured = Ankiquest.dashboardUrl() != null
         val pollingAccount = HomeAccount.current(prefs)
         val cacheScope = pollingAccount?.scope

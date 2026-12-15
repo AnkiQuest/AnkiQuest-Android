@@ -21,6 +21,8 @@ internal object AnkiquestAccountSettings {
     /** The server lets the app link a provider or sign in again in a browser it opens. */
     const val APP_SIGN_IN = "app_sign_in"
     const val DISPLAY_NAME = "display_name"
+    const val USERNAME_CHANGE = "username_change"
+    private val usernamePattern = Regex("[a-z0-9][a-z0-9_-]{2,31}")
 
     data class Provider(
         val key: String,
@@ -192,6 +194,38 @@ internal object AnkiquestAccountSettings {
         io { Device.list(post(account, devicesPath(account), JSONObject().put("action", "sign_out_others"))) }
 
     suspend fun summary(account: HomeAccount): Summary = io { Summary.parse(get(account, "api/accounts/${account.encodedUser}")) }
+
+    suspend fun setUsername(
+        account: HomeAccount,
+        value: String,
+        password: String?,
+    ): String =
+        io {
+            val body = JSONObject().put("user", value)
+            if (password != null) body.put("password", password)
+            val confirmed = post(account, "api/username/${account.encodedUser}", body).getString("user")
+            if (confirmed != value || !usernamePattern.matches(confirmed)) throw IOException("Invalid username response")
+            confirmed
+        }
+
+    /** The token and server stay fixed. Home, boards, widgets and avatars use the new account scope. */
+    fun adoptUsername(
+        account: HomeAccount,
+        value: String,
+    ): Boolean {
+        if (value == account.user || !usernamePattern.matches(value) || HomeAccount.current()?.scope != account.scope) return false
+        AnkiDroidApp.sharedPrefs().edit {
+            putString(AnkiquestPreferences.PREF_USER, value)
+            putString(usernameKey(account.server), value)
+        }
+        return true
+    }
+
+    /** Recover the owner from the token before using a path saved by another device. */
+    suspend fun recoverUsername(account: HomeAccount): Boolean {
+        val member = io { get(account, "auth/status").optJSONObject("member") } ?: return false
+        return adoptUsername(account, member.optString("user"))
+    }
 
     /** A blank display name restores the username. Keep the server's normalized answer. */
     suspend fun setDisplayName(

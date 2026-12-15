@@ -180,6 +180,18 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
     }
 
     @Test
+    fun `username changes need the capability and a self-service account`() {
+        assertFalse(open().second.rename().isVisible)
+        coEvery { AnkiquestCapabilities.current(any()) } returns setOf(AnkiquestAccountSettings.USERNAME_CHANGE)
+        coEvery { AnkiquestAccountSettings.methods(any()) } returns withPassword
+        val row = open().second.rename()
+        assertTrue(row.isVisible)
+        assertEquals("ana", row.summary)
+        coEvery { AnkiquestAccountSettings.methods(any()) } returns withPassword.copy(account = false)
+        assertFalse(open().second.rename().isVisible)
+    }
+
+    @Test
     fun `display name needs the feature and a self-service account`() {
         assertFalse(open().second.display().isVisible)
         coEvery { AnkiquestCapabilities.current(any()) } returns setOf(AnkiquestAccountSettings.DISPLAY_NAME)
@@ -658,6 +670,8 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
     private fun AnkiquestSignInFragment.status() = findPreference<Preference>(getString(R.string.ankiquest_account_status_key))!!
 
     private fun AnkiquestSignInFragment.password() = findPreference<Preference>(getString(R.string.ankiquest_password_key))!!
+
+    private fun AnkiquestSignInFragment.rename() = findPreference<Preference>(getString(R.string.ankiquest_change_username_key))!!
 
     private fun AnkiquestSignInFragment.display() = findPreference<Preference>(getString(R.string.ankiquest_display_name_key))!!
 
