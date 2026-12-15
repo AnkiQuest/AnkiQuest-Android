@@ -428,7 +428,9 @@ class AnkiquestApiContractTest : RobolectricTest() {
                 AnkiquestDailyGoal.ServerGoal.parse(AnkiquestSharing.goal(account)),
             )
             assertEquals("aki", AnkiquestCompanions.choice(account))
-            assertFalse(Ankiquest.setStreakProtection(false))
+            // The recorded example is the GET's answer, and it stands in for the POST's too:
+            // the server answers with the stored setting, which #219's example turned on.
+            assertTrue(Ankiquest.setStreakProtection(false))
         }
 
     @Test
