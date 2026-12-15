@@ -53,4 +53,7 @@
     <string name="ankiquest_delete_type_username">Saisis %s pour confirmer.</string>
     <string name="ankiquest_delete_done">Ton compte a été supprimé et cet appareil est déconnecté.</string>
     <string name="ankiquest_password_prompt_body">Tu te connectes uniquement avec un jeton. Définis un mot de passe pour pouvoir te connecter sur un nouvel appareil ou si le jeton ne fonctionne plus.</string>
+    <string name="ankiquest_display_name_title">Nom affiché</string>
+    <string name="ankiquest_display_name_hint">40 caractères maximum. Laisse ce champ vide pour utiliser ton nom d’utilisateur.</string>
+    <string name="ankiquest_display_name_invalid">Utilise 40 caractères maximum, sans caractères de contrôle.</string>
 </resources>
