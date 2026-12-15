@@ -563,7 +563,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
             val summary = AnkiquestAccountSettings.summary(account)
             if (!isAdded || current()?.scope != account.scope) return@act
             if (!summary.password && (summary.confirmedUntil ?: 0) <= TimeManager.time.intTimeMS()) {
-                reauthenticate(::startRename)
+                reauthenticate(account, ::startRename)
             } else {
                 editName(account, account.user, summary)
             }
@@ -649,7 +649,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
                     if (!isAdded || current()?.scope != account.scope) return@launch
                     if (rename != null && e is AnkiquestHttpException && e.reauth) {
                         dialog.dismiss()
-                        reauthenticate(::startRename)
+                        reauthenticate(account, ::startRename)
                         return@launch
                     }
                     save.isEnabled = true
