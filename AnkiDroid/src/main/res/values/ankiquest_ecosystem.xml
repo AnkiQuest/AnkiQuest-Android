@@ -4,15 +4,58 @@
     <string name="ankiquest_ecosystem_key" translatable="false">ankiquestEcosystem</string>
     <string name="ankiquest_ecosystem_title" maxLength="41">Companion apps</string>
     <string name="ankiquest_ecosystem_summary">Install and update the apps that work with AnkiQuest, from their nightly releases</string>
+    <string name="ankiquest_ecosystem_refresh">Check for updates</string>
+    <string name="ankiquest_ecosystem_intro">These apps are other people\u2019s open-source projects. AnkiQuest does not make them.</string>
+    <string name="ankiquest_ecosystem_intro_forks">AnkiQuest offers modified versions of them (forks). If something does not work in these versions, tell AnkiQuest, not the original authors.</string>
+    <plurals name="ankiquest_ecosystem_updates">
+        <item quantity="one">%d update available</item>
+        <item quantity="other">%d updates available</item>
+    </plurals>
     <string name="ankiquest_ecosystem_install">Install</string>
     <string name="ankiquest_ecosystem_update">Update</string>
-    <string name="ankiquest_ecosystem_installed">Installed</string>
-    <string name="ankiquest_ecosystem_not_installed">Not installed</string>
-    <!-- %1$s the commit the nightly was built from, %2$s when it was built -->
-    <string name="ankiquest_ecosystem_nightly">Latest nightly: %1$s, built %2$s</string>
-    <!-- %1$s the app's name -->
-    <string name="ankiquest_ecosystem_downloading">Downloading %1$s\u2026</string>
-    <!-- %1$s the app's name -->
-    <string name="ankiquest_ecosystem_failed">Could not install %1$s.</string>
+    <string name="ankiquest_ecosystem_open">Open</string>
+    <string name="ankiquest_ecosystem_retry">Check again</string>
     <string name="ankiquest_ecosystem_open_releases">Open releases</string>
+    <string name="ankiquest_ecosystem_not_installed">Not installed</string>
+    <string name="ankiquest_ecosystem_checking">Checking for updates\u2026</string>
+    <string name="ankiquest_ecosystem_up_to_date">Up to date</string>
+    <string name="ankiquest_ecosystem_update_available">Update available</string>
+    <string name="ankiquest_ecosystem_latest_unknown">Could not check for updates</string>
+    <!-- %1$s the installed version, %2$s when it was installed or updated -->
+    <string name="ankiquest_ecosystem_installed_version">Version %1$s, installed %2$s</string>
+    <!-- %1$s when the nightly was built, %2$s its download size -->
+    <string name="ankiquest_ecosystem_nightly">Latest nightly: built %1$s, %2$s</string>
+    <!-- %1$s its download size, when the build time could not be read -->
+    <string name="ankiquest_ecosystem_nightly_undated">Latest nightly: %1$s</string>
+    <string name="ankiquest_ecosystem_size" translatable="false">%1$d MB</string>
+    <!-- %1$s the app\u2019s name: a download that ended while the app was away -->
+    <string name="ankiquest_ecosystem_ready">%1$s is ready to install.</string>
+    <!-- %1$s the app\u2019s name, %2$d how much of the download is done -->
+    <string name="ankiquest_ecosystem_downloading">Downloading %1$s\u2026 %2$d%%</string>
+    <!-- %1$s the app\u2019s name -->
+    <string name="ankiquest_ecosystem_failed">Could not install %1$s.</string>
+    <!-- %1$s the project the app was adopted from -->
+    <string name="ankiquest_ecosystem_upstream">Original project: %1$s</string>
+    <!-- %1$s the version AnkiQuest publishes -->
+    <string name="ankiquest_ecosystem_fork">Our version: %1$s</string>
+    <!-- %1$s what the app cannot work without -->
+    <string name="ankiquest_ecosystem_you_need">You need: %1$s</string>
+    <!-- %1$s the setting to change in the app -->
+    <string name="ankiquest_ecosystem_setup">Setup: %1$s</string>
+    <string name="ankiquest_ecosystem_about_hoshi">An e-book reader for learning languages, above all Japanese. Look up words while reading with Yomitan dictionaries and turn them into cards; it can also read the book aloud to you.</string>
+    <string name="ankiquest_ecosystem_setup_hoshi">Choose AnkiQuest in its Anki settings.</string>
+    <string name="ankiquest_ecosystem_about_microreview">Review cards a few seconds at a time from a notification, the lock screen or a home screen widget, without opening AnkiQuest.</string>
+    <string name="ankiquest_ecosystem_setup_microreview">Choose AnkiQuest as the flashcard app.</string>
+    <string name="ankiquest_ecosystem_about_ankiblock">Blocks distracting apps and websites until you finish your cards.</string>
+    <string name="ankiquest_ecosystem_setup_ankiblock">If AnkiDroid is installed too, choose which app it reads.</string>
+    <string name="ankiquest_ecosystem_about_wear">Review cards on a Wear OS watch. This is the phone app.</string>
+    <string name="ankiquest_ecosystem_needs_wear">A Wear OS watch</string>
+    <string name="ankiquest_ecosystem_setup_wear">Choose AnkiQuest under \u201CFlashcard app\u201D.</string>
+    <string name="ankiquest_ecosystem_about_garmanki">Review cards on a Garmin watch. This is the phone app that connects the watch to your cards.</string>
+    <string name="ankiquest_ecosystem_needs_garmanki">A Garmin watch with the GarmAnki watch app.</string>
+    <string name="ankiquest_ecosystem_about_ankiconnect">Lets the Yomitan dictionary in a mobile browser such as Firefox add cards to your decks.</string>
+    <string name="ankiquest_ecosystem_needs_ankiconnect">A browser with Yomitan.</string>
+    <string name="ankiquest_ecosystem_about_mcp">Lets AI assistants that support MCP, such as Claude, work with your decks: create, search and review cards.</string>
+    <string name="ankiquest_ecosystem_needs_mcp">An AI assistant that supports MCP.</string>
+    <string name="ankiquest_ecosystem_warn_mcp">The assistant you connect can read and change your cards.</string>
 </resources>

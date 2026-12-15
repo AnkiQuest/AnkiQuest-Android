@@ -3,12 +3,47 @@
 <resources>
     <string name="ankiquest_ecosystem_title" maxLength="41">Apps complementarias</string>
     <string name="ankiquest_ecosystem_summary">Instala y actualiza las apps que funcionan con AnkiQuest, desde sus versiones nightly</string>
+    <string name="ankiquest_ecosystem_refresh">Buscar actualizaciones</string>
+    <string name="ankiquest_ecosystem_intro">Estas apps son proyectos de c\u00f3digo abierto de otras personas. AnkiQuest no las crea.</string>
+    <string name="ankiquest_ecosystem_intro_forks">AnkiQuest ofrece versiones modificadas de ellas (forks). Si algo no funciona en estas versiones, avisa a AnkiQuest, no a los autores originales.</string>
+    <plurals name="ankiquest_ecosystem_updates">
+        <item quantity="one">%d actualizaci\u00f3n disponible</item>
+        <item quantity="other">%d actualizaciones disponibles</item>
+    </plurals>
     <string name="ankiquest_ecosystem_install">Instalar</string>
     <string name="ankiquest_ecosystem_update">Actualizar</string>
-    <string name="ankiquest_ecosystem_installed">Instalada</string>
-    <string name="ankiquest_ecosystem_not_installed">No instalada</string>
-    <string name="ankiquest_ecosystem_nightly">Nightly m\u00e1s reciente: %1$s, compilada %2$s</string>
-    <string name="ankiquest_ecosystem_downloading">Descargando %1$s\u2026</string>
-    <string name="ankiquest_ecosystem_failed">No se pudo instalar %1$s.</string>
+    <string name="ankiquest_ecosystem_open">Abrir</string>
+    <string name="ankiquest_ecosystem_retry">Comprobar de nuevo</string>
     <string name="ankiquest_ecosystem_open_releases">Abrir releases</string>
+    <string name="ankiquest_ecosystem_not_installed">No instalada</string>
+    <string name="ankiquest_ecosystem_checking">Buscando actualizaciones\u2026</string>
+    <string name="ankiquest_ecosystem_up_to_date">Actualizada</string>
+    <string name="ankiquest_ecosystem_update_available">Actualizaci\u00f3n disponible</string>
+    <string name="ankiquest_ecosystem_latest_unknown">No se pudo buscar actualizaciones</string>
+    <string name="ankiquest_ecosystem_installed_version">Versi\u00f3n %1$s, instalada el %2$s</string>
+    <string name="ankiquest_ecosystem_nightly">Nightly m\u00e1s reciente: compilada el %1$s, %2$s</string>
+    <string name="ankiquest_ecosystem_nightly_undated">Nightly m\u00e1s reciente: %1$s</string>
+    <string name="ankiquest_ecosystem_downloading">Descargando %1$s\u2026 %2$d%%</string>
+    <string name="ankiquest_ecosystem_failed">No se pudo instalar %1$s.</string>
+    <string name="ankiquest_ecosystem_ready">%1$s est\u00e1 lista para instalar.</string>
+    <string name="ankiquest_ecosystem_upstream">Proyecto original: %1$s</string>
+    <string name="ankiquest_ecosystem_fork">Nuestra versi\u00f3n: %1$s</string>
+    <string name="ankiquest_ecosystem_you_need">Necesitas: %1$s</string>
+    <string name="ankiquest_ecosystem_setup">Ajustes: %1$s</string>
+    <string name="ankiquest_ecosystem_about_hoshi">Un lector de libros electr\u00f3nicos (EPUB) para aprender idiomas, sobre todo japon\u00e9s. Busca palabras mientras lees con diccionarios de Yomitan y convi\u00e9rtelas en tarjetas; tambi\u00e9n puede leerte el libro en voz alta.</string>
+    <string name="ankiquest_ecosystem_setup_hoshi">Elige AnkiQuest en sus ajustes de Anki.</string>
+    <string name="ankiquest_ecosystem_about_microreview">Repasa tarjetas unos segundos cada vez, desde una notificaci\u00f3n, la pantalla de bloqueo o un widget, sin abrir AnkiQuest.</string>
+    <string name="ankiquest_ecosystem_setup_microreview">Elige AnkiQuest como la app de tarjetas.</string>
+    <string name="ankiquest_ecosystem_about_ankiblock">Bloquea apps y webs que distraen hasta que terminas tus tarjetas.</string>
+    <string name="ankiquest_ecosystem_setup_ankiblock">Si tambi\u00e9n tienes AnkiDroid instalado, elige cu\u00e1l de las dos lee.</string>
+    <string name="ankiquest_ecosystem_about_wear">Repasa tarjetas en un reloj Wear OS. Esta es la app del tel\u00e9fono.</string>
+    <string name="ankiquest_ecosystem_needs_wear">Un reloj Wear OS</string>
+    <string name="ankiquest_ecosystem_setup_wear">Elige AnkiQuest en \u00abFlashcard app\u00bb.</string>
+    <string name="ankiquest_ecosystem_about_garmanki">Repasa tarjetas en un reloj Garmin. Esta es la app del tel\u00e9fono que conecta el reloj con tus tarjetas.</string>
+    <string name="ankiquest_ecosystem_needs_garmanki">Un reloj Garmin con la app GarmAnki del reloj.</string>
+    <string name="ankiquest_ecosystem_about_ankiconnect">Permite que el diccionario Yomitan de un navegador m\u00f3vil como Firefox a\u00f1ada tarjetas a tus mazos.</string>
+    <string name="ankiquest_ecosystem_needs_ankiconnect">Un navegador con Yomitan.</string>
+    <string name="ankiquest_ecosystem_about_mcp">Permite que asistentes de IA compatibles con MCP, como Claude, trabajen con tus mazos: crear, buscar y repasar tarjetas.</string>
+    <string name="ankiquest_ecosystem_needs_mcp">Un asistente de IA compatible con MCP.</string>
+    <string name="ankiquest_ecosystem_warn_mcp">El asistente que conectes puede leer y cambiar tus tarjetas.</string>
 </resources>

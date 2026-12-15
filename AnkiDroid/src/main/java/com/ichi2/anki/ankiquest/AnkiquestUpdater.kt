@@ -2,32 +2,24 @@
 
 package com.ichi2.anki.ankiquest
 
-import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.appcompat.app.AlertDialog
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.DeckPicker
-import com.ichi2.anki.NotificationChannel
 import com.ichi2.anki.ankiquest.BackgroundWork.Notice
 import com.ichi2.anki.ankiquest.BackgroundWork.Work
 import com.ichi2.anki.ankiquest.ui.R
-import com.ichi2.anki.common.permissions.canPostNotifications
 import com.ichi2.anki.common.time.TimeManager
-import com.ichi2.anki.notifications.NotificationId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -512,7 +504,6 @@ object AnkiquestUpdater {
         }
 
         val app = activity.applicationContext
-        watchReturn()
 
         // Leaving the app does not stall the download.
         BackgroundWork.start(app, Work.UPDATE, notice(app, release, percent = 0))
@@ -568,18 +559,9 @@ object AnkiquestUpdater {
         }
     }
 
-    private fun screen(): Screen =
-        if (ProcessLifecycleOwner
-                .get()
-                .lifecycle.currentState
-                .isAtLeast(Lifecycle.State.STARTED)
-        ) {
-            Screen.IN_FRONT
-        } else {
-            Screen.AWAY
-        }
+    private fun screen(): Screen = if (AnkiquestApkHandoff.inFront()) Screen.IN_FRONT else Screen.AWAY
 
-    /** Opens the installer, or leaves it for when the app comes back ([watchReturn]). */
+    /** Opens the installer, or leaves it for when the app comes back ([AnkiquestApkHandoff]). */
     private suspend fun install(
         app: Context,
         apk: ApkDownload,
@@ -588,44 +570,22 @@ object AnkiquestUpdater {
         withContext(Dispatchers.Main) {
             when (handoff(screen())) {
                 Handoff.OPEN -> {
-                    (progress?.attached() ?: app).startActivity(apk.installIntent(app))
+                    AnkiquestApkHandoff.open(progress?.attached(), app, apk)
                     Finish.INSTALLING
                 }
                 Handoff.WAIT -> {
-                    tell(
-                        app,
-                        app.getString(R.string.ankiquest_update_ready_title, release.name),
-                        app.getString(R.string.ankiquest_update_ready_text),
-                        apk.installIntent(app),
-                    )
+                    AnkiquestApkHandoff.keep(
+                        app = app,
+                        apk = apk,
+                        title = app.getString(R.string.ankiquest_update_ready_title, release.name),
+                        text = app.getString(R.string.ankiquest_update_ready_text),
+                    ) {
+                        synchronized(downloadFiles) { state = UpdateState.Idle }
+                    }
                     Finish.WAITING
                 }
             }
         }
-
-    private var watching = false
-
-    /** Opens the installer for a download that finished off screen once any screen of the app is back. */
-    private fun watchReturn() {
-        if (watching) {
-            return
-        }
-        watching = true
-        ProcessLifecycleOwner.get().lifecycle.addObserver(
-            LifecycleEventObserver { _, event ->
-                if (event != Lifecycle.Event.ON_START) return@LifecycleEventObserver
-                val waiting =
-                    synchronized(downloadFiles) {
-                        (state as? UpdateState.Downloaded)?.also { state = UpdateState.Idle }
-                    } ?: return@LifecycleEventObserver
-                val app = AnkiDroidApp.instance
-                NotificationManagerCompat.from(app).cancel(NotificationId.ANKIQUEST_UPDATE_DONE)
-                if (waiting.apk.file.exists()) {
-                    app.startActivity(waiting.apk.installIntent(app))
-                }
-            },
-        )
-    }
 
     /** A failed or moved download that ended off screen is told in a notification. */
     private fun tellAway(
@@ -635,48 +595,20 @@ object AnkiquestUpdater {
         when (finish) {
             Finish.CANCELLED, Finish.INSTALLING, Finish.WAITING -> return
             Finish.FAILED ->
-                tell(
+                AnkiquestApkHandoff.tellAway(
                     app,
                     app.getString(com.ichi2.anki.R.string.app_name),
                     app.getString(R.string.ankiquest_update_failed),
                     app.packageManager.getLaunchIntentForPackage(app.packageName) ?: return,
                 )
             Finish.MOVED ->
-                tell(
+                AnkiquestApkHandoff.tellAway(
                     app,
                     app.getString(R.string.ankiquest_moved_title),
                     app.getString(R.string.ankiquest_moved_message),
                     Intent(Intent.ACTION_VIEW, RELEASES_URL.toUri()),
                 )
         }
-    }
-
-    /**
-     * Tells the player how a download that ended while the app was off screen went. Tapping
-     * it runs [action]: the installer, or the release page.
-     */
-    @SuppressLint("MissingPermission") // canPostNotifications covers it.
-    private fun tell(
-        context: Context,
-        title: String,
-        text: String,
-        action: Intent,
-    ) {
-        if (!canPostNotifications(context)) {
-            return
-        }
-        val tap = PendingIntent.getActivity(context, 0, action, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notification =
-            NotificationCompat
-                .Builder(context, NotificationChannel.GENERAL.id)
-                .setSmallIcon(com.ichi2.anki.R.drawable.ic_star_notify)
-                .setContentTitle(title)
-                .setContentText(text)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setContentIntent(tap)
-                .setAutoCancel(true)
-                .build()
-        NotificationManagerCompat.from(context).notify(NotificationId.ANKIQUEST_UPDATE_DONE, notification)
     }
 
     private fun showFinish(
