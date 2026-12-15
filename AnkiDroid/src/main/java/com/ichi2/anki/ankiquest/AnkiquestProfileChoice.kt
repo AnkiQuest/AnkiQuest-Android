@@ -73,7 +73,13 @@ internal object AnkiquestProfileChoice {
     ): AnkiquestSocial.Overview =
         writes.withLock {
             AnkiquestApi.requireCurrent(account)
-            AnkiquestStore.preferences().edit { clear(this, account) }
-            AnkiquestSocial.change(account, change)
+            // Until the server confirms it, this choice is retried in place of the sign-up answer.
+            if (pending(account) != null) {
+                val choice = if (change.public) Profile.PUBLIC else Profile.PRIVATE
+                AnkiquestStore.preferences().edit { putString(key(account), choice.name) }
+            }
+            AnkiquestSocial.change(account, change).also {
+                AnkiquestStore.preferences().edit { clear(this, account) }
+            }
         }
 }

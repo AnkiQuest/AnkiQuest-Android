@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
-    <string name="ankiquest_profile_pending">Vous êtes connecté, mais le serveur n’a pas confirmé votre choix pour « Profil public ». Votre profil est peut-être public. Nous réessaierons automatiquement. Vous pouvez aussi modifier ce choix dans Amis.</string>
+    <string name="ankiquest_profile_pending">Tu es connecté, mais le serveur n’a pas confirmé ton choix pour « Profil public ». Ton profil est peut-être public. Nous réessaierons automatiquement. Tu peux aussi modifier ce choix dans Amis.</string>
     <string name="ankiquest_profile_retry">Réessayer</string>
 </resources>
