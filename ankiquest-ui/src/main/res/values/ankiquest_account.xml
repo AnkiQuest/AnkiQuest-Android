@@ -36,7 +36,6 @@
     <string name="ankiquest_provider_unlinked">Not linked. Tap to link.</string>
     <string name="ankiquest_provider_unlink_confirm">Unlink %s? You will no longer be able to sign in with it.</string>
     <string name="ankiquest_provider_unlink">Unlink</string>
-    <string name="ankiquest_provider_unsupported">This server can only do this on its website. Ask whoever runs it to update it.</string>
     <string name="ankiquest_browser_opened">Finish in the browser, then come back here.</string>
     <string name="ankiquest_browser_foreign">The server sent an address on another site, so it was not opened.</string>
     <string name="ankiquest_reauth_title">Sign in again to confirm it’s you</string>
@@ -69,9 +68,9 @@
     <string name="ankiquest_password_prompt_body">You sign in with a token only. Set a password so you can still sign in on a new device or if the token stops working.</string>
     <string name="ankiquest_display_name_key" translatable="false">ankiquestDisplayName</string>
     <string name="ankiquest_change_username_key" translatable="false">ankiquestChangeUsername</string>
-    <string name="ankiquest_change_username_title">Change username</string>
+    <string name="ankiquest_change_username_title" maxLength="41">Change username</string>
     <string name="ankiquest_change_username_hint">You can change your username once every 30 days. Your old name stays reserved and old links stop working.</string>
-    <string name="ankiquest_display_name_title">Display name</string>
+    <string name="ankiquest_display_name_title" maxLength="41">Display name</string>
     <string name="ankiquest_display_name_hint">Up to 40 characters. Leave blank to use your username.</string>
     <string name="ankiquest_display_name_invalid">Use at most 40 characters without control characters.</string>
 </resources>
