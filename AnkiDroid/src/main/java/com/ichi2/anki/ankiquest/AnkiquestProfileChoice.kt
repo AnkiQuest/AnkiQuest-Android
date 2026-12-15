@@ -36,17 +36,6 @@ internal object AnkiquestProfileChoice {
         editor.remove(key(account))
     }
 
-    /** Keep a pending choice with the same credential when its username changes. */
-    fun rename(
-        editor: SharedPreferences.Editor,
-        account: HomeAccount,
-        user: String,
-    ) {
-        val choice = pending(account) ?: return
-        clear(editor, account)
-        editor.putString(key(account.copy(user = user)), choice.name)
-    }
-
     fun pending(account: HomeAccount): Profile? {
         val saved = AnkiquestStore.preferences().getString(key(account), null)
         return Profile.entries.firstOrNull { it.name == saved }

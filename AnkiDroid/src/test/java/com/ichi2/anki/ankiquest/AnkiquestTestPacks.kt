@@ -2,6 +2,7 @@
 
 package com.ichi2.anki.ankiquest
 
+import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.awt.image.BufferedImage
@@ -19,14 +20,20 @@ internal object AnkiquestTestPacks {
     /** Every picture's edge, in pixels. */
     const val EDGE = 8
 
+    /** The edge of a real pack's pictures, for tests about layout. */
+    private const val FULL_EDGE = 1024
+
     /** The core poses every pack has. */
     val core: List<String> = AnkiquestPose.entries.filter { it.group == AnkiquestPose.Group.CORE }.map { it.id }
 
-    /** A PNG of [EDGE] pixels filled with the ARGB [colour], with a transparent left column. */
-    fun png(colour: Int): ByteArray {
-        val image = BufferedImage(EDGE, EDGE, BufferedImage.TYPE_INT_ARGB)
-        for (x in 1 until EDGE) {
-            for (y in 0 until EDGE) {
+    /** A PNG of [edge] pixels filled with the ARGB [colour], with a transparent left column. */
+    fun png(
+        colour: Int,
+        edge: Int = EDGE,
+    ): ByteArray {
+        val image = BufferedImage(edge, edge, BufferedImage.TYPE_INT_ARGB)
+        for (x in 1 until edge) {
+            for (y in 0 until edge) {
                 image.setRGB(x, y, colour)
             }
         }
@@ -43,6 +50,7 @@ internal object AnkiquestTestPacks {
         shared: Map<String, String> = emptyMap(),
         name: String = id.replaceFirstChar { it.uppercase() },
         notice: String? = null,
+        edge: Int = EDGE,
     ): ByteArray {
         val poses = colours.keys.associateWith { "$it.png" } + shared.mapValues { (_, to) -> "$to.png" }
         val info =
@@ -61,7 +69,7 @@ internal object AnkiquestTestPacks {
             zip.write(info.toString().toByteArray())
             for ((pose, colour) in colours) {
                 zip.putNextEntry(ZipEntry("$pose.png"))
-                zip.write(png(colour))
+                zip.write(png(colour, edge))
             }
         }
         return out.toByteArray()
@@ -73,20 +81,30 @@ internal object AnkiquestTestPacks {
         extra: Map<String, Int> = emptyMap(),
     ): Map<String, Int> = core.associateWith { colour } + extra
 
-    /**
-     * Makes Aki, Ankilope, Bluma (`bluma`) and Anki-tan the app's companions; undo with `AnkiquestPacks.use(null)`.
-     */
-    fun useOfficial(root: File) {
-        val bundled =
-            listOf(
-                pack("aki", colours(AKI)),
-                pack("ankilope", colours(ANKILOPE)),
-                pack("bluma", colours(BLUMA), name = "Bluma"),
-                pack("anki_tan", colours(ANKI_TAN), name = "Anki-tan"),
-            )
-        val index = index("aki", "ankilope", "bluma", "anki_tan")
-        AnkiquestPacks.use(AnkiquestPackFixture.library(root, bundled, index))
+    /** Aki, Ankilope, Bluma (`bluma`) and Anki-tan. */
+    private fun official() =
+        listOf(
+            pack("aki", colours(AKI)),
+            pack("ankilope", colours(ANKILOPE)),
+            pack("bluma", colours(BLUMA), name = "Bluma"),
+            pack("anki_tan", colours(ANKI_TAN), name = "Anki-tan"),
+        )
+
+    /** The [official] companions at [FULL_EDGE], each with one picture for every pose. */
+    private val fullSize by lazy {
+        listOf("aki" to AKI, "ankilope" to ANKILOPE, "bluma" to BLUMA, "anki_tan" to ANKI_TAN).map { (id, colour) ->
+            val name = if (id == "anki_tan") "Anki-tan" else id.replaceFirstChar { it.uppercase() }
+            pack(id, mapOf("face" to colour), shared = (core - "face").associateWith { "face" }, name = name, edge = FULL_EDGE)
+        }
     }
+
+    private fun officialIndex() = index("aki", "ankilope", "bluma", "anki_tan")
+
+    /** Makes the [official] companions the app's; undo with `AnkiquestPacks.use(null)`. */
+    fun useOfficial(root: File) = AnkiquestPacks.use(AnkiquestPackFixture.library(root, official(), officialIndex()))
+
+    /** Installs the official companions, at full size, in [context]'s application, as if it had downloaded them. */
+    fun installOfficial(context: Context) = AnkiquestPackFixture.install(context, fullSize, officialIndex())
 
     /** A release index that lists the companions [ids] in their order, with the app's own pose names. */
     private fun index(vararg ids: String): ByteArray {
@@ -117,9 +135,9 @@ internal object AnkiquestTestPacks {
     private const val BLUMA = 0xFF8000FF.toInt()
     private const val ANKI_TAN = 0xFF0080FF.toInt()
 
-    /** A library in [root] with [bundled] packs installed as the app's bundled ones. */
+    /** A library in [root] with [packs] installed as downloaded ones. */
     fun library(
         root: File,
-        vararg bundled: ByteArray,
-    ): AnkiquestPackLibrary = AnkiquestPackFixture.library(root, bundled.toList())
+        vararg packs: ByteArray,
+    ): AnkiquestPackLibrary = AnkiquestPackFixture.library(root, packs.toList())
 }

@@ -117,12 +117,13 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
     fun init(app: Application) {
         this.app = app
         AnkiquestHost.install(AnkiquestAppHost)
-        AnkiquestApi.drawnCompanions = AnkiquestCompanion.drawn
+        AnkiquestApi.drawnCompanions = { AnkiquestCompanion.drawn }
         app.registerActivityLifecycleCallbacks(this)
         ChangeManager.unsubscribe(this)
         ChangeManager.subscribe(this, owner = null)
         ProcessLifecycleOwner.get().lifecycle.addObserver(AnkiquestIcon)
         AnkiquestPoll.schedule(app)
+        AnkiquestPackUpdates.schedule(app)
         AnkiquestSettingsSync.start(app)
     }
 

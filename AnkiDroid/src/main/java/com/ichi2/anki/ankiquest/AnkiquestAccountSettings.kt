@@ -211,13 +211,10 @@ internal object AnkiquestAccountSettings {
         account: HomeAccount,
         value: String,
     ): Boolean {
-        if (value == account.user || !usernamePattern.matches(value) || HomeAccount.current()?.scope != account.scope) return false
-        AnkiDroidApp.sharedPrefs().edit {
-            AnkiquestProfileChoice.rename(this, account, value)
-            putString(AnkiquestPreferences.PREF_USER, value)
+        if (value == account.user || !usernamePattern.matches(value)) return false
+        return AnkiquestServerMove.move(AnkiDroidApp.sharedPrefs(), account, account.copy(user = value)) {
             putString(usernameKey(account.server), value)
         }
-        return true
     }
 
     /** Recover the owner from the token before using a path saved by another device. */
