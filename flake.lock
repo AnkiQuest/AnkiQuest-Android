@@ -11,11 +11,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1796828138,
-        "narHash": "sha256-qIhsrJltXdWTu4wvr1wpmmd6982y2BZEQTFRW+fx2E0=",
+        "lastModified": 1797242469,
+        "narHash": "sha256-JjZEjZn1oW73x3+D8sYO9NGS+zmftwjJLi7l/we1kR8=",
         "owner": "AnkiQuest",
         "repo": "Infra",
-        "rev": "077a12072a91ba3c26af53b39877e8b292a04095",
+        "rev": "547579d3e7347333a3a7767972de6c70c907cbd9",
         "type": "github"
       },
       "original": {
