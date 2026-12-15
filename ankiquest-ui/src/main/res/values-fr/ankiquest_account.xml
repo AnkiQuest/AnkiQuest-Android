@@ -25,7 +25,6 @@
     <string name="ankiquest_provider_unlinked">Non associé. Touche pour associer.</string>
     <string name="ankiquest_provider_unlink_confirm">Dissocier %s ? Tu ne pourras plus te connecter avec.</string>
     <string name="ankiquest_provider_unlink">Dissocier</string>
-    <string name="ankiquest_provider_unsupported">Ce serveur ne peut le faire que sur son site. Demande à la personne qui le gère de le mettre à jour.</string>
     <string name="ankiquest_browser_opened">Termine dans le navigateur, puis reviens ici.</string>
     <string name="ankiquest_browser_foreign">Le serveur a envoyé une adresse sur un autre site, elle n’a donc pas été ouverte.</string>
     <string name="ankiquest_reauth_title">Reconnecte-toi pour confirmer que c’est toi</string>
