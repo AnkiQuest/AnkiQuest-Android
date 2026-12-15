@@ -52,7 +52,7 @@
     <string name="aq_profile_freezes">Streak freezes</string>
     <string name="aq_profile_freezes_count">%1$d/3</string>
     <string name="aq_profile_freezes_ready">Ready to protect the streak</string>
-    <string name="aq_profile_freezes_paused">Protection paused</string>
+    <string name="aq_profile_freezes_paused">Protection off</string>
     <string name="aq_profile_reviews_today">Reviews today</string>
     <string name="aq_profile_xp_today">XP today</string>
     <string name="aq_profile_periods">XP by period</string>

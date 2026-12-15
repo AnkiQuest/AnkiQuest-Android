@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="ankiquest_dashboard_title">Classificação</string>
-    <string name="ankiquest_streak_protection_summary">Ativada por predefinição. Conclui as três missões diárias enquanto a proteção estiver ativa para ganhares uma proteção por dia Anki, até 3. Uma é usada automaticamente por cada dia sem revisões. Ao desativar, deixas de ganhar e usar proteções, mas conservas as guardadas.</string>
+    <string name="ankiquest_streak_protection_summary">Ativada por predefinição. Conclui as três missões diárias para ganhares uma proteção por dia Anki, até 3. Uma é usada automaticamente por cada dia sem revisões. Ao desativar, as proteções desaparecem de todo o teu histórico e os dias que salvaram contam como falhados; ao reativar, regressam.</string>
     <string name="ankiquest_avatar_title">Imagem do perfil</string>
     <string name="ankiquest_avatar_summary">Escolhe uma imagem para o teu perfil, a classificação e os widgets.</string>
     <string name="ankiquest_avatar_choose">Escolher imagem</string>

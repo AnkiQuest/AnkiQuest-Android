@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="ankiquest_dashboard_title">Rangliste</string>
-    <string name="ankiquest_streak_protection_summary">Standardmäßig an. Wenn der Schutz aktiviert ist, erhältst du für alle drei täglichen Aufgaben einen Serienschutz pro Anki-Tag, bis zu 3. Für jeden Tag ohne Wiederholungen wird automatisch einer verwendet. Beim Ausschalten pausieren Sammeln und Einsatz; gesammelte Schutzmöglichkeiten bleiben erhalten.</string>
+    <string name="ankiquest_streak_protection_summary">Standardmäßig an. Für alle drei täglichen Aufgaben erhältst du einen Serienschutz pro Anki-Tag, bis zu 3. Für jeden Tag ohne Wiederholungen wird automatisch einer verwendet. Beim Ausschalten verschwindet der Serienschutz aus deinem ganzen Verlauf, und die geschützten Tage zählen als verpasst; beim Einschalten kommt er zurück.</string>
     <string name="ankiquest_avatar_title">Profilbild</string>
     <string name="ankiquest_avatar_summary">Wähle ein Bild für dein Profil, die Rangliste und die Widgets.</string>
     <string name="ankiquest_avatar_choose">Bild auswählen</string>

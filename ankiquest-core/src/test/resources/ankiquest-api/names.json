@@ -60,7 +60,10 @@
         "unlocks_save",
         "upload"
     ],
-    "unused": ["conquest_tell", "share_to_friends"],
+    "unused": [
+        "conquest_tell",
+        "share_to_friends"
+    ],
     "boards": [
         "leaderboard_day",
         "leaderboard_global",
