@@ -155,6 +155,5 @@
     <string name="ankiquest_widget_scale_large">Groß</string>
     <string name="ankiquest_widget_scale_medium">Mittel</string>
     <string name="ankiquest_widget_scale_small">Klein</string>
-    <string name="ankiquest_widget_global_unavailable">Dieser Server hat noch keine globale Rangliste</string>
     <string name="ankiquest_widget_who_global">Global</string>
 </resources>
