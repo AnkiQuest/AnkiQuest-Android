@@ -43,7 +43,7 @@ class AnkiquestSocialTest {
         assertEquals(AnkiquestSocial.Relation.REQUESTED, overview.relation("cerro"))
         assertEquals(AnkiquestSocial.Relation.NONE, overview.relation("bobby"))
 
-        // Only the owned group has a link to share, and Ana is in it already.
+        // Only the owned group can invite, and Ana is in it already.
         assertEquals(listOf("Spanish club"), overview.invitable("friend").map { it.name })
         assertEquals(emptyList(), overview.invitable("ana"))
     }
@@ -76,14 +76,12 @@ class AnkiquestSocialTest {
         assertEquals(listOf("Spanish club"), owner.invitedTo("cerro").map { it.name })
         assertEquals(emptyList(), owner.invitedTo("ana"))
 
-        // Sent invitations are not sent again; a link can always be shared again.
-        assertEquals(emptyList(), owner.invitable("cerro", AnkiquestSocial.InviteMode.DIRECT))
-        assertEquals(listOf("Spanish club"), owner.invitable("cerro", AnkiquestSocial.InviteMode.LINK).map { it.name })
-        assertEquals(listOf("Spanish club"), owner.invitable("ana", AnkiquestSocial.InviteMode.DIRECT).map { it.name })
-        assertEquals(emptyList(), owner.invitable("hill", AnkiquestSocial.InviteMode.DIRECT), "members are not invited")
+        // Sent invitations are not sent again.
+        assertEquals(emptyList(), owner.invitable("cerro"))
+        assertEquals(listOf("Spanish club"), owner.invitable("ana").map { it.name })
+        assertEquals(emptyList(), owner.invitable("hill"), "members are not invited")
         val linkless = owner.copy(groups = owner.groups.map { it.copy(invite = null) })
-        assertEquals(listOf("Spanish club"), linkless.invitable("ana", AnkiquestSocial.InviteMode.DIRECT).map { it.name })
-        assertEquals(emptyList(), linkless.invitable("ana", AnkiquestSocial.InviteMode.LINK))
+        assertEquals(listOf("Spanish club"), linkless.invitable("ana").map { it.name }, "a direct invitation needs no link")
     }
 
     @Test
@@ -96,13 +94,6 @@ class AnkiquestSocialTest {
         assertEquals(false, group.owner)
         assertNull(group.invite)
         assertEquals(emptyList(), accepted.invitations)
-    }
-
-    @Test
-    fun `a server that reports group invites invites directly, an older one by link`() {
-        assertEquals(AnkiquestSocial.InviteMode.DIRECT, AnkiquestSocial.InviteMode.of(setOf("mute", AnkiquestSocial.FEATURE_INVITES)))
-        assertEquals(AnkiquestSocial.InviteMode.LINK, AnkiquestSocial.InviteMode.of(setOf("mute")))
-        assertEquals(AnkiquestSocial.InviteMode.LINK, AnkiquestSocial.InviteMode.of(emptySet()))
     }
 
     @Test

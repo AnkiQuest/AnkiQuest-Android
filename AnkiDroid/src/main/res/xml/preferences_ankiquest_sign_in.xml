@@ -8,6 +8,11 @@
         android:key="@string/ankiquest_account_status_key"
         android:persistent="false" />
     <Preference
+        android:key="@string/ankiquest_display_name_key"
+        android:persistent="false"
+        android:title="@string/ankiquest_display_name_title"
+        app:isPreferenceVisible="false" />
+    <Preference
         android:key="@string/ankiquest_password_key"
         android:persistent="false"
         android:title="@string/ankiquest_password_title" />
