@@ -203,8 +203,4 @@ object AnkiquestChallenges {
             dismissed = json.optBoolean("dismissed"),
             challengeId = json.positive("challenge_id"),
         )
-
-    private fun JSONObject.text(key: String): String = if (isNull(key)) "" else optString(key)
-
-    private fun JSONObject.positive(key: String): Long? = if (isNull(key)) null else optLong(key).takeIf { it > 0 }
 }
