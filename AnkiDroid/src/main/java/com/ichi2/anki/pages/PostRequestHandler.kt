@@ -24,6 +24,7 @@ import com.ichi2.anki.libanki.getImportAnkiPackagePresetsRaw
 import com.ichi2.anki.libanki.getNotetypeNamesRaw
 import com.ichi2.anki.libanki.sched.computeFsrsParamsRaw
 import com.ichi2.anki.libanki.sched.computeOptimalRetentionRaw
+import com.ichi2.anki.libanki.sched.rwkvOfflineInstantPassStepRaw
 import com.ichi2.anki.libanki.sched.simulateFsrsReviewRaw
 import com.ichi2.anki.libanki.stats.cardStatsRaw
 import com.ichi2.anki.libanki.stats.getGraphPreferencesRaw
@@ -122,6 +123,8 @@ val collectionMethods =
         "getIgnoredBeforeCount" to { bytes -> getIgnoredBeforeCountRaw(bytes) },
         "getRetentionWorkload" to { bytes -> getRetentionWorkloadRaw(bytes) },
         "simulateFsrsWorkload" to { bytes -> simulateFsrsWorkloadRaw(bytes) },
+        // The deck-options page polls the offline replay's progress.
+        "rwkvOfflineInstantPassStep" to { bytes -> rwkvOfflineInstantPassStepRaw(bytes) },
         // https://github.com/ankitects/anki/pull/4326 -> saveCustomColours should be no-op in mobile clients
         "saveCustomColours" to { bytes -> backendIdentity(bytes) },
         "getCustomColours" to { bytes -> getCustomColoursRaw(bytes) },
