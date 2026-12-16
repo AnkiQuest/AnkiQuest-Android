@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">در حال ساختن لیست تگ ها&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d دفن شده</item>
-        <item quantity="other">+%d دفن شده</item>
-    </plurals>
     <string name="studyoptions_total_new_label">کل کارت های جدید</string>
     <string name="studyoptions_total_label">کل کارتها</string>
     <!-- Card editor -->

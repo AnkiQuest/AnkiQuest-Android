@@ -84,14 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">يتم بناء مجموعة الوسوم&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="zero">+%d مدفونة</item>
-        <item quantity="one">+ %d مدفونة</item>
-        <item quantity="two">+%d مدفونتان</item>
-        <item quantity="few">+%d مدفونة</item>
-        <item quantity="many">+%d مدفونة</item>
-        <item quantity="other">+%d مدفونة</item>
-    </plurals>
     <string name="studyoptions_total_new_label">مجموع البطاقات الجديدة</string>
     <string name="studyoptions_total_label">مجموع البطاقات</string>
     <!-- Card editor -->

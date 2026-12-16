@@ -88,13 +88,9 @@ class StudyOptionsFragment :
     private lateinit var buttonStart: Button
     private lateinit var textDeckName: TextView
     private lateinit var textDeckDescription: TextView
-    private lateinit var buryInfoLabel: TextView
     private lateinit var newCountText: TextView
-    private lateinit var newBuryText: TextView
     private lateinit var learningCountText: TextView
-    private lateinit var learningBuryText: TextView
     private lateinit var reviewCountText: TextView
-    private lateinit var reviewBuryText: TextView
     private lateinit var totalNewCardsCount: TextView
     private lateinit var totalCardsCount: TextView
 
@@ -239,21 +235,13 @@ class StudyOptionsFragment :
         textDeckDescription = studyOptionsView.findViewById(R.id.studyoptions_deck_description)
         // make links clickable
         textDeckDescription.movementMethod = LinkMovementMethod.getInstance()
-        buryInfoLabel =
-            studyOptionsView.findViewById<TextView>(R.id.studyoptions_bury_counts_label).apply {
-                // TODO see if we could further improve the display and discoverability of buried cards here
-                text = TR.studyingCountsDiffer()
-            }
         // Code common to both fragmented and non-fragmented view
         newCountText = studyOptionsView.findViewById(R.id.studyoptions_new_count)
         studyOptionsView.findViewById<TextView>(R.id.studyoptions_new_count_label).text = TR.actionsNew()
-        newBuryText = studyOptionsView.findViewById(R.id.studyoptions_new_bury)
         learningCountText = studyOptionsView.findViewById(R.id.studyoptions_learning_count)
         studyOptionsView.findViewById<TextView>(R.id.studyoptions_learning_count_label).text = TR.schedulingLearning()
-        learningBuryText = studyOptionsView.findViewById(R.id.studyoptions_learning_bury)
         reviewCountText = studyOptionsView.findViewById(R.id.studyoptions_review_count)
         studyOptionsView.findViewById<TextView>(R.id.studyoptions_review_count_label).text = TR.studyingToReview()
-        reviewBuryText = studyOptionsView.findViewById(R.id.studyoptions_review_bury)
         buttonStart =
             studyOptionsView.findViewById<Button>(R.id.studyoptions_start).apply {
                 setOnClickListener(buttonClickListener)
@@ -453,26 +441,6 @@ class StudyOptionsFragment :
         newCountText.text = data.newCardsToday.toString()
         learningCountText.text = data.lrnCardsToday.toString()
         reviewCountText.text = data.revCardsToday.toString()
-
-        // set bury numbers
-        buryInfoLabel.isVisible = data.hasBuriedCards
-
-        fun TextView.updateBuryText(count: Int) {
-            this.isVisible = deckInfoLayout.isVisible && count > 0
-            this.text =
-                when {
-                    count > 0 ->
-                        requireContext().resources.getQuantityString(
-                            CommonPlurals.studyoptions_buried_count,
-                            count,
-                            count,
-                        )
-                    else -> ""
-                }
-        }
-        newBuryText.updateBuryText(data.buriedNew)
-        learningBuryText.updateBuryText(data.buriedLearning)
-        reviewBuryText.updateBuryText(data.buriedReview)
         totalNewCardsCount.text = data.totalNewCards.toString()
         totalCardsCount.text = data.numberOfCardsInDeck.toString()
         activity?.invalidateMenu()

@@ -22,6 +22,6 @@
     <color name="warning_orange">#DE4900</color>
 
     <!-- color used for bury count in study options(same as anki for light and dark) -->
-    <color name="disabled_gray_light">#858585</color>
+    <color name="disabled_gray_dark">#fcfcfc</color>
     <color name="disabled_gray_dark">#fcfcfc</color>
 </resources>

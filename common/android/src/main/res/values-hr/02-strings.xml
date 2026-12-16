@@ -84,11 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Izgradnja popisa zastavica&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d zakopana</item>
-        <item quantity="few">+%d zakopane</item>
-        <item quantity="other">+%d zakopanih</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Ukupno novih kartica</string>
     <string name="studyoptions_total_label">Ukupno kartica</string>
     <!-- Card editor -->

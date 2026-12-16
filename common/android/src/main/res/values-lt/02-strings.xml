@@ -84,12 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Žymų sąrašo kūrimas</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">viena paslėpta</item>
-        <item quantity="few">keletas (paslėptų)</item>
-        <item quantity="many">daugelis (paslėptų)</item>
-        <item quantity="other">kita (paslėpti)</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Bendras naujų kortelių skaičius</string>
     <string name="studyoptions_total_label">Bendras kortelių skaičius</string>
     <!-- Card editor -->

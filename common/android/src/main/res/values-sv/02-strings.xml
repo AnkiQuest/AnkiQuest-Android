@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Bygger lista över taggar&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d begravt</item>
-        <item quantity="other">+%d begravda</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Totalt antal nya kort</string>
     <string name="studyoptions_total_label">Totalt antal kort</string>
     <!-- Card editor -->

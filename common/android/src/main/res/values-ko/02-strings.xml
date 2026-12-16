@@ -85,9 +85,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">태그 목록 작성 중&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="other">+%d 숨겨짐</item>
-    </plurals>
     <string name="studyoptions_total_new_label">새 카드 수</string>
     <string name="studyoptions_total_label">전체 카드 수</string>
     <!-- Card editor -->

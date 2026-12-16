@@ -84,9 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">正在建立標籤列&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="other">暫時隱藏%d</item>
-    </plurals>
     <string name="studyoptions_total_new_label">新卡總數</string>
     <string name="studyoptions_total_label">卡片總數</string>
     <!-- Card editor -->

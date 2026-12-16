@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Costruendo lista di tag&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+sepolto</item>
-        <item quantity="other">+sepolto</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Totale carte nuove</string>
     <string name="studyoptions_total_label">Carte totali</string>
     <!-- Card editor -->
