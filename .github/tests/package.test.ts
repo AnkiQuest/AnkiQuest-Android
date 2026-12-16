@@ -64,16 +64,8 @@ test("the build and release do not target the old package", () => {
     }
 });
 
-test("the new manifest names the old package only for the one-time import", () => {
-    let manifest = read("AnkiDroid/src/quest/AndroidManifest.xml");
-    const bridge = [
-        '<uses-permission android:name="com.ichi2.anki.quest.permission.ANKIQUEST_MOVE" />',
-        '<package android:name="com.ichi2.anki.quest" />',
-    ];
-    for (const entry of bridge) {
-        assert.ok(manifest.includes(entry), entry);
-        manifest = manifest.replace(entry, "");
-    }
+test("the AnkiQuest manifest does not name the old package", () => {
+    const manifest = read("AnkiDroid/src/quest/AndroidManifest.xml");
     assert.doesNotMatch(manifest, /com\.ichi2\.anki\.quest\b/);
     assert.doesNotMatch(manifest, /AnkiquestMoveProvider/);
 });
