@@ -7,7 +7,6 @@ import com.ichi2.testutils.OnDiskJvmTest
 import net.ankiweb.rsdroid.BackendException
 import net.ankiweb.rsdroid.BackendException.BackendImportException
 import net.ankiweb.rsdroid.exceptions.BackendIoException
-import net.ankiweb.rsdroid.exceptions.BackendSyncException
 import org.junit.Test
 import java.io.File
 import java.util.zip.ZipEntry
@@ -23,7 +22,11 @@ class CollectionManagerImportTest : OnDiskJvmTest() {
         runTest {
             val backup = collectionDirectory.newFile("invalid.colpkg").apply { writeText("invalid backup") }
 
-            assertFailedImportKeepsCollectionOpen<BackendSyncException>(backup)
+            // The backend now rejects a file that is not an archive as an import error,
+            // like a corrupt database inside a valid archive.
+            val failure = assertFailedImportKeepsCollectionOpen<BackendImportException>(backup)
+
+            assertEquals(CollectionManager.TR.importingTheProvidedFileIsNotA(), failure.localizedMessage)
         }
 
     @Test

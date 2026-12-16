@@ -741,3 +741,5 @@ fun Collection.computeOptimalRetentionRaw(input: ByteArray): ByteArray = backend
 fun Collection.evaluateParamsRaw(input: ByteArray): ByteArray = backend.evaluateParamsRaw(input = input)
 
 fun Collection.simulateFsrsReviewRaw(input: ByteArray): ByteArray = backend.simulateFsrsReviewRaw(input = input)
+
+fun Collection.rwkvOfflineInstantPassStepRaw(input: ByteArray): ByteArray = backend.rwkvOfflineInstantPassStepRaw(input = input)
