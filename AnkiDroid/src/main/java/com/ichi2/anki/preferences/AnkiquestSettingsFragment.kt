@@ -22,7 +22,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
@@ -59,6 +58,7 @@ import com.ichi2.anki.ankiquest.AnkiquestOptimizeReminder
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule
 import com.ichi2.anki.ankiquest.AnkiquestPoll
 import com.ichi2.anki.ankiquest.AnkiquestPreferences
+import com.ichi2.anki.ankiquest.AnkiquestProfileChoice
 import com.ichi2.anki.ankiquest.AnkiquestRwkv
 import com.ichi2.anki.ankiquest.AnkiquestSettingsSync
 import com.ichi2.anki.ankiquest.AnkiquestSharing
@@ -349,13 +349,13 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 try {
                     val signed = AnkiquestAccount.submit(credentials)
                     if (!isAdded) return@launch
-                    prefs.edit {
-                        putString(AnkiquestPreferences.PREF_URL, signed.url)
-                        putString(AnkiquestPreferences.PREF_USER, signed.user)
-                        putString(AnkiquestPreferences.PREF_TOKEN, signed.token)
-                    }
+                    AnkiquestProfileChoice.signIn(signed)
                     dialog.dismiss()
-                    showSnackbar(getString(R.string.ankiquest_sign_in_done, signed.user))
+                    if (signed.pendingProfile == null) {
+                        showSnackbar(getString(R.string.ankiquest_sign_in_done, signed.user))
+                    } else {
+                        signedIn()?.let(::askProfileRetry)
+                    }
                     AnkiquestPoll.refreshNow(requireContext())
                 } catch (e: CancellationException) {
                     throw e
@@ -372,6 +372,22 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 }
             }
         }
+    }
+
+    private fun askProfileRetry(account: HomeAccount) {
+        if (!isAdded || signedIn()?.scope != account.scope) return
+        val choice = AnkiquestProfileChoice.pending(account) ?: return
+        val publish = choice == AnkiquestAccount.Profile.PUBLIC
+        AlertDialog
+            .Builder(requireContext())
+            .setMessage(if (publish) R.string.ankiquest_profile_public_pending else R.string.ankiquest_profile_pending)
+            .setNegativeButton(R.string.ankiquest_greeting_later, null)
+            .setPositiveButton(if (publish) R.string.ankiquest_profile_publish else R.string.ankiquest_profile_retry) { _, _ ->
+                lifecycleScope.launch {
+                    AnkiquestProfileChoice.retry(account, confirmed = choice)
+                    askProfileRetry(account)
+                }
+            }.show()
     }
 
     /**

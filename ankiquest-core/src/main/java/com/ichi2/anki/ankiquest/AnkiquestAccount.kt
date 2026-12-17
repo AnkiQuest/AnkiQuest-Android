@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.IOException
@@ -46,6 +47,7 @@ object AnkiquestAccount {
         val url: String,
         val user: String,
         val token: String,
+        val pendingProfile: Profile? = null,
     )
 
     /** The name the server lists this sign-in under, as on the website's device list. */
@@ -109,29 +111,35 @@ object AnkiquestAccount {
                     throw SecondFactorNeeded(secondFactor(e.code, request.code))
                 }
             val signed = Signed(request.url.trimEnd('/'), answer.getString("user"), answer.getString("token"))
-            if (request.create) chooseProfile(signed, request.profile)
-            signed
+            if (request.create && !chooseProfile(signed, request.profile)) {
+                signed.copy(pendingProfile = request.profile)
+            } else {
+                signed
+            }
         }
 
     /**
      * Stores the sign-up answer with the `visibility` action every server has. Servers from before
      * the answer refuse an unknown sign-up field and make new profiles public, so it is not sent
-     * with the sign-up. A failure leaves the server's default, private on current servers; the
-     * player can still change it under Friends.
+     * with the sign-up. Return an unconfirmed choice alongside the token so it can be retried.
      */
     private fun chooseProfile(
         signed: Signed,
         profile: Profile,
-    ) {
+    ): Boolean {
         val user = URLEncoder.encode(signed.user, "UTF-8").replace("+", "%20")
         val url = "${signed.url}/api/social/$user".toHttpUrl()
         val body = AnkiquestSocial.Change.Visibility(profile == Profile.PUBLIC).body()
-        try {
+        return try {
             AnkiquestApi.anonymous(
                 AnkiquestApi.request(url, signed.token, AnkiquestLanguage.tag()).post(AnkiquestApi.body(body)).build(),
             )
+            true
         } catch (e: IOException) {
             Timber.w(e, "ankiquest sign-up profile choice not stored")
+            false
+        } catch (_: JSONException) {
+            false
         }
     }
 
