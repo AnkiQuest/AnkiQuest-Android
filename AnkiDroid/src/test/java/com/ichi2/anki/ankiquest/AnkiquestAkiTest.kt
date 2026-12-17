@@ -9,6 +9,7 @@ import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestAki.Message
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -21,10 +22,15 @@ import kotlin.test.assertTrue
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33])
 class AnkiquestAkiTest : RobolectricTest() {
+<<<<<<< HEAD
     /** `streak_moods.json` from server master, the cases the desktop add-on also tests. */
     private val moods by lazy {
         JSONObject(checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")) { "missing streak moods" }.readText())
     }
+=======
+    @Before
+    fun installCompanions() = AnkiquestTestPacks.installOfficial(targetContext)
+>>>>>>> origin/master
 
     private fun profile(
         state: String,
@@ -218,6 +224,7 @@ class AnkiquestAkiTest : RobolectricTest() {
     }
 
     @Test
+<<<<<<< HEAD
     fun `the home card line follows every shared mood message`() {
         // The Today/Home line for a mood, against the messages cases in streak_moods.json.
         // The fixture uses the add-on's names; Android uses the same kinds with different labels.
@@ -248,13 +255,12 @@ class AnkiquestAkiTest : RobolectricTest() {
     @Test
     fun `every bundled companion draws every streak mood`() {
         // Each companion's pack needs art for every streak mood.
+=======
+    fun `every companion draws every streak mood`() {
+        // Regression: Ankilope studied on a day a freeze kept; a pack with only the core poses draws each mood.
+>>>>>>> origin/master
         val companions = AnkiquestPacks.library(targetContext).companions()
-        val bundled =
-            targetContext.assets
-                .list(AnkiquestPackFixture.ASSETS)
-                .orEmpty()
-                .toList()
-        assertTrue(companions.isNotEmpty(), "the build bundles the pinned packs; assets hold $bundled")
+        assertTrue(companions.isNotEmpty())
         for (pack in companions) {
             val choice = AnkiquestCompanion.Choice(pack.info.id)
             for (mood in AnkiquestMood.Mood.entries) {

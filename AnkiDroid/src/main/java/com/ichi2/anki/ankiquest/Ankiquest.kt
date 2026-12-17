@@ -117,12 +117,13 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
     fun init(app: Application) {
         this.app = app
         AnkiquestHost.install(AnkiquestAppHost)
-        AnkiquestApi.drawnCompanions = AnkiquestCompanion.drawn
+        AnkiquestApi.drawnCompanions = { AnkiquestCompanion.drawn }
         app.registerActivityLifecycleCallbacks(this)
         ChangeManager.unsubscribe(this)
         ChangeManager.subscribe(this, owner = null)
         ProcessLifecycleOwner.get().lifecycle.addObserver(AnkiquestIcon)
         AnkiquestPoll.schedule(app)
+        AnkiquestPackUpdates.schedule(app)
         AnkiquestSettingsSync.start(app)
     }
 
@@ -182,8 +183,8 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
         return withContext(Dispatchers.IO) { fetchDeckNotificationSettings(account) }
     }
 
-    /** Celebrations are on unless the player turned them off; older servers have no setting and always celebrate. */
-    fun celebrations(switches: JSONObject): Boolean = switches.optBoolean(CELEBRATIONS, true)
+    /** Whether the player keeps celebrations on, as the server's notification switches say. */
+    fun celebrations(switches: JSONObject): Boolean = switches.getBoolean(CELEBRATIONS)
 
     /** Turns one notification switch on or off and leaves deck sharing and the other switches as they are. */
     suspend fun setNotificationSwitch(
@@ -251,6 +252,17 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
             return
         }
         launchRefresh(showFeedback = reviewing)
+    }
+
+    /**
+     * Another app, such as a watch companion, answered a card through the content provider. No
+     * reviewer reports that answer, so this keeps its time zone and uploads it soon.
+     */
+    fun onProviderAnswer(context: Context) {
+        val account = HomeAccount.current() ?: return
+        if (account.token.isEmpty()) return
+        scope.launch { recordAnswers() }
+        AnkiquestPoll.uploadAnswered(context)
     }
 
     /** Remembers the time zone of the answers just made here, before they are uploaded. */
@@ -610,7 +622,6 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
     ): JSONObject {
         val prefs = AnkiDroidApp.sharedPrefs()
         val account = owner.notificationAccount
-        migrateUploadMark(prefs, account)
         val send = suspend { uploadReviews(owner, resync, onlyTest, catalog, everything, progress) }
 
         // The one resend of the history with the button (AnkiquestEaseResend) is checked on the
@@ -828,36 +839,6 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
 
     @VisibleForTesting
     internal fun easeResendKey(account: String) = "$PREF_EASE_RESEND:$account"
-
-    /**
-     * Gives the device-wide upload mark to the [account] it belongs to. A device that has not uploaded
-     * since the mark became per account still has it, and a settings move to a new install carries it.
-     *
-     * It is only known to be [account]'s when no other account has completed an upload on this device.
-     * Otherwise [account] starts afresh: its first upload is then silent, and the server keeps one copy
-     * of any review it already had. A mark that belongs to another single account is left for it.
-     */
-    @VisibleForTesting
-    internal fun migrateUploadMark(
-        prefs: SharedPreferences,
-        account: String,
-    ) {
-        if (!prefs.contains(PREF_MARK) && !prefs.contains(PREF_RECENT)) return
-        if (prefs.contains(markKey(account))) return
-        val owner =
-            prefs.all.keys
-                .filter { it.startsWith("$INITIAL_SYNC_KEY:") }
-                .singleOrNull()
-        if (owner != null && owner != initialSyncKey(account)) return
-        prefs.edit {
-            if (owner != null) {
-                putLong(markKey(account), prefs.getLong(PREF_MARK, 0L))
-                prefs.getString(PREF_RECENT, null)?.let { putString(recentKey(account), it) }
-            }
-            remove(PREF_MARK)
-            remove(PREF_RECENT)
-        }
-    }
 
     private fun recentUploads(
         prefs: SharedPreferences,

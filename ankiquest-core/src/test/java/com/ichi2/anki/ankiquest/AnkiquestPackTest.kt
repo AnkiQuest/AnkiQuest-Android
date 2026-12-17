@@ -249,24 +249,24 @@ class AnkiquestPackTest {
         assertEquals(PackRefusal.BAD_INDEX, refusal { PackIndex.parse(text) })
     }
 
-    private fun library(bundled: PackFolder = FilePackFolder(folder.newFolder())) =
-        AnkiquestPackLibrary(bundled, FilePackFolder(folder.newFolder()), FilePackFolder(folder.newFolder()))
+    private fun library(downloaded: PackFolder = FilePackFolder(folder.newFolder())) =
+        AnkiquestPackLibrary(downloaded, FilePackFolder(folder.newFolder()))
 
     /** A folder holding [packs] as installed packs and [index]. */
-    private fun bundled(
+    private fun installed(
         index: String?,
         vararg packs: ByteArray,
     ): FilePackFolder {
-        val bundled = FilePackFolder(folder.newFolder())
-        packs.forEach { bundled.install(read(it)) }
-        index?.let { bundled.writeIndex(it.toByteArray()) }
-        return bundled
+        val installed = FilePackFolder(folder.newFolder())
+        packs.forEach { installed.install(read(it)) }
+        index?.let { installed.writeIndex(it.toByteArray()) }
+        return installed
     }
 
     @Test
     fun `a missing picture shows its fallback`() {
         val poses = core.associateWith { "$it.webp" } + ("streak_hot" to "hot.webp")
-        val library = library(bundled(index(1, emptyMap()), pack(poses = poses)))
+        val library = library(installed(index(1, emptyMap()), pack(poses = poses)))
         val hot = library.picture("aki", "streak_hot")
         val streak = library.picture("aki", "streak")
         assertTrue(hot.contentEquals(library.companion("aki")!!.file("hot.webp")))
@@ -277,21 +277,11 @@ class AnkiquestPackTest {
     }
 
     @Test
-    fun `the higher version shows an official companion`() {
-        val bundledPacks = bundled(index(3, emptyMap()), pack(version = 3), pack("ankilope", version = 3))
-        val library = library(bundledPacks)
-        library.installDownloaded(listOf(read(pack(version = 4)), read(pack("ankilope", version = 2))), index(4, emptyMap()).toByteArray())
-        assertEquals(PackOrigin.DOWNLOADED, library.companion("aki")!!.origin)
-        assertEquals(PackOrigin.BUNDLED, library.companion("ankilope")!!.origin)
-        assertEquals(4, library.index()!!.version)
-    }
-
-    @Test
     fun `official companions follow the index order and imported ones come after`() {
         val akiPack = pack()
         val blumaPack = pack("bluma")
-        val bundledPacks = bundled(index(1, linkedMapOf("bluma" to blumaPack, "aki" to akiPack)), akiPack, blumaPack)
-        val library = library(bundledPacks)
+        val packs = installed(index(1, linkedMapOf("bluma" to blumaPack, "aki" to akiPack)), akiPack, blumaPack)
+        val library = library(packs)
         library.import(pack("zebra").inputStream())
         library.import(pack("bee").inputStream())
         assertEquals(listOf("bluma", "aki", "bee", "zebra"), library.companions().map { it.info.id })
@@ -300,7 +290,7 @@ class AnkiquestPackTest {
 
     @Test
     fun `an import may not take an official id`() {
-        val library = library(bundled(index(1, mapOf("ankilope" to pack("ankilope"))), pack()))
+        val library = library(installed(index(1, mapOf("ankilope" to pack("ankilope"))), pack()))
         assertEquals(PackRefusal.RESERVED_ID, refusal { library.import(pack().inputStream()) })
         assertEquals(PackRefusal.RESERVED_ID, refusal { library.import(pack("ankilope").inputStream()) })
         assertEquals(listOf("aki"), library.companions().map { it.info.id })
@@ -336,7 +326,7 @@ class AnkiquestPackTest {
     fun `a failed download install refreshes the list of stored packs`() {
         val disk = FilePackFolder(folder.newFolder())
         val downloaded =
-            object : WritablePackFolder by disk {
+            object : PackFolder by disk {
                 override fun install(pack: Pack) {
                     if (pack.info.id == "bluma") {
                         throw IOException("cannot write bluma")
@@ -344,7 +334,7 @@ class AnkiquestPackTest {
                     disk.install(pack)
                 }
             }
-        val library = AnkiquestPackLibrary(FilePackFolder(folder.newFolder()), downloaded, FilePackFolder(folder.newFolder()))
+        val library = AnkiquestPackLibrary(downloaded, FilePackFolder(folder.newFolder()))
         val packs = mapOf("aki" to pack(), "bluma" to pack("bluma"))
         assertEquals(emptyList(), library.companions())
 
@@ -382,7 +372,7 @@ class AnkiquestPackTest {
 
     @Test
     fun `newer packs are downloaded and installed`() {
-        val library = library(bundled(index(1, emptyMap()), pack(version = 1)))
+        val library = library(installed(index(1, emptyMap()), pack(version = 1)))
         val fetch = release(2, mapOf("aki" to pack(version = 2), "bluma" to pack("bluma", version = 2)))
         val result = AnkiquestPackDownload(library, fetch).update()
         assertEquals(PackUpdate.Updated(listOf("aki", "bluma")), result)
@@ -427,9 +417,6 @@ class AnkiquestPackTest {
         assertEquals(PackRefusal.BAD_INDEX, refusal { AnkiquestPackDownload(library(), fetch).update() })
     }
 
-    /** The SHA-256 of [bytes] as lower-case hex. */
-    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-
     @Test
     fun `downloads go only to GitHub over HTTPS`() {
         val allowed = { url: String -> GithubPackFetch.allowed(url.toHttpUrl()) }
@@ -444,10 +431,10 @@ class AnkiquestPackTest {
     @Test
     fun `a broken installed pack is skipped`() {
         val root = folder.newFolder()
-        val bundledPacks = FilePackFolder(root)
-        bundledPacks.install(read(pack()))
+        val packs = FilePackFolder(root)
+        packs.install(read(pack()))
         File(root, "aki/${PackFormat.PACK_INDEX}").writeText("{}")
-        assertTrue(library(bundledPacks).companions().isEmpty())
+        assertTrue(library(packs).companions().isEmpty())
     }
 
     @Test

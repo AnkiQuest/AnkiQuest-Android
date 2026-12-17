@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="ankiquest_dashboard_title">Classement</string>
-    <string name="ankiquest_streak_protection_summary">Activée par défaut. Termine les trois missions quotidiennes pendant que la protection est active pour gagner un gel de série par jour Anki, jusqu’à 3. Un gel protège automatiquement chaque jour terminé sans révisions. La désactivation suspend le gain et l’utilisation, mais conserve les gels gagnés.</string>
+    <string name="ankiquest_streak_protection_summary">Activée par défaut. Termine les trois missions quotidiennes pour gagner un gel de série par jour Anki, jusqu’à 3. Un gel protège automatiquement chaque jour terminé sans révisions. La désactiver retire les gels de tout ton historique et les jours qu’ils ont sauvés comptent comme manqués ; la réactiver les rétablit.</string>
     <string name="ankiquest_avatar_title">Photo de profil</string>
     <string name="ankiquest_avatar_summary">Choisis une photo pour ton profil, le classement et les widgets.</string>
     <string name="ankiquest_avatar_choose">Choisir l\'image</string>
@@ -108,6 +108,8 @@
     <string name="ankiquest_update_later">@string/button_backup_later</string>
     <string name="ankiquest_update_downloading">Téléchargement… %1$d%%</string>
     <string name="ankiquest_update_failed">La mise à jour n’a pas pu être téléchargée. Elle sera proposée à nouveau plus tard.</string>
+    <string name="ankiquest_update_ready_title">%1$s téléchargée</string>
+    <string name="ankiquest_update_ready_text">Touche pour installer. Ta collection est conservée.</string>
     <string name="ankiquest_moved_title">AnkiQuest est passé à une nouvelle application</string>
     <string name="ankiquest_moved_message">Installez le nouvel AnkiQuest depuis la page de publication. Si les deux applications utilisent le même dossier AnkiDroid, forcez l’arrêt de cette application dans les paramètres Android avant d’ouvrir la collection dans la nouvelle. Si elles utilisent des dossiers distincts, synchronisez avec AnkiWeb ou exportez la collection ici et importez-la dans la nouvelle application.</string>
     <string name="ankiquest_moved_open">Ouvrir la page de publication</string>
@@ -155,6 +157,5 @@
     <string name="ankiquest_widget_scale_large">Grand</string>
     <string name="ankiquest_widget_scale_medium">Moyen</string>
     <string name="ankiquest_widget_scale_small">Petit</string>
-    <string name="ankiquest_widget_global_unavailable">Ce serveur n’a pas encore de classement général</string>
     <string name="ankiquest_widget_who_global">Général</string>
 </resources>

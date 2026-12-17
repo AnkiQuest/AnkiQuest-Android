@@ -35,7 +35,7 @@ env:
 jobs:
   # 'false' when every changed file is documentation. The globs leave out the app's assets:
   # AnkiDroid/src/main/assets/ankiquest/release-notes.md ships in the APK and a unit test reads it.
-  # The same list is in every ankiquest_*.yml that skips documentation (.github/tests/docs-only.test.cjs).
+  # The same list is in every ankiquest_*.yml that skips documentation (.github/tests/docs-only.test.ts).
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -203,9 +203,6 @@ jobs:
         with:
           mode: restore
           group: emulator
-
-      - name: AnkiQuest art cache
-        uses: ./.github/actions/ankiquest-art-cache
 
         # Cache only the per-change emulator: the 16 KB snapshot costs about 2.5 GiB.
       - name: AVD cache
@@ -497,7 +494,8 @@ jobs:
           path: video.webm
 
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        if: env.CODECOV_TOKEN != ''
         with:
           flags: emulator
           verbose: true
-          fail_ci_if_error: ${{ github.repository == 'ankidroid/Anki-Android' }} # optional (default = false)
+          fail_ci_if_error: true

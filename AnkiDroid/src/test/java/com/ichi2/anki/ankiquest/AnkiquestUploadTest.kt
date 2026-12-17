@@ -2,26 +2,37 @@
 
 package com.ichi2.anki.ankiquest
 
+import android.content.ContentValues
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Data
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.TestListenableWorkerBuilder
 import anki.scheduler.CardAnswer.Rating
 import com.ichi2.anki.AnkiDroidApp
+import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.CollectionOperation
 import com.ichi2.anki.EmptyApplicationCategory
+import com.ichi2.anki.FlashCardsContract
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.preferences.SharedPreferencesTestHook
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.time.TimeManager
+import com.ichi2.anki.provider.CardContentProvider
 import com.ichi2.testutils.EmptyApplication
+import com.ichi2.testutils.grantPermissions
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -29,6 +40,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import java.util.TimeZone
 import java.util.concurrent.CopyOnWriteArrayList
@@ -39,7 +51,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val PREF_LEGACY_MARK = "ankiquestUploadedThrough"
-private const val PREF_LEGACY_RECENT = "ankiquestRecentUploads"
 
 @RunWith(AndroidJUnit4::class)
 @Config(application = EmptyApplication::class)
@@ -113,10 +124,6 @@ class AnkiquestUploadTest : RobolectricTest() {
             }
         url = server.url
         configureAccount("cerro", "first-token")
-        AnkiDroidApp.sharedPrefs().edit {
-            remove(PREF_LEGACY_MARK)
-            remove(PREF_LEGACY_RECENT)
-        }
     }
 
     @After
@@ -284,6 +291,37 @@ class AnkiquestUploadTest : RobolectricTest() {
 
             assertEquals(0, reviewUpload().getJSONArray("reviews").length())
         }
+
+    @Test
+    fun `an answer from another app is uploaded soon after, with its time zone`() =
+        runBlocking {
+            Ankiquest.uploadPending(targetContext)
+            server.requests.clear()
+            assertEquals(emptyList(), answeredUploads())
+
+            answerThroughProvider()
+
+            assertEquals(listOf(WorkInfo.State.ENQUEUED), answeredUploads())
+            val answered = col.db.queryLongScalar("select max(id) from revlog")
+            withTimeout(10_000) {
+                while (answered !in AnkiquestReviewOffsets.read(AnkiDroidApp.sharedPrefs())) delay(10)
+            }
+
+            TestListenableWorkerBuilder<AnkiquestUploadWorker>(targetContext).build().doWork()
+
+            val review = reviewUpload().getJSONArray("reviews").getJSONObject(0)
+            assertEquals(answered, review.getLong("id"))
+            assertEquals(AnkiquestReviewOffsets.offsetAt(answered), review.getInt("offset_west_min"))
+        }
+
+    @Test
+    fun `an answer from another app schedules nothing while signed out`() {
+        configureAccount("cerro", "")
+
+        answerThroughProvider()
+
+        assertEquals(emptyList(), answeredUploads())
+    }
 
     @Test
     fun `why an upload failed is kept until one works`() =
@@ -655,84 +693,6 @@ class AnkiquestUploadTest : RobolectricTest() {
             assertEquals(1, requests.count { it.path == "/api/profile/other" }, "another player never reuses the first one's baseline")
         }
 
-    @Test
-    fun `an older device-wide upload mark moves to the only account that uploaded`() =
-        runBlocking {
-            val uploaded = col.db.queryLongScalar("select max(id) from revlog")
-            AnkiDroidApp.sharedPrefs().edit {
-                putLong(PREF_LEGACY_MARK, uploaded)
-                putString(PREF_LEGACY_RECENT, "$uploaded")
-                putBoolean("ankiquestInitialSyncDone:$url/cerro", true)
-            }
-
-            Ankiquest.deckNotificationSettings()
-
-            assertEquals(0, reviewUpload().getJSONArray("reviews").length(), "reviews uploaded before the update are not sent again")
-            assertEquals(uploaded, AnkiDroidApp.sharedPrefs().getLong("$PREF_LEGACY_MARK:$url/cerro", 0))
-            assertFalse(AnkiDroidApp.sharedPrefs().contains(PREF_LEGACY_MARK))
-            assertFalse(AnkiDroidApp.sharedPrefs().contains(PREF_LEGACY_RECENT))
-        }
-
-    @Test
-    fun `another account never starts at the previous account's upload mark`() =
-        runBlocking {
-            val uploaded = col.db.queryLongScalar("select max(id) from revlog")
-            AnkiDroidApp.sharedPrefs().edit {
-                putLong(PREF_LEGACY_MARK, uploaded)
-                putString(PREF_LEGACY_RECENT, "$uploaded")
-                putBoolean("ankiquestInitialSyncDone:$url/cerro", true)
-            }
-            configureAccount("other", "second-token")
-
-            Ankiquest.deckNotificationSettings()
-
-            val upload = reviewUpload("other")
-            assertEquals(1, upload.getJSONArray("reviews").length())
-            assertTrue(upload.getBoolean("silent"))
-            assertEquals(uploaded, AnkiDroidApp.sharedPrefs().getLong(PREF_LEGACY_MARK, 0), "the mark stays for the account it belongs to")
-        }
-
-    @Test
-    fun `an upload mark shared by several accounts is dropped and the next upload is silent`() {
-        val prefs = AnkiDroidApp.sharedPrefs()
-        prefs.edit {
-            putLong(PREF_LEGACY_MARK, 42)
-            putString(PREF_LEGACY_RECENT, "42")
-            putBoolean("ankiquestInitialSyncDone:$url/cerro", true)
-            putBoolean("ankiquestInitialSyncDone:$url/other", true)
-        }
-
-        Ankiquest.migrateUploadMark(prefs, "$url/cerro")
-
-        assertFalse(prefs.contains(PREF_LEGACY_MARK))
-        assertFalse(prefs.contains(PREF_LEGACY_RECENT))
-        assertFalse(prefs.contains("$PREF_LEGACY_MARK:$url/cerro"))
-        // Without a mark of its own, the account's first upload is not done.
-        val initialSyncDone = prefs.contains("$PREF_LEGACY_MARK:$url/cerro")
-        assertTrue(AnkiquestCompletionPolicy.silentUpload(initialSyncDone, fullBatch = false, onlyTest = false))
-    }
-
-    @Test
-    fun `a settings move that carries the device-wide mark gives it to its one owner`() =
-        runBlocking {
-            // A device that has not uploaded since the mark became per account moves it to the new install.
-            val uploaded = col.db.queryLongScalar("select max(id) from revlog")
-            val carried =
-                mapOf(
-                    PREF_LEGACY_MARK to uploaded,
-                    PREF_LEGACY_RECENT to "$uploaded",
-                    "ankiquestInitialSyncDone:$url/cerro" to true,
-                )
-            val exclusions = AnkiquestMovePayload.Exclusions.of(targetContext)
-            val moved = AnkiquestMovePayload.decode(AnkiquestMovePayload.encode(carried, exclusions))
-            AnkiquestMovePayload.apply(AnkiDroidApp.sharedPrefs(), (moved as AnkiquestMovePayload.Decoded.Read).settings, exclusions)
-
-            Ankiquest.deckNotificationSettings()
-
-            assertEquals(0, reviewUpload().getJSONArray("reviews").length(), "reviews uploaded before the move are not sent again")
-            assertEquals(uploaded, AnkiDroidApp.sharedPrefs().getLong("$PREF_LEGACY_MARK:$url/cerro", 0))
-        }
-
     private fun configureAccount(
         user: String,
         token: String,
@@ -762,6 +722,29 @@ class AnkiquestUploadTest : RobolectricTest() {
             cid,
         )
     }
+
+    /** Answers a new card the way a watch companion does. */
+    private fun answerThroughProvider() {
+        val note = addBasicNote("from the watch")
+        grantPermissions(FlashCardsContract.getPermission(BuildConfig.APPLICATION_ID))
+        val authority = FlashCardsContract.getAuthority(BuildConfig.APPLICATION_ID)
+        val provider = Robolectric.buildContentProvider(CardContentProvider::class.java).create(authority).get()
+        val values =
+            ContentValues().apply {
+                put(FlashCardsContract.ReviewInfo.NOTE_ID, note.id)
+                put(FlashCardsContract.ReviewInfo.CARD_ORD, 0)
+                put(FlashCardsContract.ReviewInfo.EASE, 3)
+                put(FlashCardsContract.ReviewInfo.TIME_TAKEN, 4_000L)
+            }
+        assertEquals(1, provider.update("content://$authority/schedule".toUri(), values, null, null))
+    }
+
+    private fun answeredUploads(): List<WorkInfo.State> =
+        WorkManager
+            .getInstance(targetContext)
+            .getWorkInfosForUniqueWork(AnkiquestPoll.ANSWERED_NAME)
+            .get()
+            .map { it.state }
 
     private fun reviewUploads(user: String = "cerro"): List<JSONObject> =
         requests.filter { it.method == "POST" && it.path == "/api/reviews/$user" }.map { it.body!! }

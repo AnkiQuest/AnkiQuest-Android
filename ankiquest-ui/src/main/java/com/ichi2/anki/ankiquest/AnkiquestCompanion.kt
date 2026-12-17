@@ -19,7 +19,7 @@ import timber.log.Timber
 
 /**
  * The chosen companion and its pictures. Every companion is a pack in [AnkiquestPacks.library]:
- * bundled, downloaded or imported. The server owns the choice of an official companion; offline UI
+ * downloaded or imported. The server owns the choice of an official companion; offline UI
  * uses its last answer. An imported companion is chosen on this phone only, since the server knows
  * only official ones.
  */

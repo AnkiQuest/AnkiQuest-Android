@@ -90,7 +90,7 @@ object AnkiquestBoards {
      * The board switches weeks at one instant (Monday 12:00 UTC on current servers, from
      * `GET /api/week`), but an Anki day counts toward the week of its own date on the player's
      * clock, so around the switch it can count for the week before or after the board's. The
-     * server sends at most one of the two, and only while it lasts; older servers send neither.
+     * server sends at most one of the two, and only while it lasts.
      */
     sealed interface OwnWeek {
         val xp: Long
@@ -284,32 +284,15 @@ object AnkiquestBoards {
 
     private fun configured(): HomeAccount = HomeAccount.current() ?: throw IllegalStateException("ankiquest is not configured")
 
-    /** Older servers ignore scopes, so never offer a Global board unless the setting is present. */
-    suspend fun hasScopes(
-        account: HomeAccount,
-        timeout: AnkiquestApi.Timeout = AnkiquestApi.Timeout.QUICK,
-    ): Boolean =
-        withContext(Dispatchers.IO) {
-            val request = AnkiquestApi.request(account, "api/decks/${account.encodedUser}").build()
-            AnkiquestApi.call(account, request, timeout) {
-                AnkiquestApi.jsonObject(it).has(GLOBAL_SETTING)
-            }
-        }
-
     /** When this competition week ends (Unix ms), or null when the server does not say. */
     suspend fun weekEnds(account: HomeAccount): Long? =
         withContext(Dispatchers.IO) {
-            try {
-                parseWeekEnds(AnkiquestApi.json(account, AnkiquestApi.request(account, "api/week").build()))
-            } catch (e: AnkiquestHttpException) {
-                if (e.code != 404) throw e
-                null
-            }
+            parseWeekEnds(AnkiquestApi.json(account, AnkiquestApi.request(account, "api/week").build()))
         }
 
     /**
      * [user]'s profile as [account] may see it, with [account]'s own recent wins when it is theirs.
-     * Wins are an extra: a server without them, or a failure loading them, shows the profile alone.
+     * Wins are an extra: a failure loading them shows the profile alone.
      *
      * @throws NotVisible when the server answers `404`
      */
@@ -504,8 +487,6 @@ object AnkiquestBoards {
     ): Int = if (whole <= 0) 0 else (part * 100 / whole).coerceIn(0, 100).toInt()
 
     private fun encode(user: String): String = URLEncoder.encode(user, "UTF-8").replace("+", "%20")
-
-    private fun JSONObject.text(key: String): String = if (isNull(key)) "" else optString(key)
 
     private fun JSONObject.optionalLong(key: String): Long? = takeIf { it.has(key) && !it.isNull(key) }?.optLong(key)
 }

@@ -8,6 +8,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.AnkiquestPackUpdates
 import com.ichi2.anki.ankiquest.AnkiquestPacks
 import com.ichi2.anki.ankiquest.PackRefused
 import com.ichi2.anki.ankiquest.PackUpdate
@@ -77,7 +78,7 @@ internal class AnkiquestPackSettings(
         fragment.lifecycleScope.launch {
             val message =
                 try {
-                    when (val result = withContext(Dispatchers.IO) { AnkiquestPacks.update(context) }) {
+                    when (val result = withContext(Dispatchers.IO) { AnkiquestPackUpdates.update(context) }) {
                         PackUpdate.UpToDate -> fragment.getString(R.string.ankiquest_packs_up_to_date)
                         is PackUpdate.Updated -> fragment.getString(R.string.ankiquest_packs_downloaded, names(result.ids))
                     }
