@@ -15,7 +15,6 @@ import java.time.LocalDate
  * ([AnkiquestHost.studyTime]), so it works offline and counts reviews not uploaded yet.
  */
 object AnkiquestStudyTime {
-    private const val MINUTE_MS = 60_000L
     private const val HOUR_MINUTES = 60L
 
     data class Totals(

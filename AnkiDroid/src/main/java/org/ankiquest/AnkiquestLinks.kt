@@ -21,7 +21,7 @@ internal object AnkiquestLinks {
     const val DESKTOP_REPOSITORY = "https://github.com/AnkiQuest/AnkiQuest-Desktop"
     const val BUG_FORM = "$REPOSITORY/issues/new?template=bug_report_form.yml"
 
-    // ankiquest_apk.yml publishes each quest-<n> release here, with AnkiquestReleaseNotes as notes.
+    // publish.yml publishes each quest-<n> release here, with AnkiquestReleaseNotes as notes.
     const val RELEASES = "$REPOSITORY/releases"
     private const val PLAY_DETAILS = "https://play.google.com/store/apps/details?id="
 

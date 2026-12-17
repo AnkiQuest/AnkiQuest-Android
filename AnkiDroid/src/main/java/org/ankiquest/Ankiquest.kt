@@ -622,7 +622,6 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
     ): JSONObject {
         val prefs = AnkiDroidApp.sharedPrefs()
         val account = owner.notificationAccount
-        migrateUploadMark(prefs, account)
         val send = suspend { uploadReviews(owner, resync, onlyTest, catalog, everything, progress) }
 
         // The one resend of the history with the button (AnkiquestEaseResend) is checked on the
@@ -840,36 +839,6 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
 
     @VisibleForTesting
     internal fun easeResendKey(account: String) = "$PREF_EASE_RESEND:$account"
-
-    /**
-     * Gives the device-wide upload mark to the [account] it belongs to. A device that has not uploaded
-     * since the mark became per account still has it, and a settings move to a new install carries it.
-     *
-     * It is only known to be [account]'s when no other account has completed an upload on this device.
-     * Otherwise [account] starts afresh: its first upload is then silent, and the server keeps one copy
-     * of any review it already had. A mark that belongs to another single account is left for it.
-     */
-    @VisibleForTesting
-    internal fun migrateUploadMark(
-        prefs: SharedPreferences,
-        account: String,
-    ) {
-        if (!prefs.contains(PREF_MARK) && !prefs.contains(PREF_RECENT)) return
-        if (prefs.contains(markKey(account))) return
-        val owner =
-            prefs.all.keys
-                .filter { it.startsWith("$INITIAL_SYNC_KEY:") }
-                .singleOrNull()
-        if (owner != null && owner != initialSyncKey(account)) return
-        prefs.edit {
-            if (owner != null) {
-                putLong(markKey(account), prefs.getLong(PREF_MARK, 0L))
-                prefs.getString(PREF_RECENT, null)?.let { putString(recentKey(account), it) }
-            }
-            remove(PREF_MARK)
-            remove(PREF_RECENT)
-        }
-    }
 
     private fun recentUploads(
         prefs: SharedPreferences,

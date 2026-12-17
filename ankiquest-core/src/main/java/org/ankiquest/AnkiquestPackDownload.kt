@@ -7,7 +7,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
-import java.security.MessageDigest
 
 /** Fetches a URL's bytes, at most [limit]; the network behind the downloader. Blocking. */
 fun interface PackFetch {
@@ -100,9 +99,6 @@ internal class AnkiquestPackDownload(
             }
             return "$RELEASES/download/$tag/$file"
         }
-
-        private fun sha256(bytes: ByteArray): String =
-            MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 }
 

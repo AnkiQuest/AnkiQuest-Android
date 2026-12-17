@@ -68,14 +68,13 @@ In Obtainium, set "Filter APKs by regular expression" to `^AnkiQuest-arm64-v8a\.
 
 ### Moving from com.ichi2.anki.quest
 
-AnkiQuest `org.ankiquest.ankidroid` installs alongside the old `com.ichi2.anki.quest` app. Like AnkiDroid, it keeps the collection in the public `AnkiDroid` folder where storage access allows, so all AnkiDroid apps on the device share one collection; only one of them can have it open at a time.
+AnkiQuest up to quest-24 was the app `com.ichi2.anki.quest`. The new app, `org.ankiquest.ankidroid`, installs beside it.
 
-1. Update the old app to [its final release, quest-24](https://github.com/AnkiQuest/AnkiQuest-Android/releases/tag/quest-24).
-2. Install the new app from [Releases](https://github.com/AnkiQuest/AnkiQuest-Android/releases/latest). On Android 9 and later, the official app offers to move settings, AnkiQuest sign-in and AnkiWeb sign-in on first launch.
-3. If both apps use the public `AnkiDroid` folder, the new app opens the same collection. Force-stop the old AnkiQuest in Android settings before opening the collection in the new app. If the apps use separate folders, sync your collection with AnkiWeb or use **Export collection** (with scheduling and media) in the old app and import the file in the new one. On Android 7 and 8, and with builds signed outside the official releases, sign in again in the new app.
-4. Uninstall the old app once your cards are in the new one.
+1. Install the new app, then sign in to AnkiQuest and AnkiWeb again.
+2. If both apps use the public `AnkiDroid` folder, they open the same collection: force-stop the old app first. Otherwise sync with AnkiWeb, or export the collection in the old app and import it in the new one.
+3. Uninstall the old app once your cards are in the new one.
 
-Obtainium users can remove the old entry and add AnkiQuest again. Apps using the AnkiDroid API find the new package through `org.ankiquest:api` and the `org.ankiquest.ankidroid.flashcards` provider. Automations start a sync with `org.ankiquest.ankidroid.DO_SYNC`.
+Obtainium users can remove the old entry and add AnkiQuest again. Automations start a sync with `org.ankiquest.ankidroid.DO_SYNC`.
 
 ### Verify the APK
 
@@ -91,7 +90,7 @@ Compare the fingerprint with one of:
 - [AppVerifier](https://github.com/soupslurpr/AppVerifier) or [Obtainium](https://github.com/ImranR98/Obtainium), which show the installed app's signing certificate.
 - `apksigner verify --print-certs AnkiQuest.apk`, from Android SDK build-tools. It shows one signer, `CN=AnkiQuest, O=float3`; compare its SHA-256 fingerprint with the one above.
 
-Releases, nightlies and the F-Droid build of `org.ankiquest.ankidroid` are signed with this key alone, in [ankiquest_apk.yml](.github/workflows/ankiquest_apk.yml): every signature scheme, no other key and no key rotation lineage. The final `com.ichi2.anki.quest` release, quest-24, keeps the earlier signing lineage so it can update the existing app. Builds without the release key (forks, workflow runs without the signing secret) are signed with a public test key (`tools/fallback-release-keystore.jks`, `CN=Sahil Ahmad`) whose password is in this repository. Don't install them as AnkiQuest.
+Releases, nightlies and the F-Droid build of `org.ankiquest.ankidroid` are signed with this key alone, in [publish.yml](.github/workflows/publish.yml): every signature scheme, no other key and no key rotation lineage. The final `com.ichi2.anki.quest` release, quest-24, keeps the earlier signing lineage so it can update the existing app. Builds without the release key (forks, workflow runs without the signing secret) are signed with a public test key (`tools/fallback-release-keystore.jks`, `CN=Sahil Ahmad`) whose password is in this repository. Don't install them as AnkiQuest.
 
 For everything Anki, AnkiDroid's [user manual](https://docs.ankidroid.org/), [wiki](https://github.com/ankidroid/Anki-Android/wiki) and community ([Discord](https://discord.gg/qjzcRTx), [Reddit](https://www.reddit.com/r/Anki), [Anki forums](https://forums.ankiweb.net/)) apply here too. Report AnkiQuest bugs and ideas in [Issues](https://github.com/AnkiQuest/AnkiQuest-Android/issues).
 

@@ -62,7 +62,7 @@ class SelectStoragePermissionsTest {
     @Test
     fun `a fresh install of the new AnkiQuest package shares AnkiDroid's collection`() {
         // All AnkiDroid apps open the same public folder; the package must not change the choice.
-        val packages = listOf(ANKIDROID_PACKAGE, AnkiquestMove.OLD_PACKAGE, AnkiquestMove.NEW_PACKAGE)
+        val packages = listOf(ANKIDROID_PACKAGE, "com.ichi2.anki.quest", "org.ankiquest.ankidroid")
         val selected =
             packages.map { name ->
                 val app =

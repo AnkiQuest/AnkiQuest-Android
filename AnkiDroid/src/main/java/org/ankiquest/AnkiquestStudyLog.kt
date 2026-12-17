@@ -7,10 +7,6 @@ import java.util.TimeZone
 
 /** The time per study day in the collection's review log, summed up by [AnkiquestStudyTime]. */
 internal object AnkiquestStudyLog {
-    private const val DAY_MS = 86_400_000L
-    private const val MINUTE_MS = 60_000L
-    private const val HOUR_MS = 3_600_000L
-
     // Time per study day, as AnkiQuest counts days (clients.json study_day). Answers only: manual
     // (type 4) and rescheduled (type 5) entries are not study, as in the review heatmap. The upper
     // bound leaves out reviews on a later day than today, which a clock moved back can leave.

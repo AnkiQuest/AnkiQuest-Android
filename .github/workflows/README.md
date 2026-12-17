@@ -25,10 +25,10 @@ the weekly de-flake schedule run the full unit test suite.
 
 ## Other Workflows
 
-`lint.yml`, `tests_unit.yml`, `tests_emulator.yml` and the three
+`lint.yml`, `tests_unit.yml`, `tests_emulator.yml`, `publish.yml` and the three
 `screenshot_*.yml` workflows are upstream's files with the fork's changes
 (`master` branch, Ubuntu-only pull request runs, concurrency, Gradle retries,
-manual screenshot baselines). Upstream merges conflict on them; keep the
+manual screenshot baselines, AnkiQuest's releases). Upstream merges conflict on them; keep the
 fork's lines and take upstream's other changes.
 
 Every workflow that runs the unit tests first copies AnkiQuest-Server master's API
@@ -39,8 +39,6 @@ runs the API contract test against them.
 `ankiquest_labels.yml` runs AnkiQuest/Infra's shared labelling workflows; the
 label set is `labels.json` there.
 
-These are typically run by maintainers. See the [Maintenance guide](https://github.com/ankidroid/Anki-Android/wiki/Maintenance-guide)
-
 ### Merge queue cancellation
 
 GitHub can leave jobs running after their merge group has been removed.
@@ -48,12 +46,8 @@ GitHub can leave jobs running after their merge group has been removed.
 `cancel_merge_queue_runs.yml` is triggered when a temporary merge queue branch is deleted.
 The workflow cancels unfinished runs for unmerged groups.
 
-### Automatic publish
+### Publish
 
-An automatic alpha publish is performed every Monday at 04:30 UTC. This publish is skipped if:
-
-* A publish occurred fewer than 7 UTC calendar days ago.
-* The app is not in alpha.
-* There were no commits since the last release.
-
-An alpha published on Monday does not block the following Monday's release, regardless of the time it finished.
+`publish.yml` builds and signs the app on every push to `master` that is not
+documentation only, and publishes the result as the nightly. A `quest-<number>` tag
+publishes that release on GitHub, with the APK F-Droid checks its own build against.

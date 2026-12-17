@@ -14,7 +14,6 @@ import org.json.JSONObject
  * Each mood is an [AnkiquestPose], which the app draws as the chosen companion.
  */
 object AnkiquestMood {
-    private const val MINUTE_MS = 60_000L
     private const val PERCENT = 100L
 
     /** The server's day verdicts (`streak_state`) a kept profile names. */

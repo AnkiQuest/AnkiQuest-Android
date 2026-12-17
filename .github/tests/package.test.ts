@@ -8,7 +8,7 @@ const PACKAGE = "org.ankiquest.ankidroid";
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "../..", file), "utf8");
 const gradle = read("AnkiDroid/build.gradle.kts");
-const workflows = [".github/workflows/ankiquest_apk.yml", ".github/workflows/ankiquest_reproducible.yml"];
+const workflows = [".github/workflows/publish.yml", ".github/workflows/ankiquest_reproducible.yml"];
 
 test("every build installs as org.ankiquest.ankidroid and keeps the com.ichi2.anki namespace", () => {
     // The app id is org.ankiquest.ankidroid; no build keeps com.ichi2.anki (#461).
@@ -45,7 +45,7 @@ test("the launcher icon test selects the AnkiQuest build", () => {
 });
 
 test("the APK workflow fails unless every built APK has the AnkiQuest package", () => {
-    const workflow = read(".github/workflows/ankiquest_apk.yml");
+    const workflow = read(".github/workflows/publish.yml");
     const step = workflow.slice(workflow.indexOf("- name: Package\n"));
     assert.match(step, new RegExp(`PACKAGE: ${PACKAGE.replaceAll(".", "\\.")}\n`));
     assert.match(step, /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do\n\s*\[ -f "\$apk" \] \|\| continue\n/);
@@ -64,16 +64,8 @@ test("the build and release do not target the old package", () => {
     }
 });
 
-test("the new manifest names the old package only for the one-time import", () => {
-    let manifest = read("AnkiDroid/src/quest/AndroidManifest.xml");
-    const bridge = [
-        '<uses-permission android:name="com.ichi2.anki.quest.permission.ANKIQUEST_MOVE" />',
-        '<package android:name="com.ichi2.anki.quest" />',
-    ];
-    for (const entry of bridge) {
-        assert.ok(manifest.includes(entry), entry);
-        manifest = manifest.replace(entry, "");
-    }
+test("the AnkiQuest manifest does not name the old package", () => {
+    const manifest = read("AnkiDroid/src/quest/AndroidManifest.xml");
     assert.doesNotMatch(manifest, /com\.ichi2\.anki\.quest\b/);
     assert.doesNotMatch(manifest, /AnkiquestMoveProvider/);
 });

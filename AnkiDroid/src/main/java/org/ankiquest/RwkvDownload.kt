@@ -3,7 +3,6 @@
 package org.ankiquest
 
 import java.io.IOException
-import java.security.MessageDigest
 
 /** Where a download is: fetching the asset, or checking its size and SHA-256 and reading it. */
 internal enum class RwkvPhase {
@@ -41,6 +40,4 @@ internal class RwkvDownload(
         }
         return store.import(bytes.inputStream())
     }
-
-    private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }

@@ -30,7 +30,13 @@ internal fun AnkiquestDailyGoal.load(
                 cursor.getInt(0) to (cursor.getLong(1) / 60_000).toInt()
             }
     // Learning and reviews without the siblings the study screen buries.
-    val cards = AnkiquestGoalCards.count(AnkiquestGoalCards.read(col), today)
+    val cards =
+        try {
+            AnkiquestSharedRules.goalCards(AnkiquestGoalCards.read(col), today)
+        } catch (e: LinkageError) {
+            // Callers do without the goal when it cannot be loaded.
+            throw IllegalStateException("The shared rules' library did not load", e)
+        }
     val newCards =
         col.sched
             .deckDueTree()
