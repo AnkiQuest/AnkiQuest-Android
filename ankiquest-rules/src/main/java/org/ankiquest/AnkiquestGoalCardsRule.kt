@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package com.ichi2.anki.ankiquest
+package org.ankiquest
 
 /**
  * What the daily goal's card rule (`goal_cards` in AnkiQuest-Server's `crates/rules`) reads and
