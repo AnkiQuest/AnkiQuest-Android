@@ -417,9 +417,6 @@ class AnkiquestPackTest {
         assertEquals(PackRefusal.BAD_INDEX, refusal { AnkiquestPackDownload(library(), fetch).update() })
     }
 
-    /** The SHA-256 of [bytes] as lower-case hex. */
-    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-
     @Test
     fun `downloads go only to GitHub over HTTPS`() {
         val allowed = { url: String -> GithubPackFetch.allowed(url.toHttpUrl()) }
