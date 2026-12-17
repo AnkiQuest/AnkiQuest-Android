@@ -72,4 +72,10 @@
     <item
         android:id="@+id/action_export_collection"
         android:menuCategory="secondary" />
+    <!-- AnkiQuest: shown while Settings > AnkiQuest > Shige's Leaderboard is on -->
+    <item
+        android:id="@+id/action_shige_leaderboard"
+        android:title="@string/aq_shige_title"
+        android:visible="false"
+        app:showAsAction="never"/>
 </menu>

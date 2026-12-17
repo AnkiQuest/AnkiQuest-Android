@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="aq_shige_on">activé</string>
+    <string name="aq_shige_off">désactivé</string>
+    <string name="aq_shige_rank">Rang</string>
+    <string name="aq_shige_minutes_today">Minutes aujourd’hui</string>
+    <string name="aq_shige_time">Temps</string>
+    <string name="aq_shige_streak">Série</string>
+    <string name="aq_shige_past_31_days">31 derniers jours</string>
+    <string name="aq_shige_retention">Rétention (%)</string>
+    <string name="aq_shige_retention_short">Rét. (%)</string>
+    <string name="aq_shige_country">Pays</string>
+    <string name="aq_shige_loading">Chargement du classement…</string>
+    <string name="aq_shige_username_hint">Identifiant Leaderboard</string>
+    <string name="aq_shige_sign_in_message">Connectez-vous avec votre compte Anki Leaderboard. Le nombre de vos révisions est envoyé à son serveur après chaque synchronisation et lorsque vous quittez l’écran de révision.</string>
+    <string name="aq_shige_signing_in">Connexion en cours…</string>
+    <string name="aq_shige_group_to_show">Groupe à afficher</string>
+    <string name="aq_shige_options">Options</string>
+    <string name="aq_shige_change_group">Changer de groupe</string>
+    <string name="aq_shige_users_home">Utilisateurs sur l’écran d’accueil : %d</string>
+    <string name="aq_shige_focus">Me mettre en évidence : %s</string>
+    <string name="aq_shige_medals">Médailles de ligue près des noms : %s</string>
+    <string name="aq_shige_upload">Envoyer en quittant les révisions : %s</string>
+    <string name="aq_shige_signed_in_as">Connecté en tant que %s</string>
+    <string name="aq_shige_users_home_title">Utilisateurs sur l’écran d’accueil</string>
+    <string name="aq_shige_users_home_message">Nombre de lignes du classement sous les paquets (de 1 à %d).</string>
+    <string name="aq_shige_setting_summary">Affiche le classement de l’extension Anki Leaderboard sous les paquets et envoie le nombre de vos révisions à son serveur. Ce client est non officiel. Connectez-vous depuis le menu de la liste des paquets.</string>
+</resources>
