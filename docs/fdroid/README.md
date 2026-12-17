@@ -37,7 +37,7 @@ F-Droid either signs its own build, or publishes ours when its rebuild matches o
 
 How a release reaches F-Droid:
 
-1. A `quest-*` tag runs `ankiquest_apk.yml`. Its "F-Droid APK" step builds the universal APK with the recipe's Gradle inputs (`-Pankiquest`, `customName`, `-PankiquestUpdates=none`, the release number, the upstream commit, `SOURCE_DATE_EPOCH` from the commit). The Package and Sign steps check and sign it together with the GitHub APKs, with the AnkiQuest key alone, and "Publish F-Droid APK" uploads it to the `fdroid` release as `AnkiQuest-<versionCode>.apk`. `Binaries` may only use `%v` (versionName, upstream's) and `%c` (versionCode), not the tag number, hence one release holding every version.
+1. A `quest-*` tag runs `publish.yml`. Its "F-Droid APK" step builds the universal APK with the recipe's Gradle inputs (`-Pankiquest`, `customName`, `-PankiquestUpdates=none`, the release number, the upstream commit, `SOURCE_DATE_EPOCH` from the commit). The Package and Sign steps check and sign it together with the GitHub APKs, with the AnkiQuest key alone, and "Publish F-Droid APK" uploads it to the `fdroid` release as `AnkiQuest-<versionCode>.apk`. `Binaries` may only use `%v` (versionName, upstream's) and `%c` (versionCode), not the tag number, hence one release holding every version.
 2. F-Droid builds the same commit from the recipe, copies our signature onto its build (`apksigcopier`) and publishes our APK only if that verifies against `AllowedAPKSigningKeys` (SHA-256 of the AnkiQuest certificate, `CN=AnkiQuest`, as in the repository README).
 
 The F-Droid APK differs from `AnkiQuest.apk` on the release only in having no self-updater. Every APK of `org.ankiquest.ankidroid`, on GitHub and for F-Droid, is signed with the AnkiQuest key alone, with no test key and no rotation lineage, so fdroidserver accepts it (it rejects an APK whose signers differ) and F-Droid and GitHub installs update each other on every supported Android version.
@@ -52,7 +52,7 @@ Signature copying itself works on our APKs: copying quest-23's signature onto th
 
 ## Recipe notes
 
-- `UpdateCheckMode: Tags ^quest-[0-9]+$` with `UpdateCheckData` takes the release number from the tag and the versionName from `AnkiDroid/build.gradle.kts`; `VercodeOperation` turns the number into the version code `ankiquest_apk.yml` gives a release (`50000000 + n * 1000`).
+- `UpdateCheckMode: Tags ^quest-[0-9]+$` with `UpdateCheckData` takes the release number from the tag and the versionName from `AnkiDroid/build.gradle.kts`; `VercodeOperation` turns the number into the version code `publish.yml` gives a release (`50000000 + n * 1000`).
 - The F-Droid bot writes new builds with a commit hash, so the prebuild reads the release number with `git describe`.
 - The upstream commit in the debug info needs a fetch of AnkiDroid's `main` during prebuild.
 - The universal APK is the output; F-Droid removes our `signingConfig` before building.

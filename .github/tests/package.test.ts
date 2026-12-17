@@ -8,7 +8,7 @@ const PACKAGE = "org.ankiquest.ankidroid";
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "../..", file), "utf8");
 const gradle = read("AnkiDroid/build.gradle.kts");
-const workflows = [".github/workflows/ankiquest_apk.yml", ".github/workflows/ankiquest_reproducible.yml"];
+const workflows = [".github/workflows/publish.yml", ".github/workflows/ankiquest_reproducible.yml"];
 
 test("every build installs as org.ankiquest.ankidroid and keeps the com.ichi2.anki namespace", () => {
     // The app id is org.ankiquest.ankidroid; no build keeps com.ichi2.anki (#461).
@@ -45,7 +45,7 @@ test("the launcher icon test selects the AnkiQuest build", () => {
 });
 
 test("the APK workflow fails unless every built APK has the AnkiQuest package", () => {
-    const workflow = read(".github/workflows/ankiquest_apk.yml");
+    const workflow = read(".github/workflows/publish.yml");
     const step = workflow.slice(workflow.indexOf("- name: Package\n"));
     assert.match(step, new RegExp(`PACKAGE: ${PACKAGE.replaceAll(".", "\\.")}\n`));
     assert.match(step, /for apk in AnkiQuest\.apk AnkiQuest-\*\.apk fdroid\.apk; do\n\s*\[ -f "\$apk" \] \|\| continue\n/);
