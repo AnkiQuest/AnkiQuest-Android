@@ -39,7 +39,7 @@
     <string name="ankiquest_goal_invalid">Choose a number from %1$d to %2$d.</string>
     <string name="ankiquest_goal_estimating">Working out what this means for your collection…</string>
     <string name="ankiquest_goal_estimate_failed">Your collection could not be read, so there are no estimates.</string>
-    <string name="ankiquest_goal_estimate_off">No goal: every review still counts for your streak.</string>
+    <string name="ankiquest_goal_estimate_off">No goal. Your streak has its own minimum and carries on without one.</string>
     <string name="ankiquest_goal_estimate_cards">Cards today: %1$d</string>
     <string name="ankiquest_goal_estimate_time">Time today: %1$s</string>
     <plurals name="ankiquest_goal_estimate_cleared">
