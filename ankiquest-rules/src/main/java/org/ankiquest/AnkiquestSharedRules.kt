@@ -2,7 +2,6 @@
 
 package org.ankiquest
 
-<<<<<<< HEAD:ankiquest-rules/src/main/java/org/ankiquest/AnkiquestSharedRules.kt
 import org.ankiquest.AnkiquestOptimizeRule.Event
 import org.ankiquest.AnkiquestOptimizeRule.Fsrs
 import org.ankiquest.AnkiquestOptimizeRule.Inputs
@@ -13,20 +12,8 @@ import org.ankiquest.AnkiquestOptimizeRule.Since
 import org.ankiquest.AnkiquestOptimizeRule.State
 import org.ankiquest.AnkiquestOptimizeRule.Verdict
 import org.ankiquest.AnkiquestOptimizeRule.Wording
-=======
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Event
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Fsrs
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Inputs
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Preset
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Quiet
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Scheduler
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Since
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.State
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Verdict
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Wording
 import org.ankiquest.rules.GoalCard
 import org.ankiquest.rules.GoalCardKind
->>>>>>> origin/master:ankiquest-rules/src/main/java/com/ichi2/anki/ankiquest/AnkiquestSharedRules.kt
 import org.ankiquest.rules.OptimizeEvent
 import org.ankiquest.rules.OptimizeInputs
 import org.ankiquest.rules.OptimizeSince
