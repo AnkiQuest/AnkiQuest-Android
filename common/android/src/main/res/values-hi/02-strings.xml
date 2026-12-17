@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Building list of tags&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d दफनाया गया</item>
-        <item quantity="other">+%d दफनाया गया</item>
-    </plurals>
     <string name="studyoptions_total_new_label">कुल नये कार्ड</string>
     <string name="studyoptions_total_label">कुल कार्ड</string>
     <!-- Card editor -->

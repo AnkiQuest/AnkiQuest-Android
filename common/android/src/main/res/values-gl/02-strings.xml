@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Creando lista de etiquetas&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d agochada</item>
-        <item quantity="other">+%d agochadas</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Tarxetas novas totais</string>
     <string name="studyoptions_total_label">Tarxetas totais</string>
     <!-- Card editor -->

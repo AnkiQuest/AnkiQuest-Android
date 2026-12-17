@@ -107,15 +107,6 @@ class StudyOptionsViewModel :
         val deck = decks.current()
         val study = currentDeckStudyState()
         val deckId = study.deckId
-        var buriedNew = 0
-        var buriedLearning = 0
-        var buriedReview = 0
-        val tree = sched.deckDueTree(deckId)
-        if (tree != null) {
-            buriedNew = tree.newCount - study.newCardsAvailable
-            buriedLearning = tree.learnCount - study.learningCardsAvailable
-            buriedReview = tree.reviewCount - study.reviewCardsAvailable
-        }
         val isDynamic = study.kind == DeckKind.Filtered
         val description =
             if (isDynamic) {
@@ -133,9 +124,6 @@ class StudyOptionsViewModel :
                 newCardsToday = study.newCardsAvailable,
                 lrnCardsToday = study.learningCardsAvailable,
                 revCardsToday = study.reviewCardsAvailable,
-                buriedNew = buriedNew,
-                buriedLearning = buriedLearning,
-                buriedReview = buriedReview,
                 totalNewCards = sched.totalNewForCurrentDeck(),
                 numberOfCardsInDeck = study.cardCount,
             )
@@ -183,15 +171,9 @@ class DeckStudyData(
     val newCardsToday: Int,
     val lrnCardsToday: Int,
     val revCardsToday: Int,
-    val buriedNew: Int,
-    val buriedLearning: Int,
-    val buriedReview: Int,
     val totalNewCards: Int,
     val numberOfCardsInDeck: Int,
-) {
-    /** True if any cards (new, learning, or review) are buried. */
-    val hasBuriedCards: Boolean get() = buriedNew > 0 || buriedLearning > 0 || buriedReview > 0
-}
+)
 
 sealed interface StudyOptionsState {
     data object Loading : StudyOptionsState

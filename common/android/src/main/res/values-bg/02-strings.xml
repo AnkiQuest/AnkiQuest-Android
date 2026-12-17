@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Изграждане на списък с тагове&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d отложен</item>
-        <item quantity="other">+%d отложени</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Общ брой нови карти</string>
     <string name="studyoptions_total_label">Общ брой карти</string>
     <!-- Card editor -->

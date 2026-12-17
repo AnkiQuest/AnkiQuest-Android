@@ -84,9 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">กำลังสร้างรายการป้ายกำกับ&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="other">ซ่อนไว้ %d รายการ</item>
-    </plurals>
     <string name="studyoptions_total_new_label">ยอดรวมของการ์ดใหม่</string>
     <string name="studyoptions_total_label">ยอดรวมของการ์ด</string>
     <!-- Card editor -->

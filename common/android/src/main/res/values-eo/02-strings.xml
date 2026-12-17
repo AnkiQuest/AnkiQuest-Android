@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Kreado de listo de etikedoj&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d kaŝita (por tago)</item>
-        <item quantity="other">+%d kaŝitaj (por tago)</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Novaj kartoj tute</string>
     <string name="studyoptions_total_label">Kartoj tute</string>
     <!-- Card editor -->

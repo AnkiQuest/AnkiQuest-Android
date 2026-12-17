@@ -84,9 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">タグのリストを作成しています&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="other">+%d 今日は非表示</item>
-    </plurals>
     <string name="studyoptions_total_new_label">新規（未学習）総数</string>
     <string name="studyoptions_total_label">デッキ内総数</string>
     <!-- Card editor -->

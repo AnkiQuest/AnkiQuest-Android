@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Lijst aanmaken van tags&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d verborgen</item>
-        <item quantity="other">+%d verborgen</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Totaal aantal nieuwe kaarten</string>
     <string name="studyoptions_total_label">Totaal aantal kaarten</string>
     <!-- Card editor -->

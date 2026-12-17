@@ -84,12 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Vytváří se seznam štítků&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d přeskočená</item>
-        <item quantity="few">+%d přeskočené</item>
-        <item quantity="many">+%d přeskočené</item>
-        <item quantity="other">+%d přeskočených</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Všechny nové karty</string>
     <string name="studyoptions_total_label">Všechny karty</string>
     <!-- Card editor -->

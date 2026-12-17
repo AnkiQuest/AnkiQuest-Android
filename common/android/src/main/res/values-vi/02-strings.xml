@@ -84,9 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Đang làm danh sách tag&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="other">+%d tạm ẩn</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Tổng số thẻ mới</string>
     <string name="studyoptions_total_label">Tổng số thẻ</string>
     <!-- Card editor -->

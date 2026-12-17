@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Etiket listesi oluşturuluyor&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d gömülü</item>
-        <item quantity="other">+%d gömülü</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Toplam yeni kart</string>
     <string name="studyoptions_total_label">Toplam kart</string>
     <!-- Card editor -->

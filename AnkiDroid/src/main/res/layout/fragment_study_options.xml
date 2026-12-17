@@ -61,15 +61,6 @@
                     android:textStyle="bold"
                     tools:text="Deck name here"/>
 
-                <com.ichi2.ui.FixedTextView
-                    android:id="@+id/studyoptions_bury_counts_label"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:visibility="gone"
-                    android:gravity="center"
-                    tools:text="Counts differ"/>
-
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:layout_width="wrap_content"
                     android:layout_marginTop="16dp"
@@ -123,18 +114,6 @@
                         tools:text="88"/>
 
                     <TextView
-                        android:id="@+id/studyoptions_new_bury"
-                        android:layout_width="wrap_content"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintStart_toEndOf="@id/studyoptions_new_count"
-                        app:layout_constraintBottom_toBottomOf="@id/studyoptions_new_count_label"
-                        android:visibility="gone"
-                        android:layout_marginStart="8dp"
-                        android:layout_height="wrap_content"
-                        android:textColor="?attr/buryCountColor"
-                        tools:text="+4 buried"/>
-
-                    <TextView
                         android:id="@+id/studyoptions_learning_count"
                         android:layout_width="wrap_content"
                         app:layout_constraintStart_toEndOf="@id/barrier_labels"
@@ -145,17 +124,6 @@
                         tools:text="3"/>
 
                     <TextView
-                        android:id="@+id/studyoptions_learning_bury"
-                        android:layout_width="wrap_content"
-                        app:layout_constraintStart_toEndOf="@id/studyoptions_learning_count"
-                        app:layout_constraintBottom_toBottomOf="@id/studyoptions_learning_count_label"
-                        android:visibility="gone"
-                        android:layout_marginStart="8dp"
-                        android:layout_height="wrap_content"
-                        android:textColor="?attr/buryCountColor"
-                        tools:text="+23 buried"/>
-
-                    <TextView
                         android:id="@+id/studyoptions_review_count"
                         android:layout_width="wrap_content"
                         app:layout_constraintStart_toEndOf="@id/barrier_labels"
@@ -164,17 +132,6 @@
                         android:layout_height="wrap_content"
                         android:textColor="?attr/reviewCountColor"
                         tools:text="104"/>
-
-                    <TextView
-                        android:id="@+id/studyoptions_review_bury"
-                        android:layout_width="wrap_content"
-                        app:layout_constraintStart_toEndOf="@id/studyoptions_review_count"
-                        app:layout_constraintBottom_toBottomOf="@id/studyoptions_review_count_label"
-                        android:visibility="gone"
-                        android:layout_marginStart="8dp"
-                        android:layout_height="wrap_content"
-                        android:textColor="?attr/buryCountColor"
-                        tools:text="+20 buried"/>
 
                     <TextView
                         android:id="@+id/studyoptions_total_new_label"

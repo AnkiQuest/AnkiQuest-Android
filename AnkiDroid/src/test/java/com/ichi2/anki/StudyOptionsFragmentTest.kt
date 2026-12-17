@@ -7,7 +7,6 @@ import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.View.MeasureSpec
-import android.view.ViewGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -22,9 +21,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import anki.decks.DeckTreeNode
+import anki.scheduler.QueuedCards
 import com.ichi2.anki.CollectionManager.TR
-import com.ichi2.anki.databinding.FragmentStudyOptionsBinding
 import com.ichi2.anki.libanki.Consts.DEFAULT_DECK_ID
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.libanki.QueueType
@@ -133,38 +131,6 @@ class StudyOptionsFragmentTest : RobolectricTest() {
 
                 assertTrue(assertIs<StudyOptionsState.Congrats>(viewModel.state).isDynamic)
                 assertEquals(View.VISIBLE, counts.visibility)
-            }
-        }
-
-    @Test
-    fun `bury counts stay hidden without buried cards`() =
-        runTest {
-            addBasicNote()
-            withStudyOptions {
-                assertIs<StudyOptionsState.StudyOptions>(viewModel.state)
-                assertBuryCountsHidden()
-
-                reattachView()
-                assertBuryCountsHidden()
-            }
-        }
-
-    @Test
-    fun `burying siblings shows no bury count`() =
-        runTest {
-            addBasicAndReversedNote("Front", "Back")
-            val config = col.decks.configDictForDeckId(col.decks.current().id)
-            config.new.bury = true
-            col.decks.save(config)
-            withStudyOptions {
-                assertIs<StudyOptionsState.StudyOptions>(viewModel.state)
-
-                // The deck list applies the queue's sibling burying, so its counts
-                // match the study queue and nothing is left over to show as buried.
-                assertBuryCountsHidden()
-
-                reattachView()
-                assertBuryCountsHidden()
             }
         }
 
@@ -306,12 +272,20 @@ class StudyOptionsFragmentTest : RobolectricTest() {
     @Test
     fun `deck not found in limits map offers Check database instead of crashing`() =
         runTest {
-            val failDeckTree = AtomicBoolean(true)
+            val failQueue = AtomicBoolean(true)
             CollectionManager.discardBackend()
             BackendFactory.setOverride {
                 object : Backend() {
-                    override fun deckTree(now: Long): DeckTreeNode =
-                        if (failDeckTree.get()) throw deckNotFoundInLimitsMap() else super.deckTree(now)
+                    override fun getQueuedCards(
+                        fetchLimit: Int,
+                        intradayLearningOnly: Boolean,
+                        skipSchedulingStates: Boolean,
+                    ): QueuedCards {
+                        if (failQueue.get()) {
+                            throw deckNotFoundInLimitsMap()
+                        }
+                        return super.getQueuedCards(fetchLimit, intradayLearningOnly, skipSchedulingStates)
+                    }
                 }
             }
             col.decks.select(addDeck("A").withNote(QueueType.New))
@@ -324,7 +298,7 @@ class StudyOptionsFragmentTest : RobolectricTest() {
                 assertEquals(TR.sentenceCase.checkDatabase, dialog.neutralButton?.text)
 
                 dialog.dismiss()
-                failDeckTree.set(false)
+                failQueue.set(false)
                 refreshAndAwait()
                 val state = assertIs<StudyOptionsState.StudyOptions>(viewModel.state)
                 assertEquals(1, state.data.newCardsToday)
@@ -646,24 +620,6 @@ class StudyOptionsFragmentTest : RobolectricTest() {
             advanceRobolectricLooper()
             scenario.withFragment(block)
         }
-
-    private val StudyOptionsFragment.binding
-        get() = FragmentStudyOptionsBinding.bind(requireView())
-
-    private fun StudyOptionsFragment.assertBuryCountsHidden() =
-        with(binding) {
-            for (bury in listOf(studyoptionsNewBury, studyoptionsLearningBury, studyoptionsReviewBury)) {
-                assertEquals(View.GONE, bury.visibility, resources.getResourceEntryName(bury.id))
-            }
-        }
-
-    private fun StudyOptionsFragment.reattachView() {
-        val view = requireView()
-        val parent = view.parent as ViewGroup
-        val index = parent.indexOfChild(view)
-        parent.removeView(view)
-        parent.addView(view, index)
-    }
 
     context(scope: TestScope)
     private fun StudyOptionsFragment.refreshAndAwait() {
