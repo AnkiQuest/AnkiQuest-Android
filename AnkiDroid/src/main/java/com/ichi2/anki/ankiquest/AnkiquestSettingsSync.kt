@@ -39,10 +39,10 @@ internal object AnkiquestSettingsSync {
     private const val POLL_INTERVAL_MS = 60_000L
 
     /** Whose private settings the preferences hold: an account's [HomeAccount.notificationAccount], or [SIGNED_OUT]. */
-    private const val PREF_OWNER = "ankiquestPrivateOwner"
+    private const val PREF_OWNER = AnkiquestPreferences.PRIVATE_OWNER
 
     /** Account -> shared key -> {value, at}: each account's private settings while another is signed in. */
-    private const val PREF_ACCOUNTS = "ankiquestPrivateAccounts"
+    private const val PREF_ACCOUNTS = AnkiquestPreferences.PRIVATE_ACCOUNTS
 
     /** Shared key -> {value, at}: what was made while signed out. It stays on this phone until added to an account. */
     private const val PREF_SIGNED_OUT = "ankiquestPrivateSignedOut"
