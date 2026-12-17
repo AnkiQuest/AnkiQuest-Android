@@ -360,8 +360,4 @@ object AnkiquestFeed {
             note = json.text("note").takeIf { kind == SHARE && it.isNotBlank() },
         )
     }
-
-    private fun JSONObject.text(key: String): String = if (isNull(key)) "" else optString(key)
-
-    private fun JSONObject.positive(key: String): Long? = if (isNull(key)) null else optLong(key).takeIf { it > 0 }
 }

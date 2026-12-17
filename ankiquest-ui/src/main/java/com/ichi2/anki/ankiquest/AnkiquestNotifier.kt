@@ -92,7 +92,6 @@ object AnkiquestNotifier {
     const val PREF_STREAK_DAY = "ankiquestStreakNotifiedDay"
     private const val RANK_ID = 5_130_001
     private const val STREAK_ID = 5_130_002
-    private const val HOUR_MS = 60 * 60 * 1000L
 
     /**
      * Posts new inbox messages for [account]. Only the first contact discards an old backlog; unseen

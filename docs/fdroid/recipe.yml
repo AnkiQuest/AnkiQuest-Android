@@ -2,7 +2,7 @@
 # metadata/<applicationId>.yml. Not submitted: F-Droid gets the package #420
 # introduces, signed with the AnkiQuest key alone (README.md here, "Submitting").
 # The Gradle inputs must stay those of the "F-Droid APK" step in
-# .github/workflows/ankiquest_apk.yml; .github/tests/fdroid.test.ts checks it.
+# .github/workflows/publish.yml; .github/tests/fdroid.test.ts checks it.
 Categories:
   - Science & Education
 License: AGPL-3.0-or-later
@@ -20,7 +20,7 @@ Repo: https://github.com/AnkiQuest/AnkiQuest-Android.git
 # AnkiQuest's additions need none (README.md, "Anti-features").
 
 # F-Droid publishes our APK when its rebuild matches it apart from the
-# signature. ankiquest_apk.yml uploads that APK to the `fdroid` release for
+# signature. publish.yml uploads that APK to the `fdroid` release for
 # every quest-* tag (README.md, "Signing").
 Binaries: https://github.com/AnkiQuest/AnkiQuest-Android/releases/download/fdroid/AnkiQuest-%c.apk
 AllowedAPKSigningKeys: b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d
@@ -43,7 +43,7 @@ Builds:
       - sed -i -e '/foojay/d' ../settings.gradle.kts
       # The daemon JVM criteria ask for JetBrains Runtime; build with Debian's OpenJDK.
       - rm ../gradle/gradle-daemon-jvm.properties
-      # The same inputs ankiquest_apk.yml passes: release number from the tag,
+      # The same inputs publish.yml passes: release number from the tag,
       # upstream AnkiDroid commit for the debug info, one universal APK.
       - echo "fatal_warnings=false" >> ../local.properties
       - echo "ankiquestRelease=$(git describe --tags --exact-match --match 'quest-[0-9]*' | sed 's/^quest-//')" >> ../gradle.properties

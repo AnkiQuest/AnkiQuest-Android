@@ -209,6 +209,8 @@ class TranslationTest : JvmTest() {
                 "Cancel", // CommonString.dialog_cancel
                 // TR.actionsCancel()
                 // TR.syncCancelButton()
+                "Calculating…", // CommonString.pref__etc__snackbar__calculating
+                // TR.deckConfigRwkvStatusCalculating()
                 "Card", // CommonString.card, CommonString.reviewer_frame_style_card
                 // TR.browsingCard()
                 "Cards", // CommonString.show_cards

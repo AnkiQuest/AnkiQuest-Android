@@ -219,10 +219,8 @@ object AnkiquestRecords {
             year = year,
             years = (years + year).distinct().sortedDescending(),
             days = days,
-            lastReviewAt = json.optMillis("last_review_at"),
-            lastReceivedAt = json.optMillis("last_received_at"),
+            lastReviewAt = json.positive("last_review_at"),
+            lastReceivedAt = json.positive("last_received_at"),
         )
     }
-
-    private fun JSONObject.optMillis(name: String): Long? = if (isNull(name)) null else optLong(name).takeIf { it > 0 }
 }

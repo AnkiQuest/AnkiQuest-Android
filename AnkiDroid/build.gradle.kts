@@ -114,7 +114,7 @@ val upstreamCommitHash =
 
 /**
  * Where the build gets its updates: -PankiquestUpdates=github|none, default none.
- * Only the GitHub release builds (ankiquest_apk.yml) pass github. Store builds (F-Droid,
+ * Only the GitHub release builds (publish.yml) pass github. Store builds (F-Droid,
  * Play) and local builds stay none, so they never update themselves and do not
  * request REQUEST_INSTALL_PACKAGES. See AnkiquestUpdater.Source.
  */
@@ -939,6 +939,11 @@ dependencies {
     implementation(libs.acra.toast)
     implementation(libs.acra.dialog)
     implementation(libs.acra.http)
+    constraints {
+        implementation(libs.guava) {
+            because("ACRA and Media3 bring a Guava with GHSA-xxph-c9ww-hj94")
+        }
+    }
 
     implementation(libs.commons.compress)
     implementation(libs.commons.io) // FileUtils.contentEquals
