@@ -8,8 +8,6 @@ import com.ichi2.anki.libanki.Collection
 
 // What AnkiquestGoalPlan's estimates read from the collection.
 
-private const val DAY_MS = 86_400_000L
-
 /**
  * Reads the [Forecast] from [col]: `due` and `backlog` as [AnkiquestDailyGoal.load] counts them.
  *

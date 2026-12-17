@@ -282,7 +282,7 @@ class StudyOptionsViewModelTest : JvmTest() {
         }
 
     @Test
-    fun `refreshData - buried siblings are counted`() =
+    fun `refreshData - the deck list matches the queue with burying on`() =
         runTest {
             addBasicAndReversedNote("Front", "Back")
             withCol {
@@ -293,8 +293,10 @@ class StudyOptionsViewModelTest : JvmTest() {
 
             viewModel.refreshData()
 
+            // The deck list applies the queue's sibling burying, so the buried sibling
+            // is absent from both and the difference the badge came from is zero.
             val state = assertIs<StudyOptionsState.StudyOptions>(viewModel.state)
-            assertEquals(1, state.data.buriedNew)
+            assertEquals(0, state.data.buriedNew)
             assertEquals(1, state.data.newCardsToday)
         }
 

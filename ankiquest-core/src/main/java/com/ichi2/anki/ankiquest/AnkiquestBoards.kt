@@ -488,7 +488,5 @@ object AnkiquestBoards {
 
     private fun encode(user: String): String = URLEncoder.encode(user, "UTF-8").replace("+", "%20")
 
-    private fun JSONObject.text(key: String): String = if (isNull(key)) "" else optString(key)
-
     private fun JSONObject.optionalLong(key: String): Long? = takeIf { it.has(key) && !it.isNull(key) }?.optLong(key)
 }

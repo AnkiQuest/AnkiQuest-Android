@@ -337,6 +337,4 @@ object AnkiquestCommunity {
     ) = "api/conquests/${encode(user)}/$at"
 
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
-
-    private fun JSONObject.text(key: String): String = if (isNull(key)) "" else optString(key)
 }
