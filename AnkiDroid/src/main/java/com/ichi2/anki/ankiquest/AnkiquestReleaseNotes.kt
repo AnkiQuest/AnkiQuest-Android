@@ -5,7 +5,7 @@ package com.ichi2.anki.ankiquest
 import android.content.Context
 
 /**
- * The release notes bundled with this build. ankiquest_apk.yml publishes the same file as the
+ * The release notes bundled with this build. publish.yml publishes the same file as the
  * notes of each quest-<n> release, so the app shows the notes of the release it was built from.
  */
 internal object AnkiquestReleaseNotes {

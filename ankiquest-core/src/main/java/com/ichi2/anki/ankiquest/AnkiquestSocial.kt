@@ -289,6 +289,4 @@ object AnkiquestSocial {
         val user = json?.text("user")?.ifEmpty { null } ?: return null
         return Person(user, json.text("display").ifEmpty { user })
     }
-
-    private fun JSONObject.text(key: String): String = if (isNull(key)) "" else optString(key)
 }

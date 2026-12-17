@@ -95,7 +95,7 @@ class DebugInfoServiceTest : RobolectricTest() {
 
     @Test
     fun `builds without the upstream commit property show unknown`() {
-        // Unit tests build without -PupstreamCommit; only ankiquest_apk.yml passes it.
+        // Unit tests build without -PupstreamCommit; only publish.yml passes it.
         assertEquals("unknown", BuildConfig.UPSTREAM_COMMIT_HASH)
     }
 
