@@ -13,8 +13,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Checks [AnkiquestGoalCards] against `tests/fixtures/daily_goal_cards.json` from AnkiQuest-Server,
- * which the desktop add-on also follows, and the daily goal's load against a collection.
+ * Checks the shared goal-cards rule ([AnkiquestSharedRules.goalCards]) against
+ * `tests/fixtures/daily_goal_cards.json` from AnkiQuest-Server, which the desktop add-on also
+ * follows, and the daily goal's load against a collection.
  */
 @RunWith(AndroidJUnit4::class)
 class AnkiquestGoalCardsTest : RobolectricTest() {
@@ -35,16 +36,16 @@ class AnkiquestGoalCardsTest : RobolectricTest() {
             val cards =
                 (0 until json.length()).map { j ->
                     val card = json.getJSONObject(j)
-                    AnkiquestGoalCards.Card(
+                    AnkiquestGoalCardsRule.Card(
                         card.getLong("note"),
-                        AnkiquestGoalCards.Kind.valueOf(card.getString("kind").uppercase()),
+                        AnkiquestGoalCardsRule.Kind.valueOf(card.getString("kind").uppercase()),
                         card.getInt("day"),
                         card.getBoolean("bury_reviews"),
                         card.getBoolean("bury_day_learning"),
                     )
                 }
-            val expected = AnkiquestGoalCards.Counts(case.getInt("due_today"), case.getInt("backlog"))
-            assertEquals(expected, AnkiquestGoalCards.count(cards, today), case.getString("name"))
+            val expected = AnkiquestGoalCardsRule.Counts(case.getInt("due_today"), case.getInt("backlog"))
+            assertEquals(expected, AnkiquestSharedRules.goalCards(cards, today), case.getString("name"))
         }
     }
 
