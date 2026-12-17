@@ -27,7 +27,7 @@ To test against a server change before it reaches `master`:
 ```sh
 ankiquest-ci server-data --ref <branch, tag or full commit SHA>
 ankiquest-ci server-data --from ../AnkiQuest-Server   # a local checkout
-./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'com.ichi2.anki.ankiquest.AnkiquestApiContractTest'
+./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'org.ankiquest.AnkiquestApiContractTest'
 ```
 
 The API contract workflow takes the same ref as its optional `server_ref`
@@ -66,7 +66,7 @@ Run the workflow helper tests with `node --experimental-strip-types --test .gith
 Rules both clients compute move into AnkiQuest-Server's `crates/rules`, one
 at a time (AnkiQuest/AnkiQuest-Server#83, `docs/shared-rules.md` there).
 The app calls them through UniFFI's Kotlin bindings and JNA, in the
-`:ankiquest-rules` module: `com.ichi2.anki.ankiquest.AnkiquestSharedRules`
+`:ankiquest-rules` module: `org.ankiquest.AnkiquestSharedRules`
 there is the only code that imports the bindings (`org.ankiquest.rules`),
 and no other module sees them; the rest of the app uses the module's own
 types (`AnkiquestOptimizeRule`, `AnkiquestGoalCardsRule`). Nothing is

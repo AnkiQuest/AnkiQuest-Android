@@ -8,17 +8,17 @@ import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import com.ichi2.anki.R
-import com.ichi2.anki.ankiquest.AnkiquestPackUpdates
-import com.ichi2.anki.ankiquest.AnkiquestPacks
-import com.ichi2.anki.ankiquest.PackRefused
-import com.ichi2.anki.ankiquest.PackUpdate
 import com.ichi2.utils.openInputStreamSafe
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.ankiquest.AnkiquestPackUpdates
+import org.ankiquest.AnkiquestPacks
+import org.ankiquest.PackRefused
+import org.ankiquest.PackUpdate
 import java.io.IOException
-import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
+import org.ankiquest.ui.R as AnkiquestR
 
 /**
  * The companion screen's pack entries: "Download companions" fetches the packs of the latest

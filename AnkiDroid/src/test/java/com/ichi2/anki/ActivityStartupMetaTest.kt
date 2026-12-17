@@ -10,6 +10,7 @@ import com.ichi2.testutils.ActivityList
 import com.ichi2.testutils.AndroidTest
 import com.ichi2.testutils.EmptyApplication
 import com.ichi2.testutils.targetContext
+import org.ankiquest.AnkiquestQuest25
 import org.hamcrest.MatcherAssert
 import org.hamcrest.Matchers
 import org.junit.Test
@@ -39,6 +40,8 @@ class ActivityStartupMetaTest : AndroidTest {
                 // activity aliases
                 .filter { it != "com.ichi2.anki.AnkiCardContextMenuAction" }
                 .filter { it != "com.ichi2.anki.CardBrowserDeepLink" }
+                // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+                .filter { !it.startsWith("${AnkiquestQuest25.PACKAGE}.") }
                 // ACRA-specific
                 .filter { it != "com.ichi2.anki.analytics.AnkiDroidCrashReportDialog" }
                 .filter { !it.startsWith("androidx") }

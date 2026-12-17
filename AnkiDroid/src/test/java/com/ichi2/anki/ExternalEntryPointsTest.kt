@@ -5,6 +5,7 @@ package com.ichi2.anki
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.testutils.ExternalEntryPoints
 import com.ichi2.testutils.ExternalEntryPoints.EntryPoint
+import org.ankiquest.AnkiquestQuest25
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.containsInAnyOrder
 import org.junit.Test
@@ -43,16 +44,17 @@ class ExternalEntryPointsTest : RobolectricTest() {
                 EntryPoint.Activity("com.ichi2.anki.ui.windows.permissions.AllPermissionsExplanationActivity"),
                 EntryPoint.WidgetConfig("com.ichi2.widget.deckpicker.DeckPickerWidgetConfig"),
                 EntryPoint.WidgetConfig("com.ichi2.widget.cardanalysis.CardAnalysisWidgetConfig"),
-                EntryPoint.WidgetConfig("com.ichi2.anki.ankiquest.AnkiquestWidgetConfig"),
+                EntryPoint.WidgetConfig("org.ankiquest.AnkiquestWidgetConfig"),
                 // Headless: reachable with no UI (third-party API, system broadcasts, widget updates)
                 EntryPoint.Provider("com.ichi2.anki.provider.CardContentProvider"),
                 EntryPoint.Receiver("com.ichi2.anki.receiver.SdCardReceiver"),
                 EntryPoint.Receiver("com.ichi2.widget.AddNoteWidget"),
                 EntryPoint.Receiver("com.ichi2.widget.AnkiDroidWidgetSmall"),
-                EntryPoint.Receiver("com.ichi2.anki.ankiquest.AnkiquestWidget"),
-                EntryPoint.Receiver("com.ichi2.anki.ankiquest.AnkiquestTransparentWidget"),
-                EntryPoint.Receiver("com.ichi2.anki.ankiquest.AnkiquestStreakWidget"),
-                EntryPoint.Receiver("com.ichi2.anki.ankiquest.AnkiquestClearStreakWidget"),
+                // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+                EntryPoint.Receiver("${AnkiquestQuest25.PACKAGE}.AnkiquestWidget"),
+                EntryPoint.Receiver("${AnkiquestQuest25.PACKAGE}.AnkiquestTransparentWidget"),
+                EntryPoint.Receiver("${AnkiquestQuest25.PACKAGE}.AnkiquestStreakWidget"),
+                EntryPoint.Receiver("${AnkiquestQuest25.PACKAGE}.AnkiquestClearStreakWidget"),
             )
     }
 }

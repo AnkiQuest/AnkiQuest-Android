@@ -3,8 +3,6 @@
 package com.ichi2.anki.testutils
 
 import android.app.Application
-import com.ichi2.anki.ankiquest.AnkiquestAppHost
-import com.ichi2.anki.ankiquest.AnkiquestHost
 import com.ichi2.anki.common.android.Animations
 import com.ichi2.anki.initializeActivitySetup
 import com.ichi2.anki.initializeDatabaseErrorDialogs
@@ -15,6 +13,8 @@ import com.ichi2.anki.startup.maybeSetDefaultCollectionPath
 import com.ichi2.testutils.EmptyApplication
 import com.ichi2.widget.AnkiDroidWidgetSmall
 import com.ichi2.widget.WidgetStatus
+import org.ankiquest.AnkiquestAppHost
+import org.ankiquest.AnkiquestHost
 
 /**
  * Registers the global singletons that [com.ichi2.anki.AnkiDroidApp.onCreate] wires up, for tests

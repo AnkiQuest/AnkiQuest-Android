@@ -15,6 +15,13 @@ on:
       - "ankiquest-core/src/test/resources/ankiquest-api/names.json"
       - "AnkiDroid/src/quest/AndroidManifest.xml"
       - "docs/fdroid/*.yml"
+      # ankiquest-names.test.ts checks the names the app publishes and AnkiQuest's packages.
+      - "**/*.kt"
+      - "**/*.java"
+      - "**/*.kts"
+      - "**/*.xml"
+      - "**/*.pro"
+      - "**/META-INF/services/**"
       # upstream-backend.test.ts: files that could name a backend artifact
       - "gradle/**"
       - "**/*.gradle.kts"
@@ -34,6 +41,13 @@ on:
       - "ankiquest-core/src/test/resources/ankiquest-api/names.json"
       - "AnkiDroid/src/quest/AndroidManifest.xml"
       - "docs/fdroid/*.yml"
+      # ankiquest-names.test.ts checks the names the app publishes and AnkiQuest's packages.
+      - "**/*.kt"
+      - "**/*.java"
+      - "**/*.kts"
+      - "**/*.xml"
+      - "**/*.pro"
+      - "**/META-INF/services/**"
       # upstream-backend.test.ts: files that could name a backend artifact
       - "gradle/**"
       - "**/*.gradle.kts"

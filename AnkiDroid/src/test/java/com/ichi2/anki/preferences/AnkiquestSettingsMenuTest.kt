@@ -4,7 +4,7 @@ package com.ichi2.anki.preferences
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.RobolectricTest
-import com.ichi2.anki.ankiquest.ui.R
+import org.ankiquest.ui.R
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
