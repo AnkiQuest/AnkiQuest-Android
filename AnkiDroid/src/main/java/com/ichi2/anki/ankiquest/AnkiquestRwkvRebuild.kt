@@ -7,7 +7,7 @@ import kotlinx.coroutines.delay
 import timber.log.Timber
 
 /**
- * Whether a long replay holds [RwkvRebuildService]: kept as one state, so the service runs exactly
+ * Whether a long replay holds [BackgroundWork]: kept as one state, so the service runs exactly
  * while a replay is under way and never outlives the watch.
  */
 internal sealed interface RwkvRebuild {
@@ -50,7 +50,7 @@ internal sealed interface RwkvRebuild {
     }
 }
 
-/** A change to [RwkvRebuildService] and its notification. */
+/** A change to the replay's hold on [BackgroundWork] and its notification. */
 internal sealed interface RwkvRebuildEffect {
     data class Start(
         val done: Long,

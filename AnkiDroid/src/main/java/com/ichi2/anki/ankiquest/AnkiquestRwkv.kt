@@ -357,7 +357,7 @@ internal object AnkiquestRwkv {
     private fun watch(prefs: SharedPreferences) {
         watcher =
             scope.launch {
-                // A long replay keeps the app alive in RwkvRebuildService until the watch ends
+                // A long replay keeps the app alive in BackgroundWork until the watch ends
                 when (engine.awaitRunning(AndroidRwkvRebuildHost(AnkiDroidApp.instance))) {
                     RwkvWatch.RUNNING -> {
                         Timber.i("RWKV: model state installed")
