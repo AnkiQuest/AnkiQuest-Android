@@ -19,6 +19,8 @@ import org.ankiquest.rules.DonationInputs
 import org.ankiquest.rules.DonationPrompt
 import org.ankiquest.rules.DonationStep
 import org.ankiquest.rules.DonationVerdict
+import org.ankiquest.rules.GoalCard
+import org.ankiquest.rules.GoalCardKind
 import org.ankiquest.rules.OptimizeEvent
 import org.ankiquest.rules.OptimizeInputs
 import org.ankiquest.rules.OptimizeSince
@@ -37,7 +39,7 @@ import org.ankiquest.rules.presetScheduler
  * compute too, through their UniFFI bindings (`org.ankiquest.rules`, from the newest rules
  * release; see docs/ankiquest-server-data.md). The only code that imports the bindings, and the
  * only module that sees them: it turns the app's types ([AnkiquestOptimizeRule],
- * [AnkiquestDonationRule]) into theirs and back, so the rest of the app never sees them.
+ * [AnkiquestDonationRule], [AnkiquestGoalCardsRule]) into theirs and back, so the rest of the app never sees them.
  */
 object AnkiquestSharedRules {
     /** The scheduler of [preset], as Optimize All Presets sees it. */
@@ -146,6 +148,33 @@ object AnkiquestSharedRules {
             }
         return state(optimizeNext(shared(state), shared, nowMs, lastOptimizedMs))
     }
+
+    /**
+     * Cards to study today, buried siblings left out, and overdue reviews (`goal_cards`). A card
+     * is buried when a sibling gathered before it has the burying option for its kind; learning
+     * cards never are. Overdue reviews always count in the backlog; reviews after today count
+     * nowhere.
+     */
+    fun goalCards(
+        cards: List<AnkiquestGoalCardsRule.Card>,
+        today: Int,
+    ): AnkiquestGoalCardsRule.Counts {
+        val counted =
+            org.ankiquest.rules.goalCards(
+                cards.map { card ->
+                    GoalCard(card.note, goalKind(card.kind), card.day, card.buryReviews, card.buryDayLearning)
+                },
+                today,
+            )
+        return AnkiquestGoalCardsRule.Counts(counted.dueToday.toInt(), counted.backlog.toInt())
+    }
+
+    private fun goalKind(kind: AnkiquestGoalCardsRule.Kind): GoalCardKind =
+        when (kind) {
+            AnkiquestGoalCardsRule.Kind.LEARNING -> GoalCardKind.LEARNING
+            AnkiquestGoalCardsRule.Kind.DAY_LEARNING -> GoalCardKind.DAY_LEARNING
+            AnkiquestGoalCardsRule.Kind.REVIEW -> GoalCardKind.REVIEW
+        }
 
     private fun preset(scheduler: Scheduler): PresetScheduler =
         when (scheduler) {
