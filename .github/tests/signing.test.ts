@@ -6,7 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-const apkWorkflow = fs.readFileSync(path.join(__dirname, "../workflows/ankiquest_apk.yml"), "utf8").replaceAll("\r\n", "\n");
+const apkWorkflow = fs.readFileSync(path.join(__dirname, "../workflows/publish.yml"), "utf8").replaceAll("\r\n", "\n");
 
 // The body of one step, from its name to the next step.
 function step(name) {

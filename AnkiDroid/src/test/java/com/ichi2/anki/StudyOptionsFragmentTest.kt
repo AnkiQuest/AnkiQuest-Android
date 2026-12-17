@@ -150,7 +150,7 @@ class StudyOptionsFragmentTest : RobolectricTest() {
         }
 
     @Test
-    fun `bury count is shown next to the counts`() =
+    fun `burying siblings shows no bury count`() =
         runTest {
             addBasicAndReversedNote("Front", "Back")
             val config = col.decks.configDictForDeckId(col.decks.current().id)
@@ -158,12 +158,13 @@ class StudyOptionsFragmentTest : RobolectricTest() {
             col.decks.save(config)
             withStudyOptions {
                 assertIs<StudyOptionsState.StudyOptions>(viewModel.state)
-                val newBury = binding.studyoptionsNewBury
-                assertEquals(View.VISIBLE, newBury.visibility)
+
+                // The deck list applies the queue's sibling burying, so its counts
+                // match the study queue and nothing is left over to show as buried.
+                assertBuryCountsHidden()
 
                 reattachView()
-                assertEquals(View.VISIBLE, newBury.visibility)
-                assertEquals("+1 buried", newBury.text.toString())
+                assertBuryCountsHidden()
             }
         }
 
