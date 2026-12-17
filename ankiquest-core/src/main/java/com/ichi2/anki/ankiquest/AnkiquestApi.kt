@@ -15,6 +15,7 @@ import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import timber.log.Timber
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.util.concurrent.TimeUnit
@@ -165,6 +166,7 @@ object AnkiquestApi {
                 try {
                     read(response)
                 } catch (e: JSONException) {
+                    Timber.w("AnkiQuest response did not match the expected JSON (HTTP %d)", response.code)
                     throw redacted(e)
                 }
             value.also { check() }
