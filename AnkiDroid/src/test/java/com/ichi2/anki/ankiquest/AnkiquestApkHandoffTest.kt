@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -102,15 +103,15 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
     @Test
     fun `a failure is told only while the app is away`() {
         away()
-        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)))
+        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(Intent.ACTION_VIEW, RELEASES_URL.toUri()))
 
         assertEquals(FAILED, notification()?.text())
         val target = shadowOf(requireNotNull(notification()?.contentIntent)).savedIntent
         assertEquals(AnkiquestApkHandoffActivity::class.java.name, target.component?.className)
-        assertEquals(Uri.parse(RELEASES_URL), target.data)
+        assertEquals(RELEASES_URL.toUri(), target.data)
 
         returned()
-        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)))
+        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(Intent.ACTION_VIEW, RELEASES_URL.toUri()))
         assertEquals(FAILED, notification()?.text(), "nothing more is posted while the app is in front")
     }
 
@@ -139,12 +140,12 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
     fun `a different content provider is never opened`() {
         val target =
             Intent(targetContext, AnkiquestApkHandoffActivity::class.java)
-                .setDataAndType(Uri.parse("content://other.provider/test.apk"), APK_MIME)
+                .setDataAndType("content://other.provider/test.apk".toUri(), APK_MIME)
         Robolectric.buildActivity(AnkiquestApkHandoffActivity::class.java, target).create()
         assertNull(application.nextStartedActivity)
     }
 
-    private fun apkUri(): Uri = Uri.parse("content://${AnkiquestGallery.authority(targetContext)}/test.apk")
+    private fun apkUri(): Uri = "content://${AnkiquestGallery.authority(targetContext)}/test.apk".toUri()
 
     private fun notification(): Notification? =
         targetContext
