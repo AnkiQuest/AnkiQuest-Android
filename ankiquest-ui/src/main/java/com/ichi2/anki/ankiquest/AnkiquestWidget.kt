@@ -144,8 +144,7 @@ open class AnkiquestWidget : AppWidgetProvider() {
                     // widget; a board without them (the locked pre-upload board, strangers on
                     // the global one) is exactly what the server chose to show.
                     !it.has("periods") || xpOf(it) > 0 || it.optString("user") == viewer || it.optBoolean("me")
-                }
-                .sortedWith(
+                }.sortedWith(
                     if (ranked) {
                         compareBy { it.optInt("rank") }
                     } else {
