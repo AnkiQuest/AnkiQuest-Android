@@ -25,13 +25,17 @@ import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ichi2.anki.AnkiActivity
+import com.ichi2.anki.CommonString
+import org.ankiquest.ui.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.preferences.AnkiquestSettingsFragment
 import com.ichi2.anki.preferences.PreferencesActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.ankiquest.ui.R
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.util.Locale
 import com.ichi2.anki.R as AnkiDroidR
 
 /**
@@ -217,6 +221,35 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         }
     }
 
+    /** Offers the weekdays with the saved ones ticked; at most [MAX_REST_DAYS] can be. */
+    private fun chooseRestDays() {
+        val current = account ?: return
+        lifecycleScope.launch {
+            var chosen = emptySet<Int>()
+            val problem = boardAttempt { chosen = Ankiquest.restDays() }
+            if (!owns(current)) return@launch
+            if (problem != null) {
+                showThemedToast(this@AnkiquestProfileActivity, getString(problem), shortLength = false)
+                return@launch
+            }
+            val names = DayOfWeek.entries.map { it.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()) }
+            val ticked = BooleanArray(names.size) { it + 1 in chosen }
+            dialog =
+                MaterialAlertDialogBuilder(this@AnkiquestProfileActivity)
+                    .setTitle(R.string.aq_profile_rest_days_title)
+                    .setMultiChoiceItems(names.toTypedArray(), ticked) { list, index, checked ->
+                        if (checked && chosen.size >= MAX_REST_DAYS) {
+                            ticked[index] = false
+                            (list as AlertDialog).listView.setItemChecked(index, false)
+                        } else {
+                            chosen = if (checked) chosen + (index + 1) else chosen - (index + 1)
+                        }
+                    }.setPositiveButton(CommonString.save) { _, _ -> change { Ankiquest.setRestDays(chosen) } }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+        }
+    }
+
     private fun controls(page: AnkiquestBoards.PlayerPage) {
         val p = page.profile
         if (page.own) {
@@ -232,6 +265,7 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                         inverse = { change { Ankiquest.setStreakProtection(enabled) } },
                     )
                 }.isEnabled = !changing
+            views.button(content, getString(R.string.aq_profile_rest_days)) { chooseRestDays() }.isEnabled = !changing
             // Explain protection where it changes; saved freezes and the current status stay visible on Me.
             views.text(content, getString(R.string.ankiquest_streak_protection_summary), small = true)
             return
@@ -690,6 +724,9 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
 
         /** How many achievements show before "Show all", unless more are unlocked. */
         private const val ACHIEVEMENTS_SHOWN = 6
+
+        /** The most rest days a week the server takes. */
+        private const val MAX_REST_DAYS = 2
 
         private const val DATE = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH
 

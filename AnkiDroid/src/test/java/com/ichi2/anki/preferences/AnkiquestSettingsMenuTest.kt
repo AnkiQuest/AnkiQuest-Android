@@ -78,6 +78,7 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
                         AnkiDroidR.string.ankiquest_rwkv_models_key,
                         AnkiDroidR.string.ankiquest_rwkv_guide_key,
                         AnkiDroidR.string.ankiquest_optimize_reminder_key,
+                        AnkiDroidR.string.ankiquest_donation_key,
                         R.string.ankiquest_update_channel_key,
                         R.string.ankiquest_check_updates_key,
                         AnkiDroidR.string.ankiquest_ecosystem_key,

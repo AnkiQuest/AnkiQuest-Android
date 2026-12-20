@@ -253,7 +253,12 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
             val problem =
                 attempt {
                     try {
-                        answer = AnkiquestSocial.change(current, change)
+                        answer =
+                            if (change is AnkiquestSocial.Change.Visibility) {
+                                AnkiquestProfileChoice.choose(current, change)
+                            } else {
+                                AnkiquestSocial.change(current, change)
+                            }
                     } catch (e: AnkiquestHttpException) {
                         if (e.code in REFUSALS) reason = e.explanation
                         throw e

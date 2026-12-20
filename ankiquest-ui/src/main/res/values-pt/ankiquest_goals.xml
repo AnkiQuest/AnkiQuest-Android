@@ -39,7 +39,7 @@
     <string name="ankiquest_goal_invalid">Escolhe um número de %1$d a %2$d.</string>
     <string name="ankiquest_goal_estimating">A calcular o que isto significa para a tua coleção…</string>
     <string name="ankiquest_goal_estimate_failed">Não foi possível ler a tua coleção, por isso não há estimativas.</string>
-    <string name="ankiquest_goal_estimate_off">Sem meta: cada revisão continua a contar para a tua sequência.</string>
+    <string name="ankiquest_goal_estimate_off">Sem meta. A tua sequência tem o seu próprio mínimo e continua sem meta.</string>
     <string name="ankiquest_goal_estimate_cards">Cartões hoje: %1$d</string>
     <string name="ankiquest_goal_estimate_time">Tempo hoje: %1$s</string>
     <plurals name="ankiquest_goal_estimate_cleared">

@@ -75,7 +75,7 @@ object AnkiquestCommunity {
                     hour = json.optInt("reminder_hour", 20).coerceIn(HOURS),
                     quietStart = json.optInt("quiet_start", 22).coerceIn(HOURS),
                     quietEnd = json.optInt("quiet_end", 9).coerceIn(HOURS),
-                    dailyLimit = json.optInt("daily_limit", 2).coerceIn(LIMITS),
+                    dailyLimit = json.optInt("daily_limit", 1).coerceIn(LIMITS),
                 )
         }
     }

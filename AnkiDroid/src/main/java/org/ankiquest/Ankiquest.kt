@@ -211,6 +211,23 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
             ).getBoolean("enabled")
     }
 
+    /** The player's rest days, from 1 for Monday to 7 for Sunday. Missing one keeps the streak. */
+    suspend fun restDays(): Set<Int> {
+        val account = authenticated()
+        return restDaysOf(AnkiquestApi.call(account, "GET", "api/streak-freezes/${account.encodedUser}"))
+    }
+
+    suspend fun setRestDays(days: Set<Int>): Set<Int> {
+        val account = authenticated()
+        val body = JSONObject().put("rest_days", JSONArray(days.sorted()))
+        return restDaysOf(AnkiquestApi.call(account, "POST", "api/streak-freezes/${account.encodedUser}", body))
+    }
+
+    private fun restDaysOf(settings: JSONObject): Set<Int> {
+        val days = settings.getJSONArray("rest_days")
+        return (0 until days.length()).mapTo(mutableSetOf()) { days.getInt(it) }
+    }
+
     internal data class CompletionNotifications(
         val account: String,
         val notifications: JSONArray,

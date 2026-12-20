@@ -32,6 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.util.Locale
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -274,6 +275,13 @@ class AnkiquestMoodTest : RobolectricTest() {
     fun `the shared moods cover every mood`() {
         val covered = cases("moods").map { named<Mood>(it.getJSONObject("expected").getString("mood")) }.toSet()
         assertEquals(Mood.entries.toSet(), covered)
+    }
+
+    @Test
+    fun `a rest day is not a used freeze`() {
+        val rested = JSONArray("""[{"state":"met"},{"state":"skipped","frozen":true},{"state":"none"}]""")
+        assertEquals(0, AnkiquestMood.frozenRun(rested))
+        assertFalse(AnkiquestMood.streakLost(rested))
     }
 
     @Test

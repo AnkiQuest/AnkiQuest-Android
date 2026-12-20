@@ -22,7 +22,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
@@ -66,6 +65,8 @@ import org.ankiquest.AnkiquestDeckAdapter
 import org.ankiquest.AnkiquestDeckSharing
 import org.ankiquest.AnkiquestDeckTree
 import org.ankiquest.AnkiquestDialogOwner
+import org.ankiquest.AnkiquestDonationPrompt
+import org.ankiquest.AnkiquestDonationRule
 import org.ankiquest.AnkiquestEcosystemActivity
 import org.ankiquest.AnkiquestIcon
 import org.ankiquest.AnkiquestNotificationHealth
@@ -349,13 +350,13 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 try {
                     val signed = AnkiquestAccount.submit(credentials)
                     if (!isAdded) return@launch
-                    prefs.edit {
-                        putString(AnkiquestPreferences.PREF_URL, signed.url)
-                        putString(AnkiquestPreferences.PREF_USER, signed.user)
-                        putString(AnkiquestPreferences.PREF_TOKEN, signed.token)
-                    }
+                    AnkiquestProfileChoice.signIn(signed)
                     dialog.dismiss()
-                    showSnackbar(getString(R.string.ankiquest_sign_in_done, signed.user))
+                    if (signed.pendingProfile == null) {
+                        showSnackbar(getString(R.string.ankiquest_sign_in_done, signed.user))
+                    } else {
+                        signedIn()?.let(::askProfileRetry)
+                    }
                     AnkiquestPoll.refreshNow(requireContext())
                 } catch (e: CancellationException) {
                     throw e
@@ -372,6 +373,22 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 }
             }
         }
+    }
+
+    private fun askProfileRetry(account: HomeAccount) {
+        if (!isAdded || signedIn()?.scope != account.scope) return
+        val choice = AnkiquestProfileChoice.pending(account) ?: return
+        val publish = choice == AnkiquestAccount.Profile.PUBLIC
+        AlertDialog
+            .Builder(requireContext())
+            .setMessage(if (publish) R.string.ankiquest_profile_public_pending else R.string.ankiquest_profile_pending)
+            .setNegativeButton(R.string.ankiquest_greeting_later, null)
+            .setPositiveButton(if (publish) R.string.ankiquest_profile_publish else R.string.ankiquest_profile_retry) { _, _ ->
+                lifecycleScope.launch {
+                    AnkiquestProfileChoice.retry(account, confirmed = choice)
+                    askProfileRetry(account)
+                }
+            }.show()
     }
 
     /**
@@ -634,6 +651,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
         bindRwkv()
         bindOptimizeReminder()
+        bindDonation()
     }
 
     /** The switch is the reminder's off state; turning it on keeps a snooze or dismissal. */
@@ -646,6 +664,30 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 AnkiquestOptimizeReminder.record(event)
                 reminder.isChecked = AnkiquestOptimizeReminder.state() != AnkiquestOptimizeRule.State.Off
             }
+            false
+        }
+    }
+
+    /**
+     * The switch is this device's consent, which never leaves it. Until the app can make the
+     * donation export, it is off, disabled and says why; the prompt asks when the export arrives.
+     */
+    private fun bindDonation() {
+        val donation = requirePreference<SwitchPreferenceCompat>(AnkiDroidR.string.ankiquest_donation_key)
+        val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
+        donation.isChecked = available && AnkiquestDonationPrompt.enrolled()
+        donation.isEnabled = available
+        donation.setSummary(
+            if (available) {
+                AnkiDroidR.string.aq_donation_setting_summary
+            } else {
+                AnkiDroidR.string.aq_donation_setting_unavailable
+            },
+        )
+        donation.setOnPreferenceChangeListener { _, enabled ->
+            val event = if (enabled == true) AnkiquestDonationRule.Event.TURN_ON else AnkiquestDonationRule.Event.TURN_OFF
+            AnkiquestDonationPrompt.record(event)
+            donation.isChecked = AnkiquestDonationPrompt.enrolled()
             false
         }
     }

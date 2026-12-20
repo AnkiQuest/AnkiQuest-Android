@@ -121,6 +121,80 @@ class AnkiquestAccountTest : RobolectricTest() {
             val signed = AnkiquestAccount.submit(credentials(user = "refused", create = true))
             assertEquals("first-token", signed.token)
             assertEquals(listOf("/api/accounts", "/api/social/refused"), received.map { it.first })
+            assertEquals(AnkiquestAccount.Profile.PRIVATE, signed.pendingProfile)
+        }
+
+    @Test
+    fun `a pending choice retries only for its session and clears on success`() =
+        runBlocking {
+            val signed = AnkiquestAccount.Signed(url, "bo", "first-token", AnkiquestAccount.Profile.PRIVATE)
+            AnkiquestProfileChoice.signIn(signed)
+            val account = checkNotNull(HomeAccount.current())
+            AnkiquestProfileChoice.retry(account.copy(token = "other-token"))
+            assertTrue(received.isEmpty())
+            AnkiquestProfileChoice.retry(account)
+            AnkiquestProfileChoice.retry(account)
+            assertEquals("/api/social/bo", received.single().first)
+            assertFalse(received.single().second.getBoolean("public"))
+            assertEquals(
+                "Bearer first-token",
+                server.requests
+                    .single()
+                    .headers
+                    .getFirst("Authorization"),
+            )
+            assertEquals(null, AnkiquestProfileChoice.pending(account))
+        }
+
+    @Test
+    fun `a new choice in Friends replaces a failed sign-up answer`() =
+        runBlocking {
+            AnkiquestProfileChoice.signIn(AnkiquestAccount.Signed(url, "bo", "first-token", AnkiquestAccount.Profile.PRIVATE))
+            val account = checkNotNull(HomeAccount.current())
+            AnkiquestProfileChoice.choose(account, AnkiquestSocial.Change.Visibility(true))
+            AnkiquestProfileChoice.retry(account)
+            assertTrue(received.single().second.getBoolean("public"))
+        }
+
+    @Test
+    fun `a failed choice in Friends is retried in place of the sign-up answer`() =
+        runBlocking {
+            AnkiquestProfileChoice.signIn(AnkiquestAccount.Signed(url, "refused", "first-token", AnkiquestAccount.Profile.PUBLIC))
+            val account = checkNotNull(HomeAccount.current())
+            assertFailsWith<AnkiquestHttpException> {
+                AnkiquestProfileChoice.choose(account, AnkiquestSocial.Change.Visibility(false))
+            }
+            assertEquals(AnkiquestAccount.Profile.PRIVATE, AnkiquestProfileChoice.pending(account))
+        }
+
+    @Test
+    fun `a poll cannot publish a profile made private on another device`() =
+        runBlocking {
+            val public = AnkiquestAccount.Profile.PUBLIC
+            AnkiquestProfileChoice.signIn(AnkiquestAccount.Signed(url, "bo", "first-token", public))
+            val account = checkNotNull(HomeAccount.current())
+            AnkiquestProfileChoice.retry(account)
+            AnkiquestProfileChoice.retry(account, confirmed = AnkiquestAccount.Profile.PRIVATE)
+            assertTrue(received.isEmpty())
+            assertEquals(public, AnkiquestProfileChoice.pending(account))
+
+            AnkiquestProfileChoice.retry(account, confirmed = public)
+            assertTrue(received.single().second.getBoolean("public"))
+            assertEquals(null, AnkiquestProfileChoice.pending(account))
+        }
+
+    @Test
+    fun `failed retries keep a public answer until sign-out`() =
+        runBlocking {
+            val signed = AnkiquestAccount.submit(credentials(user = "refused", create = true, profile = AnkiquestAccount.Profile.PUBLIC))
+            AnkiquestProfileChoice.signIn(signed)
+            val account = checkNotNull(HomeAccount.current())
+            AnkiquestProfileChoice.retry(account, confirmed = AnkiquestAccount.Profile.PUBLIC)
+            assertEquals(3, received.size)
+            assertTrue(received.last().second.getBoolean("public"))
+            assertEquals(AnkiquestAccount.Profile.PUBLIC, AnkiquestProfileChoice.pending(account))
+            AnkiquestAccountSettings.signOut(account)
+            assertEquals(null, AnkiquestProfileChoice.pending(account))
         }
 
     /** The refusal of a sign-in for the two-factor account that sends [code]. */

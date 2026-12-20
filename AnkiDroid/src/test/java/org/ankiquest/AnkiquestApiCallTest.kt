@@ -11,6 +11,7 @@ import com.ichi2.anki.common.preferences.SharedPreferencesTestHook
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.testutils.EmptyApplication
 import kotlinx.coroutines.runBlocking
+import org.json.JSONException
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
@@ -18,6 +19,7 @@ import org.junit.Test
 import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import timber.log.Timber
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -66,6 +68,32 @@ class AnkiquestApiCallTest : RobolectricTest() {
             assertTrue(answer.getBoolean("ok"))
             assertEquals(listOf("PUT /api/goal/hill Bearer hill-token {\"mode\":\"cards\"}"), requests)
         }
+
+    @Test
+    fun `a JSON mismatch is logged without the response or credentials`() {
+        val messages = mutableListOf<String>()
+        val log =
+            object : Timber.Tree() {
+                override fun log(
+                    priority: Int,
+                    tag: String?,
+                    message: String,
+                    t: Throwable?,
+                ) {
+                    messages.add(message)
+                }
+            }
+        Timber.plant(log)
+        try {
+            val request = AnkiquestApi.request(HomeAccount(url, "hill", "private-token"), "api/goal/hill").build()
+            // The server returns an object. Expecting an array makes the JSON reader quote the response.
+            val error = assertFailsWith<JSONException> { AnkiquestApi.call(request) { AnkiquestApi.jsonArray(it) } }
+            assertEquals("Unreadable server answer", error.message)
+            assertEquals(listOf("AnkiQuest response did not match the expected JSON (HTTP 200)"), messages)
+        } finally {
+            Timber.uproot(log)
+        }
+    }
 
     @Test
     fun `another signed-in account sends nothing`() =

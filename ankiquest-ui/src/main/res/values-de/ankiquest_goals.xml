@@ -39,7 +39,7 @@
     <string name="ankiquest_goal_invalid">Wähle eine Zahl von %1$d bis %2$d.</string>
     <string name="ankiquest_goal_estimating">Wird für deine Sammlung berechnet …</string>
     <string name="ankiquest_goal_estimate_failed">Deine Sammlung konnte nicht gelesen werden, daher gibt es keine Schätzung.</string>
-    <string name="ankiquest_goal_estimate_off">Kein Ziel: Jede Wiederholung zählt trotzdem für deine Lernserie.</string>
+    <string name="ankiquest_goal_estimate_off">Kein Ziel. Deine Lernserie hat ihr eigenes Minimum und läuft auch ohne Ziel weiter.</string>
     <string name="ankiquest_goal_estimate_cards">Karten heute: %1$d</string>
     <string name="ankiquest_goal_estimate_time">Zeit heute: %1$s</string>
     <plurals name="ankiquest_goal_estimate_cleared">
