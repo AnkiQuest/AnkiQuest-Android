@@ -139,7 +139,12 @@ open class AnkiquestWidget : AppWidgetProvider() {
             val ranked = entries.isNotEmpty() && entries.all { it.optInt("rank") > 0 }
             val ordered = JSONArray()
             entries
-                .filter { xpOf(it) > 0 || it.optString("user") == viewer || it.optBoolean("me") }
+                .filter {
+                    // Only a cached board that carries periods can hide a quiet player from one
+                    // widget; a board without them (the locked pre-upload board, strangers on
+                    // the global one) is exactly what the server chose to show.
+                    !it.has("periods") || xpOf(it) > 0 || it.optString("user") == viewer || it.optBoolean("me")
+                }
                 .sortedWith(
                     if (ranked) {
                         compareBy { it.optInt("rank") }
