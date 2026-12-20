@@ -120,13 +120,16 @@ open class AnkiquestWidget : AppWidgetProvider() {
         }
 
         /**
-         * Orders [board] by the XP of [period]. Rows without `periods`, like strangers on the global
+         * Orders [board] by the XP of [period]. Keep the viewer even at zero XP. Other players
+         * can have XP in another period of the same cached board, so filter only for this widget.
+         * Rows without `periods`, like strangers on the global
          * board, carry the asked period's `xp`; a board whose rows all have a `rank` keeps the
          * server's order, where the player's own row may come last with its own place.
          */
         fun forPeriod(
             board: JSONArray,
             period: String,
+            viewer: String? = null,
         ): JSONArray {
             val entries = board.objects()
             val xpOf = { entry: JSONObject ->
@@ -136,7 +139,12 @@ open class AnkiquestWidget : AppWidgetProvider() {
             val ranked = entries.isNotEmpty() && entries.all { it.optInt("rank") > 0 }
             val ordered = JSONArray()
             entries
-                .sortedWith(
+                .filter {
+                    // Only a cached board that carries periods can hide a quiet player from one
+                    // widget; a board without them (the locked pre-upload board, strangers on
+                    // the global one) is exactly what the server chose to show.
+                    !it.has("periods") || xpOf(it) > 0 || it.optString("user") == viewer || it.optBoolean("me")
+                }.sortedWith(
                     if (ranked) {
                         compareBy { it.optInt("rank") }
                     } else {
@@ -442,7 +450,7 @@ open class AnkiquestWidget : AppWidgetProvider() {
                 } else {
                     shown
                 }
-            val ranked = source.board?.let { forPeriod(withFreshRow(it, source.fetchedAt), settings.period) }
+            val ranked = source.board?.let { forPeriod(withFreshRow(it, source.fetchedAt), settings.period, HomeAccount.current()?.user) }
             val items = collection(context, ranked ?: JSONArray(), style, scale, source.lock)
             val views = layout(context, ranked, source.fetchedAt, source.offline, style, settings, scale, id, source.note, source.lock)
             RemoteViewsCompat.setRemoteAdapter(context, views, id, R.id.ankiquest_widget_list, items)
