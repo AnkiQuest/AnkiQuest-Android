@@ -20,6 +20,7 @@ import com.ichi2.anki.NotificationChannel
 import com.ichi2.anki.R
 import com.ichi2.anki.common.permissions.canPostNotifications
 import com.ichi2.anki.notifications.NotificationId
+import com.ichi2.anki.workarounds.AppLoadedFromBackupWorkaround.showedActivityFailedScreen
 import timber.log.Timber
 
 /**
@@ -180,6 +181,10 @@ internal object AnkiquestApkHandoff {
 /** The notification has an explicit, private target; it never grants an external app a PendingIntent. */
 class AnkiquestApkHandoffActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The app and its FileProvider are not initialized during Android backup recovery.
+        if (showedActivityFailedScreen(savedInstanceState) { state -> super.onCreate(state) }) {
+            return
+        }
         super.onCreate(savedInstanceState)
         AnkiquestApkHandoff.tapped(this, intent.data, intent.type)
         finish()
