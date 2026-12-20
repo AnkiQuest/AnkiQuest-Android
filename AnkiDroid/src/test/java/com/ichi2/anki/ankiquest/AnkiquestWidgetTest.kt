@@ -178,6 +178,39 @@ class AnkiquestWidgetTest : RobolectricTest() {
     }
 
     @Test
+    fun `a quiet day hides other players without removing them from the week`() {
+        val board =
+            JSONArray(
+                listOf(
+                    player("yesterday", week = 50, day = 0),
+                    player("today", week = 5, day = 5),
+                    player("idle", week = 0, day = 0),
+                ),
+            )
+
+        assertEquals(listOf("today"), AnkiquestWidget.forPeriod(board, "day").names())
+        assertEquals(listOf("yesterday", "today"), AnkiquestWidget.forPeriod(board, "week").names())
+        assertEquals(3, board.length())
+    }
+
+    @Test
+    fun `a viewer without xp keeps their own place including gaps in global ranks`() {
+        val mine = player("member", week = 3, day = 0)
+        val active = player("other", week = 5, day = 5)
+        val idle = player("idle", week = 10, day = 0)
+        val board = JSONArray(listOf(idle, mine, active))
+        assertEquals(listOf("other", "member"), AnkiquestWidget.forPeriod(board, "day", "member").names())
+
+        active.put("rank", 2)
+        idle.put("rank", 4)
+        mine.put("rank", 7).put("me", true)
+        val global = AnkiquestWidget.forPeriod(board, "day")
+        assertEquals(listOf("other", "member"), global.names())
+        assertEquals(7, global.getJSONObject(1).getInt("rank"))
+        assertEquals(0, global.getJSONObject(1).getLong("xp"))
+    }
+
+    @Test
     fun `selected period determines rendered xp and progress in both widget styles`() {
         val board =
             JSONArray(
