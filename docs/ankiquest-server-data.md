@@ -69,9 +69,9 @@ The app calls them through UniFFI's Kotlin bindings and JNA, in the
 `:ankiquest-rules` module: `com.ichi2.anki.ankiquest.AnkiquestSharedRules`
 there is the only code that imports the bindings (`org.ankiquest.rules`),
 and no other module sees them; the rest of the app uses the module's own
-types (`AnkiquestOptimizeRule`). Nothing is committed or pinned: every
-build takes the newest `rules-<N>` release of AnkiQuest-Server (buildSrc
-`AnkiquestRules.kt`):
+types (`AnkiquestOptimizeRule`, `AnkiquestGoalCardsRule`). Nothing is
+committed or pinned: every build takes the newest `rules-<N>` release of
+AnkiQuest-Server (buildSrc `AnkiquestRules.kt`):
 
 - `ankiquest_rules.kt`, the bindings, into the module's generated Kotlin
   sources.

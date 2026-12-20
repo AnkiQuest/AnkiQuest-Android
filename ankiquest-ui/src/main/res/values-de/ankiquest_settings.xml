@@ -38,6 +38,8 @@
     <string name="aq_goal_change">Ziel ändern</string>
     <string name="aq_profile_deck_alerts_start">Stapelmeldungen von %1$s wieder erhalten</string>
     <string name="aq_profile_freezes_pause">Serienschutz ausschalten</string>
+    <string name="aq_profile_rest_days">Ruhetage</string>
+    <string name="aq_profile_rest_days_title">Ruhetage: bis zu zwei pro Woche</string>
     <string name="aq_profile_freezes_resume">Serienschutz einschalten</string>
     <string name="ankiquest_streak_cue_title">Serienhinweis beim Wiederholen</string>
     <string name="ankiquest_show_global_title">Mich in der globalen Rangliste zeigen</string>

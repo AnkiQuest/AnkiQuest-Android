@@ -84,17 +84,17 @@ jobs:
         with:
           cache-provider: basic
 
-      # The upstream commit ankiquest_apk.yml passes as -PupstreamCommit, so BuildConfig
+      # The upstream commit publish.yml passes as -PupstreamCommit, so BuildConfig
       # matches the shipped APK's.
       - name: Upstream commit
         id: upstream
         working-directory: ${{ matrix.path }}
         run: |
-          git fetch --no-tags https://github.com/ankidroid/Anki-Android.git main
+          git fetch --no-tags origin upstream-main
           sha=$(git merge-base HEAD FETCH_HEAD)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-      # Same tasks and properties as ankiquest_apk.yml, signed with the public fallback key.
+      # Same tasks and properties as publish.yml, signed with the public fallback key.
       # The build time comes from the commit, and the build cache stays off so both
       # runners compile everything themselves. --stacktrace names the cause of a failed
       # packaging step, which Gradle otherwise reports only as "Multiple task action failures".

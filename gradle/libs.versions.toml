@@ -78,7 +78,7 @@ androidxWebkit = "1.16.0"
 # https://developer.android.com/jetpack/androidx/releases/work
 androidxWork = "2.12.0"
 # https://github.com/AnkiQuest/Anki-Android-Backend/
-ankiBackend = '0.1.77-anki26.09.4-ankiquest.8' # Also update expectedPolicy in PageWebViewClientAssetTest
+ankiBackend = '0.1.77-anki26.09.4-ankiquest.12' # Also update expectedPolicy in PageWebViewClientAssetTest
 autoService = "1.1.1"
 autoServiceAnnotations = "1.1.1"
 # https://github.com/skydoves/ColorPickerView/releases
@@ -101,6 +101,8 @@ jacoco = "0.8.14"
 javaSemver = "0.10.2"
 jetbrainsAnnotations = "26.1.0"
 json = "20260814"
+# https://github.com/google/guava/releases
+guava = "33.7.2-android"
 # https://github.com/java-native-access/jna/releases; the shared rules' Kotlin bindings call through it
 jna = "5.19.1"
 # https://github.com/sigstore/sigstore-java/releases; verifies the shared rules' release attestation at build time
@@ -206,6 +208,7 @@ ankiBackend-backend = { module = "org.ankiquest:ankiquest-backend-android", vers
 ankiBackend-core = { module = "org.ankiquest:ankiquest-backend-core", version.ref = "ankiBackend" }
 ankiBackend-testing = { module = "org.ankiquest:ankiquest-android-backend-testing", version.ref = "ankiBackend" }
 java-semver = { module = "com.github.zafarkhaja:java-semver", version.ref = "javaSemver" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }

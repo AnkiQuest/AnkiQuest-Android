@@ -65,7 +65,6 @@ internal data class RwkvLockEntry(
  */
 internal object RwkvLock {
     const val RELEASE = "rwkv-family-2026-11-13"
-    const val RELEASE_URL = "https://github.com/JSchoreels/anki-rwkv/releases/tag/$RELEASE"
 
     /** Where [RwkvDownload] fetches an entry's asset: the release itself; AnkiQuest hosts nothing. */
     const val DOWNLOAD_URL = "https://github.com/JSchoreels/anki-rwkv/releases/download/$RELEASE/"
@@ -292,7 +291,7 @@ internal class RwkvModelStore(
                     out.write(buffer, 0, n)
                 }
             }
-            val sha = digest.digest().toHex()
+            val sha = digest.digest().toHexString()
             val entry = lock.firstOrNull { it.bytes == total && it.sha256 == sha } ?: return null
             install(entry, tmp)
             return entry
@@ -351,10 +350,8 @@ internal class RwkvModelStore(
                 digest.update(buffer, 0, n)
             }
         }
-        return digest.digest().toHex()
+        return digest.digest().toHexString()
     }
-
-    private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 
     private companion object {
         val ZIP_MAGIC = byteArrayOf(0x50, 0x4b, 0x03, 0x04)
