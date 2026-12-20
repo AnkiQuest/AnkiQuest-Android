@@ -424,6 +424,13 @@
             android:exported="false"
             />
 
+        <activity
+            android:name="com.ichi2.anki.ankiquest.AnkiquestApkHandoffActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true"
+            />
+
         <activity-alias
             android:name="com.ichi2.anki.AnkiCardContextMenuAction"
             android:label="@string/context_menu_anki_card_label"

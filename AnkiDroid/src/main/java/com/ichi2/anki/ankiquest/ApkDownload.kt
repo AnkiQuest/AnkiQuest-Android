@@ -18,6 +18,8 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
+internal const val APK_MIME = "application/vnd.android.package-archive"
+
 /**
  * An APK downloaded from GitHub and handed to Android's installer. The finished file stays in the
  * cache, so an install put off until later doesn't download it again.
@@ -96,7 +98,7 @@ internal class ApkDownload(
     fun installIntent(context: Context): Intent {
         val uri = FileProvider.getUriForFile(context, AnkiquestGallery.authority(context), file)
         return Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .setDataAndType(uri, APK_MIME)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 

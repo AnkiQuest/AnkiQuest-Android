@@ -5,6 +5,7 @@ package com.ichi2.anki.ankiquest
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.getSystemService
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
@@ -20,6 +21,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import kotlin.test.assertEquals
@@ -41,7 +43,10 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
         setupNotificationChannels(targetContext)
         // FileProvider knows no Robolectric cache folder, so the installer intent is stubbed.
         mockkConstructor(ApkDownload::class)
-        every { anyConstructed<ApkDownload>().installIntent(any()) } returns Intent(ACTION_INSTALL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        every { anyConstructed<ApkDownload>().installIntent(any()) } returns
+            Intent(ACTION_INSTALL)
+                .setDataAndType(apkUri(), APK_MIME)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
     @After
@@ -70,6 +75,11 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
         val shown = notification()
         assertEquals(NAME, shown?.title())
         assertEquals(READY, shown?.text())
+        val target = shadowOf(requireNotNull(shown?.contentIntent)).savedIntent
+        assertEquals(AnkiquestApkHandoffActivity::class.java.name, target.component?.className)
+        assertEquals(targetContext.packageName, target.component?.packageName)
+        assertEquals(apkUri(), target.data)
+        assertEquals(0, target.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
         returned()
         assertEquals(ACTION_INSTALL, application.nextStartedActivity?.action, "the kept APK opens on return")
@@ -92,14 +102,49 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
     @Test
     fun `a failure is told only while the app is away`() {
         away()
-        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(ACTION_RELEASES))
+        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)))
 
         assertEquals(FAILED, notification()?.text())
+        val target = shadowOf(requireNotNull(notification()?.contentIntent)).savedIntent
+        assertEquals(AnkiquestApkHandoffActivity::class.java.name, target.component?.className)
+        assertEquals(Uri.parse(RELEASES_URL), target.data)
 
         returned()
-        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(ACTION_RELEASES))
+        AnkiquestApkHandoff.tellAway(targetContext, NAME, FAILED, Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)))
         assertEquals(FAILED, notification()?.text(), "nothing more is posted while the app is in front")
     }
+
+    @Test
+    fun `tapping the download opens the installer only once`() {
+        val apk = ApkDownload(targetContext, APK).apply { file.writeText("apk") }
+        var taken = 0
+        away()
+        AnkiquestApkHandoff.keep(targetContext, apk, NAME, READY) { taken++ }
+
+        val target = shadowOf(requireNotNull(notification()?.contentIntent)).savedIntent
+        Robolectric.buildActivity(AnkiquestApkHandoffActivity::class.java, target).create()
+
+        val opened = application.nextStartedActivity
+        assertEquals(apkUri(), opened?.data)
+        assertEquals(APK_MIME, opened?.type)
+        assertTrue(opened!!.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertEquals(1, taken)
+
+        returned()
+        assertNull(application.nextStartedActivity)
+        assertEquals(1, taken)
+    }
+
+    @Test
+    fun `a different content provider is never opened`() {
+        val target =
+            Intent(targetContext, AnkiquestApkHandoffActivity::class.java)
+                .setDataAndType(Uri.parse("content://other.provider/test.apk"), APK_MIME)
+        Robolectric.buildActivity(AnkiquestApkHandoffActivity::class.java, target).create()
+        assertNull(application.nextStartedActivity)
+    }
+
+    private fun apkUri(): Uri = Uri.parse("content://${AnkiquestGallery.authority(targetContext)}/test.apk")
 
     private fun notification(): Notification? =
         targetContext
@@ -125,8 +170,8 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
 
     private companion object {
         const val APK = "handoff-test.apk"
-        const val ACTION_INSTALL = "install"
-        const val ACTION_RELEASES = "releases"
+        const val ACTION_INSTALL = Intent.ACTION_VIEW
+        const val RELEASES_URL = "https://github.com/AnkiQuest/AnkiQuest-Android/releases"
         const val NAME = "Hoshi"
         const val READY = "ready"
         const val FAILED = "failed"

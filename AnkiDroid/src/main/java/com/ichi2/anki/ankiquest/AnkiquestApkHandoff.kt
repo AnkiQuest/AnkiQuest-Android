@@ -5,8 +5,11 @@ package com.ichi2.anki.ankiquest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PendingIntent
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
@@ -17,6 +20,7 @@ import com.ichi2.anki.NotificationChannel
 import com.ichi2.anki.R
 import com.ichi2.anki.common.permissions.canPostNotifications
 import com.ichi2.anki.notifications.NotificationId
+import timber.log.Timber
 
 /**
  * A finished APK and Android's installer. Android blocks activities started from the
@@ -112,6 +116,37 @@ internal object AnkiquestApkHandoff {
         waiting.taken()
     }
 
+    /** Rebuilds the installer or browser action after an explicit notification tap. */
+    @Synchronized
+    internal fun tapped(
+        host: Activity,
+        data: Uri?,
+        type: String?,
+    ) {
+        val action =
+            when {
+                data == null && type == null -> host.packageManager.getLaunchIntentForPackage(host.packageName) ?: return
+                data == null -> return
+                data.scheme == "https" && type == null -> Intent(Intent.ACTION_VIEW, data)
+                data.scheme == "content" && data.authority == AnkiquestGallery.authority(host) && type == APK_MIME ->
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(data, type)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                else -> return
+            }
+        try {
+            host.startActivity(action)
+            // A tap on the kept download is its handoff. Don't open it again on return.
+            val waiting = kept
+            if (waiting != null && data != null && waiting.apk.installIntent(host).data == data) {
+                kept = null
+                waiting.taken()
+            }
+        } catch (e: ActivityNotFoundException) {
+            Timber.w(e, "No activity for the download notification")
+        }
+    }
+
     @SuppressLint("MissingPermission") // canPostNotifications covers it.
     private fun tell(
         context: Context,
@@ -122,7 +157,12 @@ internal object AnkiquestApkHandoff {
         if (!canPostNotifications(context)) {
             return
         }
-        val tap = PendingIntent.getActivity(context, 0, action, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        // Only our non-exported activity can receive the notification's intent.
+        val target =
+            Intent(context, AnkiquestApkHandoffActivity::class.java)
+                .setDataAndType(action.data, action.type)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val tap = PendingIntent.getActivity(context, 0, target, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification =
             NotificationCompat
                 .Builder(context, NotificationChannel.GENERAL.id)
@@ -134,5 +174,14 @@ internal object AnkiquestApkHandoff {
                 .setAutoCancel(true)
                 .build()
         NotificationManagerCompat.from(context).notify(NotificationId.ANKIQUEST_UPDATE_DONE, notification)
+    }
+}
+
+/** The notification has an explicit, private target; it never grants an external app a PendingIntent. */
+class AnkiquestApkHandoffActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        AnkiquestApkHandoff.tapped(this, intent.data, intent.type)
+        finish()
     }
 }
