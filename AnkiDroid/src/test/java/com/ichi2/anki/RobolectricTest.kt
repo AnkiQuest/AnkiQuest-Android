@@ -26,6 +26,7 @@ import com.ichi2.anki.CollectionManager.CollectionOpenFailure
 import com.ichi2.anki.RobolectricTest.CollectionStorageMode.IN_MEMORY_NO_FOLDERS
 import com.ichi2.anki.RobolectricTest.CollectionStorageMode.IN_MEMORY_WITH_MEDIA
 import com.ichi2.anki.RobolectricTest.CollectionStorageMode.ON_DISK
+import com.ichi2.anki.ankiquest.BackgroundWork
 import com.ichi2.anki.common.android.AdaptionUtil
 import com.ichi2.anki.common.annotations.UseContextParameter
 import com.ichi2.anki.common.preferences.SharedPreferencesTestHook
@@ -149,6 +150,7 @@ open class RobolectricTest(
     open fun setUp() {
         println("""-- executing test "${testName.methodName}"""")
         TimeManager.resetWith(MockTime(2020, 7, 7, 7, 0, 0, 0, 10))
+        BackgroundWork.reset()
         throwOnShowError = true
 
         // See the Android logging (from Timber)

@@ -14,6 +14,9 @@ import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.CollectionManager.withColExclusive
 import com.ichi2.anki.ankiquest.Ankiquest
+import com.ichi2.anki.ankiquest.BackgroundWork
+import com.ichi2.anki.ankiquest.BackgroundWork.Notice
+import com.ichi2.anki.ankiquest.BackgroundWork.Work
 import com.ichi2.anki.ankiquest.shige.ShigeLeaderboard
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.dialogs.SyncErrorDialog
@@ -105,13 +108,16 @@ fun DeckPicker.handleNewSync(
     launchCatchingTask {
         try {
             try {
-                when (conflict) {
-                    ConflictResolution.FULL_DOWNLOAD ->
-                        handleDownload(deckPicker, auth, deckPicker.mediaUsnOnConflict, deckPicker.mediaNetworkTypeOnConflict)
-                    ConflictResolution.FULL_UPLOAD ->
-                        handleUpload(deckPicker, auth, deckPicker.mediaUsnOnConflict, deckPicker.mediaNetworkTypeOnConflict)
-                    null -> {
-                        handleNormalSync(deckPicker, auth, syncMedia, mediaNetworkType)
+                // Leaving the app does not stop the sync.
+                BackgroundWork.hold(AnkiDroidApp.instance, Work.SYNC, Notice(TR.syncSyncing())) {
+                    when (conflict) {
+                        ConflictResolution.FULL_DOWNLOAD ->
+                            handleDownload(deckPicker, auth, deckPicker.mediaUsnOnConflict, deckPicker.mediaNetworkTypeOnConflict)
+                        ConflictResolution.FULL_UPLOAD ->
+                            handleUpload(deckPicker, auth, deckPicker.mediaUsnOnConflict, deckPicker.mediaNetworkTypeOnConflict)
+                        null -> {
+                            handleNormalSync(deckPicker, auth, syncMedia, mediaNetworkType)
+                        }
                     }
                 }
             } catch (exc: BackendSyncException.BackendSyncAuthFailedException) {
@@ -258,6 +264,8 @@ private fun fullDownloadProgress(title: String): ProgressContext.() -> Unit =
         text = title
         if (progress.hasFullSync() && progress.fullSync.total > 0) {
             amount = progress.fullSync.toAmount()
+            val percent = (progress.fullSync.transferred.toLong() * 100 / progress.fullSync.total).toInt()
+            BackgroundWork.update(AnkiDroidApp.instance, Work.SYNC, Notice(title, percent = percent))
         }
     }
 
