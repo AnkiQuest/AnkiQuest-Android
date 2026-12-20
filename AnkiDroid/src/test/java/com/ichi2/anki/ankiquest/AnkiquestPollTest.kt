@@ -54,6 +54,9 @@ class AnkiquestPollTest : RobolectricTest() {
     private var inboxStatus = 200
 
     @Volatile
+    private var supportsRename = false
+
+    @Volatile
     private var leaderboardStatus = 200
 
     @Volatile
@@ -126,6 +129,8 @@ class AnkiquestPollTest : RobolectricTest() {
                     }
                 val response =
                     when {
+                        path == "/api/capabilities" && supportsRename -> """{"version":1,"features":["username_change"]}"""
+                        path == "/auth/status" -> """{"member":{"user":"zoe"}}"""
                         inbox -> inboxBody
                         path == "/api/leaderboard" -> "[]"
                         path == "/api/profile/cerro" -> profileBody
@@ -237,6 +242,23 @@ class AnkiquestPollTest : RobolectricTest() {
             val upload = requests.indexOf("/api/reviews/cerro")
             assertTrue(upload >= 0)
             assertTrue(upload < requests.indexOf("/api/leaderboard"))
+        }
+
+    @Test
+    fun `poll checks the token owner only after an unauthorized inbox`() =
+        runBlocking {
+            supportsRename = true
+            AnkiquestCapabilities.refresh(assertNotNull(HomeAccount.current()))
+            assertEquals(Result.success(), worker().doWork())
+            assertFalse("/auth/status" in requests)
+            inboxStatus = 403
+            assertEquals(Result.success(), worker().doWork())
+            assertFalse("/auth/status" in requests)
+
+            inboxStatus = 401
+            assertEquals(Result.retry(), worker().doWork())
+            assertEquals(1, requests.count { it == "/auth/status" })
+            assertEquals("zoe", HomeAccount.current()?.user)
         }
 
     @Test
