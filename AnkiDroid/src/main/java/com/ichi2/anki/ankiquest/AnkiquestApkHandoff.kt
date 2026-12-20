@@ -181,11 +181,12 @@ internal object AnkiquestApkHandoff {
 /** The notification has an explicit, private target; it never grants an external app a PendingIntent. */
 class AnkiquestApkHandoffActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The app and its FileProvider are not initialized during Android backup recovery.
-        if (showedActivityFailedScreen(savedInstanceState) { state -> super.onCreate(state) }) {
+        super.onCreate(savedInstanceState)
+        // This plain Activity has already called super; the shared backup workaround
+        // must not invoke it a second time. No installer/browser dispatch during restore.
+        if (showedActivityFailedScreen(savedInstanceState) {}) {
             return
         }
-        super.onCreate(savedInstanceState)
         AnkiquestApkHandoff.tapped(this, intent.data, intent.type)
         finish()
     }
