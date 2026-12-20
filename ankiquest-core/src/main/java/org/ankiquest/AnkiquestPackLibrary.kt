@@ -20,11 +20,12 @@ class InstalledPack internal constructor(
     val info: PackInfo,
     val origin: PackOrigin,
     private val folder: PackFolder,
-    copy: Long,
+    copy: String,
 ) {
     /**
      * What decoded pictures of this installed copy are cached under. An import replaces a pack of
-     * the same id even at the same version, so the copy's number is part of it.
+     * the same id even at the same version, and friends' packs of one id differ, so [copy] (the
+     * library's count, or a friend pack's SHA-256) is part of it.
      */
     val key = "$origin:${info.id}:${info.version}:$copy"
 
@@ -197,7 +198,7 @@ class AnkiquestPackLibrary internal constructor(
             val bytes = folder.read(id, PackFormat.PACK_INDEX) ?: return@mapNotNull null
             try {
                 val info = PackInfo.parse(bytes.decodeToString(), names)
-                InstalledPack(info, origin, folder, copy).takeIf { info.id == id }
+                InstalledPack(info, origin, folder, copy.toString()).takeIf { info.id == id }
             } catch (e: PackRefused) {
                 Timber.w(e, "AnkiQuest pack %s ignored", id)
                 null

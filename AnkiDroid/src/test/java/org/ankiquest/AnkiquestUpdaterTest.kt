@@ -21,7 +21,9 @@ import com.ichi2.anki.dialogs.utils.title
 import com.ichi2.anki.setIntroductionSlidesShown
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
 import io.mockk.mockkObject
+import io.mockk.unmockkConstructor
 import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.CancellationException
@@ -35,6 +37,7 @@ import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
@@ -250,14 +253,6 @@ class AnkiquestUpdaterTest : RobolectricTest() {
         val info = targetContext.packageManager.getPackageInfo(targetContext.packageName, PackageManager.GET_PERMISSIONS)
         val requested = info.requestedPermissions.orEmpty().contains(Manifest.permission.REQUEST_INSTALL_PACKAGES)
         assertEquals(AnkiquestUpdater.source() == AnkiquestUpdater.Source.GITHUB, requested)
-    }
-
-    // Without the service, Android freezes the app off screen and the download stalls.
-    @Test
-    fun `only a self-updating build declares the download service`() {
-        val info = targetContext.packageManager.getPackageInfo(targetContext.packageName, PackageManager.GET_SERVICES)
-        val declared = info.services.orEmpty().any { it.name == AnkiquestUpdateService::class.java.name }
-        assertEquals(AnkiquestUpdater.source() == AnkiquestUpdater.Source.GITHUB, declared)
     }
 
     @Test
@@ -525,6 +520,59 @@ class AnkiquestUpdaterTest : RobolectricTest() {
         assertEquals(targetContext.getString(R.string.ankiquest_update_failed), shown.message)
     }
 
+    @Test
+    fun `an update whose install was put off is not downloaded again`() {
+        val controller = Robolectric.buildActivity(Activity::class.java)
+        controller.get().setTheme(androidx.appcompat.R.style.Theme_AppCompat)
+        val host = controller.setup().get()
+        saveControllerForCleanup(controller)
+        val server = AnkiquestTestServer { TestResponse(bytes = "new".toByteArray()) }
+        mockkConstructor(ApkDownload::class)
+        mockkObject(AnkiquestUpdater, recordPrivateCalls = true)
+        try {
+            every { AnkiquestUpdater["screen"]() } returns AnkiquestUpdater.Screen.IN_FRONT
+            every { anyConstructed<ApkDownload>().info() } returns
+                PackageInfo().apply {
+                    packageName = targetContext.packageName
+                    @Suppress("DEPRECATION")
+                    versionCode = 50_041_000
+                }
+            // FileProvider knows no Robolectric cache folder.
+            every { anyConstructed<ApkDownload>().installIntent(any()) } returns Intent("install")
+            val (apk, _) = downloads()
+
+            fun update(number: Int) {
+                val before = ShadowDialog.getLatestDialog()
+                ReflectionHelpers.callInstanceMethod<Unit>(
+                    AnkiquestUpdater,
+                    "download",
+                    ClassParameter.from(Activity::class.java, host),
+                    ClassParameter.from(
+                        AnkiquestUpdater.Release::class.java,
+                        AnkiquestUpdater.Release(number, "Test release", "${server.url}/apk", 3),
+                    ),
+                )
+                val progress = assertNotNull(ShadowDialog.getLatestDialog())
+                assertTrue(progress !== before)
+                advanceRobolectricLooperUntil { !progress.isShowing }
+                assertEquals("install", shadowOf(host).nextStartedActivity?.action)
+            }
+
+            update(41)
+            assertEquals(emptyList(), server.requests.map { it.path })
+            assertEquals("apk", apk.readText())
+
+            // Another release replaces it.
+            update(42)
+            assertEquals(listOf("/apk"), server.requests.map { it.path })
+            assertEquals("new", apk.readText())
+        } finally {
+            server.close()
+            unmockkObject(AnkiquestUpdater)
+            unmockkConstructor(ApkDownload::class)
+        }
+    }
+
     /**
      * Downloads a release whose APK reads as [packageName] and returns the dialog shown afterwards.
      * The download is deleted, so it is not handed to the installer.
@@ -542,9 +590,9 @@ class AnkiquestUpdaterTest : RobolectricTest() {
                 }
                 TestResponse(bytes = body)
             }
-        mockkObject(AnkiquestUpdater, recordPrivateCalls = true)
+        mockkConstructor(ApkDownload::class)
         try {
-            every { AnkiquestUpdater["archiveInfo"](any<Context>(), any<File>()) } returns
+            every { anyConstructed<ApkDownload>().info() } returns
                 packageName?.let { name -> PackageInfo().apply { this.packageName = name } }
             val release = AnkiquestUpdater.Release(41, "Test release", "${server.url}/apk", 3)
             ReflectionHelpers.callInstanceMethod<Unit>(
@@ -560,7 +608,7 @@ class AnkiquestUpdaterTest : RobolectricTest() {
             return ShadowDialog.getLatestDialog() as AlertDialog
         } finally {
             server.close()
-            unmockkObject(AnkiquestUpdater)
+            unmockkConstructor(ApkDownload::class)
         }
     }
 }

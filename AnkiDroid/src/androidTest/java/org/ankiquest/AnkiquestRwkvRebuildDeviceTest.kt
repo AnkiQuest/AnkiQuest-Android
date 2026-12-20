@@ -35,7 +35,7 @@ class AnkiquestRwkvRebuildDeviceTest {
             val manager = context.getSystemService<NotificationManager>()!!
             val host = AndroidRwkvRebuildHost(context)
 
-            fun notice() = manager.activeNotifications.firstOrNull { it.id == NotificationId.RWKV_REBUILD }?.notification
+            fun notice() = manager.activeNotifications.firstOrNull { it.id == NotificationId.BACKGROUND_WORK }?.notification
 
             fun foregroundNotice() = notice()?.takeIf { it.flags and Notification.FLAG_FOREGROUND_SERVICE != 0 }
 

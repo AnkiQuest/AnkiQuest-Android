@@ -44,13 +44,13 @@ class AnkiquestRwkvRebuildServiceTest : RobolectricTest() {
         var allowed = false
         var attempts = 0
             private set
-        var running: ServiceController<RwkvRebuildService>? = null
+        var running: ServiceController<BackgroundWorkService>? = null
             private set
 
         override fun startForegroundService(service: Intent): ComponentName? {
             attempts++
             if (!allowed) throw IllegalStateException("Background start refused")
-            running = Robolectric.buildService(RwkvRebuildService::class.java, service).create().startCommand(0, attempts)
+            running = Robolectric.buildService(BackgroundWorkService::class.java, service).create().startCommand(0, attempts)
             return service.component
         }
 
@@ -75,7 +75,7 @@ class AnkiquestRwkvRebuildServiceTest : RobolectricTest() {
         host.apply(RwkvRebuildEffect.Start(0, 1000))
         host.apply(RwkvRebuildEffect.Update(100, 1000))
         assertEquals(1, context.attempts)
-        assertNull(shadowOf(manager).getNotification(NotificationId.RWKV_REBUILD))
+        assertNull(shadowOf(manager).getNotification(NotificationId.BACKGROUND_WORK))
     }
 
     @Test
@@ -89,15 +89,15 @@ class AnkiquestRwkvRebuildServiceTest : RobolectricTest() {
         try {
             assertTrue(host.apply(RwkvRebuildEffect.Start(0, 1000)))
             val service = requireNotNull(context.running).get()
-            assertEquals(NotificationId.RWKV_REBUILD, shadowOf(service).lastForegroundNotificationId)
+            assertEquals(NotificationId.BACKGROUND_WORK, shadowOf(service).lastForegroundNotificationId)
             service.onTimeout(1, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             assertTrue(shadowOf(service).isStoppedBySelf)
             // Android removes the service's notification when it handles stopSelf.
             service.stopForeground(Service.STOP_FOREGROUND_REMOVE)
-            assertNull(shadowOf(manager).getNotification(NotificationId.RWKV_REBUILD))
+            assertNull(shadowOf(manager).getNotification(NotificationId.BACKGROUND_WORK))
 
             host.apply(RwkvRebuildEffect.Update(250, 1000))
-            assertNull(shadowOf(manager).getNotification(NotificationId.RWKV_REBUILD))
+            assertNull(shadowOf(manager).getNotification(NotificationId.BACKGROUND_WORK))
         } finally {
             host.apply(RwkvRebuildEffect.Stop)
         }
@@ -125,7 +125,7 @@ class AnkiquestRwkvRebuildServiceTest : RobolectricTest() {
                 reported = RwkvProgress.Replaying(100, 1000)
                 advanceTimeBy(500)
                 assertEquals(1, context.attempts)
-                assertNull(shadowOf(manager).getNotification(NotificationId.RWKV_REBUILD))
+                assertNull(shadowOf(manager).getNotification(NotificationId.BACKGROUND_WORK))
 
                 appState.value = Lifecycle.State.STARTED
                 advanceTimeBy(1000)
@@ -138,10 +138,10 @@ class AnkiquestRwkvRebuildServiceTest : RobolectricTest() {
                 assertEquals(3, context.attempts, "returning to the app retries even before the next review finishes")
                 reported = RwkvProgress.Replaying(200, 1000)
                 advanceTimeBy(500)
-                assertNotNull(shadowOf(manager).getNotification(NotificationId.RWKV_REBUILD))
+                assertNotNull(shadowOf(manager).getNotification(NotificationId.BACKGROUND_WORK))
                 reported = RwkvProgress.Running
                 assertEquals(RwkvWatch.RUNNING, watch.await())
-                assertNull(shadowOf(manager).getNotification(NotificationId.RWKV_REBUILD))
+                assertNull(shadowOf(manager).getNotification(NotificationId.BACKGROUND_WORK))
             } finally {
                 watch.cancelAndJoin()
             }

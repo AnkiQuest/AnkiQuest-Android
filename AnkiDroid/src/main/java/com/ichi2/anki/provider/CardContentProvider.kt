@@ -182,6 +182,25 @@ class CardContentProvider : ContentProvider() {
             return sanitized.toTypedArray()
         }
 
+        /** String literals and quoted names, so what they contain is not read as SQL. */
+        private val QUOTED_SQL = Regex("""'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]""")
+
+        /**
+         * SQL that can name another table: a subquery or compound query, or `IN table`, which needs
+         * no `SELECT`. Comments, separators and unclosed quotes are refused as they hide either.
+         * A keyword can directly follow a digit (`?1in revlog`), so `\b` would miss it.
+         */
+        private val OTHER_TABLE_SQL =
+            Regex("""(?i)(?<![a-z_])(?:select(?![a-z0-9_])|in(?![a-z0-9_])(?!\s*\())|--|/\*|[;'"`\[]""")
+
+        /** Refuses a caller's SQL clause that could read a table other than `notes`. */
+        private fun requireNotesOnly(clause: String?) {
+            val bare = QUOTED_SQL.replace(clause ?: return, "?")
+            if (OTHER_TABLE_SQL.containsMatchIn(bare)) {
+                throw SecurityException("The selection and sort order can only use the notes table")
+            }
+        }
+
         private val AUTHORITY = FlashCardsContract.getAuthority(BuildConfig.APPLICATION_ID)
         private val PERMISSION = FlashCardsContract.getPermission(BuildConfig.APPLICATION_ID)
 
@@ -292,11 +311,14 @@ class CardContentProvider : ContentProvider() {
             NOTES_V2 -> {
                 // Search for notes using direct SQL query
                 val proj = sanitizeNoteProjection(projection)
+                requireNotesOnly(selection)
+                requireNotesOnly(order)
                 val sql = SQLiteQueryBuilder.buildQueryString(false, "notes", proj, selection, null, null, order, null)
                 col.db.queryCursor(sql, *(selectionArgs ?: arrayOf()))
             }
             NOTES -> {
                 // Search for notes using the libanki browser syntax
+                requireNotesOnly(order)
                 val proj = sanitizeNoteProjection(projection)
                 val query = selection ?: ""
                 val noteIds = col.findNotes(query)
@@ -310,6 +332,7 @@ class CardContentProvider : ContentProvider() {
             }
             NOTES_ID -> {
                 // Direct access note with specific ID
+                requireNotesOnly(order)
                 val noteId = uri.pathSegments[1]
                 val proj = sanitizeNoteProjection(projection)
                 val sql = SQLiteQueryBuilder.buildQueryString(false, "notes", proj, "id=?", null, null, order, null)
