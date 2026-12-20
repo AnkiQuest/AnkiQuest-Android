@@ -39,7 +39,7 @@
     <string name="ankiquest_goal_invalid">Elige un número de %1$d a %2$d.</string>
     <string name="ankiquest_goal_estimating">Calculando qué significa para tu colección…</string>
     <string name="ankiquest_goal_estimate_failed">No se pudo leer tu colección, así que no hay estimaciones.</string>
-    <string name="ankiquest_goal_estimate_off">Sin objetivo: cada repaso sigue contando para tu racha.</string>
+    <string name="ankiquest_goal_estimate_off">Sin objetivo. Tu racha tiene su propio mínimo y sigue sin él.</string>
     <string name="ankiquest_goal_estimate_cards">Tarjetas hoy: %1$d</string>
     <string name="ankiquest_goal_estimate_time">Tiempo hoy: %1$s</string>
     <plurals name="ankiquest_goal_estimate_cleared">

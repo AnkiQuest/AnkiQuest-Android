@@ -38,6 +38,8 @@
     <string name="aq_goal_change">Changer l’objectif</string>
     <string name="aq_profile_deck_alerts_start">Recevoir à nouveau les alertes de paquets de %1$s</string>
     <string name="aq_profile_freezes_pause">Désactiver la protection de série</string>
+    <string name="aq_profile_rest_days">Jours de repos</string>
+    <string name="aq_profile_rest_days_title">Jours de repos : jusqu’à deux par semaine</string>
     <string name="aq_profile_freezes_resume">Activer la protection de série</string>
     <string name="ankiquest_streak_cue_title">Signal de série pendant les révisions</string>
     <string name="ankiquest_show_global_title">M’afficher au classement mondial</string>
