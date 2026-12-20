@@ -16,6 +16,42 @@ import kotlin.test.assertFailsWith
 @RunWith(AndroidJUnit4::class)
 class AnkiquestDisplayNameTest : RobolectricTest() {
     @Test
+    fun `rename keeps the token and follows a later change on another device`() =
+        runBlocking {
+            val server =
+                AnkiquestTestServer { request ->
+                    when (request.path) {
+                        "/api/username/ana" -> {
+                            val change = JSONObject(request.body)
+                            assertEquals("mia", change.getString("user"))
+                            assertEquals("test password", change.getString("password"))
+                            TestResponse.json("""{"user":"mia","display":"Ana"}""")
+                        }
+                        "/auth/status" -> TestResponse.json("""{"member":{"user":"zoe"}}""")
+                        else -> null
+                    }
+                }
+            server.use {
+                val privateProfile = AnkiquestAccount.Profile.PRIVATE
+                AnkiquestProfileChoice.signIn(AnkiquestAccount.Signed(server.url, "ana", "device-token", privateProfile))
+                val original = checkNotNull(HomeAccount.current())
+                val saved = AnkiquestAccountSettings.setUsername(original, "mia", "test password")
+                assertEquals(true, AnkiquestAccountSettings.adoptUsername(original, saved))
+                assertEquals(false, AnkiquestAccountSettings.adoptUsername(original, "stale"))
+                val mia = checkNotNull(HomeAccount.current())
+                assertEquals("mia", mia.user)
+                assertEquals(null, AnkiquestProfileChoice.pending(original))
+                assertEquals(privateProfile, AnkiquestProfileChoice.pending(mia))
+                assertEquals(true, AnkiquestAccountSettings.recoverUsername(mia))
+                assertEquals("zoe", AnkiquestAccountSettings.signInUsername(server.url))
+                assertEquals(null, AnkiquestProfileChoice.pending(mia))
+                assertEquals(privateProfile, AnkiquestProfileChoice.pending(checkNotNull(HomeAccount.current())))
+                assertEquals("device-token", HomeAccount.current()?.token)
+                assertEquals(setOf("Bearer device-token"), server.requests.map { it.authorization }.toSet())
+            }
+        }
+
+    @Test
     fun `the label changes under the same username and session`() =
         runBlocking {
             val server =

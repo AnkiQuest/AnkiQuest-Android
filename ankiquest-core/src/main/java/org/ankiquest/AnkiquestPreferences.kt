@@ -16,6 +16,10 @@ object AnkiquestPreferences {
     /** This device's token. */
     const val PREF_TOKEN = "ankiquestToken"
 
+    /** Account that owns the active private settings and the settings saved for other accounts. */
+    const val PRIVATE_OWNER = "ankiquestPrivateOwner"
+    const val PRIVATE_ACCOUNTS = "ankiquestPrivateAccounts"
+
     /** Whether the recap shows after studying. */
     const val PREF_SESSION_SUMMARY = "ankiquestSessionSummary"
 

@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
 
@@ -78,56 +79,79 @@ object AnkiquestServerMove {
     }
 
     /**
-     * Saves [to]'s address and moves every record kept for [from] to it. Nothing happens when the
+     * Saves [to]'s address and username and moves every record kept for [from] to it. Nothing happens when the
      * signed-in account is no longer [from]. True when moved.
      */
     @Synchronized
-    @VisibleForTesting
     fun move(
         prefs: SharedPreferences,
         from: HomeAccount,
         to: HomeAccount,
+        update: SharedPreferences.Editor.() -> Unit = {},
     ): Boolean {
-        if (HomeAccount.current(prefs)?.scope != from.scope) return false
+        if (from.token != to.token || HomeAccount.current(prefs)?.scope != from.scope) return false
         val settings = prefs.all
+        val destination = settings + mapOf(AnkiquestPreferences.PREF_URL to to.server, AnkiquestPreferences.PREF_USER to to.user)
         val hashes =
             mapOf(
                 from.scope to to.scope,
-                HomeAccount.fingerprint(settings) to
-                    HomeAccount.fingerprint(settings + (AnkiquestPreferences.PREF_URL to to.server)),
+                HomeAccount.fingerprint(settings) to HomeAccount.fingerprint(destination),
                 sha256(from.server, from.user) to sha256(to.server, to.user),
             )
         prefs.edit(commit = true) {
             for ((key, value) in settings) {
                 if (!AnkiquestPreferences.owns(key) || key in ACCOUNT_KEYS) continue
-                val newKey = movedKey(key, from.server, to.server, hashes)
-                val newValue = movedValue(value, hashes)
+                val newKey = movedKey(key, from, to, hashes)
+                val newValue =
+                    when (key) {
+                        AnkiquestPreferences.PRIVATE_OWNER -> if (value == from.notificationAccount) to.notificationAccount else value
+                        AnkiquestPreferences.PRIVATE_ACCOUNTS -> moveSettings(value, from.notificationAccount, to.notificationAccount)
+                        else -> movedValue(value, hashes)
+                    }
                 if (newKey == key && newValue == value) continue
                 remove(key)
                 put(newKey, newValue)
             }
             putString(AnkiquestPreferences.PREF_URL, to.server)
+            putString(AnkiquestPreferences.PREF_USER, to.user)
+            update()
         }
         return true
     }
 
     private val ACCOUNT_KEYS = setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)
 
-    /** [key] with the account's hashes replaced, and the address after a `:` when it is the old one. */
-    private fun movedKey(
-        key: String,
+    /** Only move the map key. A countdown title or another player's settings may contain the same text. */
+    private fun moveSettings(
+        value: Any?,
         from: String,
         to: String,
+    ): Any? {
+        if (value !is String) return value
+        return try {
+            val accounts = JSONObject(value)
+            if (!accounts.has(from)) return value
+            accounts.put(to, accounts.remove(from)).toString()
+        } catch (_: JSONException) {
+            value
+        }
+    }
+
+    private fun movedKey(
+        key: String,
+        from: HomeAccount,
+        to: HomeAccount,
         hashes: Map<String, String>,
     ): String {
-        var moved = replaceHashes(key, hashes)
-        val marker = ":$from"
+        val moved = replaceHashes(key, hashes)
+        val rename = from.user != to.user
+        val marker = ":" + if (rename) from.notificationAccount else from.server
         val at = moved.indexOf(marker)
-        if (at >= 0) {
-            val end = at + marker.length
-            if (end == moved.length || moved[end] == '/') moved = moved.substring(0, at) + ":$to" + moved.substring(end)
-        }
-        return moved
+        if (at < 0) return moved
+        val end = at + marker.length
+        if (end < moved.length && moved[end] != (if (rename) ':' else '/')) return moved
+        val replacement = if (rename) to.notificationAccount else to.server
+        return moved.substring(0, at) + ":" + replacement + moved.substring(end)
     }
 
     private fun movedValue(

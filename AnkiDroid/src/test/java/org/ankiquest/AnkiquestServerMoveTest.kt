@@ -123,6 +123,41 @@ class AnkiquestServerMoveTest : RobolectricTest() {
     }
 
     @Test
+    fun `renaming moves the players records and preserves other accounts`() {
+        val before = account()
+        remember(before)
+        val owner = before.notificationAccount
+        val other = "${owner}2"
+        val saved = JSONObject().put(owner, JSONObject().put("title", owner)).put(other, JSONObject().put("title", "Other"))
+        prefs.edit {
+            putString(AnkiquestPreferences.PRIVATE_OWNER, owner)
+            putString(AnkiquestPreferences.PRIVATE_ACCOUNTS, saved.toString())
+            putLong("ankiquestUploadedThrough:$other", 42L)
+        }
+
+        assertTrue(AnkiquestAccountSettings.adoptUsername(before, "zoe"))
+        val after = account()
+        assertEquals("zoe", after.user)
+        assertEquals(before.token, after.token)
+        assertEquals(1234L, prefs.getLong("ankiquestUploadedThrough:${after.notificationAccount}", 0L))
+        assertEquals(77L, prefs.getLong("ankiquestCompletionCursor:${after.notificationAccount}", 0L))
+        assertFalse(prefs.contains("ankiquestUploadedThrough:$owner"))
+        assertEquals(42L, prefs.getLong("ankiquestUploadedThrough:$other", 0L))
+        assertEquals(after.notificationAccount, prefs.getString(AnkiquestPreferences.PRIVATE_OWNER, null))
+        val accounts = JSONObject(prefs.getString(AnkiquestPreferences.PRIVATE_ACCOUNTS, null)!!)
+        assertFalse(accounts.has(owner))
+        assertEquals(owner, accounts.getJSONObject(after.notificationAccount).getString("title"))
+        assertEquals("Other", accounts.getJSONObject(other).getString("title"))
+        assertEquals("ankilope", AnkiquestCompanion.selected())
+        assertEquals(99L, AnkiquestNotificationHealth.lastSuccessfulSync(prefs))
+        assertTrue(prefs.getBoolean(scopedKey("ankiquestGoalSetupShown", sha256(after.server, after.user)), false))
+        assertEquals(after.scope, JSONObject(prefs.getString("ankiquestWidgetBoard:5", null)!!).getString("account"))
+        assertEquals(setOf("${after.scope}:20000:1"), prefs.getStringSet("ankiquestDeckShareAsked", null))
+        val session = JSONObject(prefs.getString("ankiquestLastStudySession", null)!!)
+        assertEquals(HomeAccount.fingerprint(prefs.all), session.getString("account"))
+    }
+
+    @Test
     fun `only an https main address counts`() {
         AnkiquestServerMove.acceptable = { it.isHttps }
         assertEquals(

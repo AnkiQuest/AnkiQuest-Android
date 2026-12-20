@@ -23,6 +23,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.util.concurrent.TimeUnit
 
 /**
@@ -43,6 +44,20 @@ object AnkiquestPoll {
      */
     @VisibleForTesting
     internal const val LEGACY_POLL_WORKER = "com.ichi2.anki.ankiquest.AnkiquestPollWorker" // ankiquest-packages: keep
+
+    /** A rename elsewhere invalidates the inbox path but leaves the device token valid. */
+    private suspend fun recoverRename(account: HomeAccount): Boolean {
+        if (account.token.isEmpty() || HomeAccount.current()?.scope != account.scope) return false
+        return try {
+            AnkiquestAccountSettings.USERNAME_CHANGE in AnkiquestCapabilities.current(account) &&
+                AnkiquestAccountSettings.recoverUsername(account)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "ankiquest account check failed")
+            false
+        }
+    }
     private const val NOW_NAME = "ankiquestPollNow"
     private const val DAY_END_NAME = "ankiquestPollDayEnd"
 
@@ -143,9 +158,9 @@ object AnkiquestPoll {
      * Optional pictures come after the inbox, so unavailable photos cannot delay messages.
      */
     suspend fun run(context: Context): Result {
-        HomeAccount.current()?.let { AnkiquestProfileChoice.retry(it) }
-        Ankiquest.uploadPending(context)
         val prefs = AnkiDroidApp.sharedPrefs()
+        HomeAccount.current(prefs)?.let { AnkiquestProfileChoice.retry(it) }
+        Ankiquest.uploadPending(context)
         val configured = Ankiquest.dashboardUrl() != null
         val pollingAccount = HomeAccount.current(prefs)
         val cacheScope = pollingAccount?.scope
@@ -240,6 +255,9 @@ object AnkiquestPoll {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (e is AnkiquestHttpException && e.code == HTTP_UNAUTHORIZED && pollingAccount != null) {
+                    if (recoverRename(pollingAccount)) return Result.retry()
+                }
                 Timber.w(e, "ankiquest completion inbox fetch failed")
                 val transient =
                     e is IOException &&
