@@ -84,6 +84,16 @@ class AnkiquestStreakProtectionTest : RobolectricTest() {
         }
 
     @Test
+    fun `rest days are read and saved without touching the choice on freezes`() =
+        runBlocking {
+            response = """{"enabled":true,"freezes":2,"capacity":3,"rest_days":[6,7]}"""
+            assertEquals(setOf(6, 7), Ankiquest.restDays())
+            assertEquals(setOf(6, 7), Ankiquest.setRestDays(setOf(7, 6)))
+            assertEquals(listOf("GET /api/streak-freezes/cerro%20two", "POST /api/streak-freezes/cerro%20two"), requests.map { it.first })
+            assertEquals("""{"rest_days":[6,7]}""", requests.last().third)
+        }
+
+    @Test
     fun `missing token does not send a request`() =
         runBlocking {
             AnkiDroidApp.sharedPrefs().edit { remove(AnkiquestPreferences.PREF_TOKEN) }

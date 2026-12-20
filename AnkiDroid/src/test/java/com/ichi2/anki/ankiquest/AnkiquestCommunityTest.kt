@@ -18,7 +18,7 @@ class AnkiquestCommunityTest {
         assertEquals(20, defaults.hour)
         assertEquals(22, defaults.quietStart)
         assertEquals(9, defaults.quietEnd)
-        assertEquals(2, defaults.dailyLimit)
+        assertEquals(1, defaults.dailyLimit)
         assertTrue(defaults.quiet)
 
         // Out-of-range answers are held to the documented range rather than refused.
