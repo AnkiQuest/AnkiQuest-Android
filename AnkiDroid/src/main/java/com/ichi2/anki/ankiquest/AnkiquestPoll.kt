@@ -131,6 +131,7 @@ object AnkiquestPoll {
      * Optional pictures come after the inbox, so unavailable photos cannot delay messages.
      */
     suspend fun run(context: Context): Result {
+        HomeAccount.current()?.let { AnkiquestProfileChoice.retry(it) }
         Ankiquest.uploadPending(context)
         val prefs = AnkiDroidApp.sharedPrefs()
         val configured = Ankiquest.dashboardUrl() != null
