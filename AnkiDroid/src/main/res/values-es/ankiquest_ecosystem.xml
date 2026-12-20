@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="ankiquest_ecosystem_title" maxLength="41">Apps complementarias</string>
+    <string name="ankiquest_ecosystem_summary">Instala y actualiza las apps que funcionan con AnkiQuest, desde sus versiones nightly</string>
+    <string name="ankiquest_ecosystem_install">Instalar</string>
+    <string name="ankiquest_ecosystem_update">Actualizar</string>
+    <string name="ankiquest_ecosystem_installed">Instalada</string>
+    <string name="ankiquest_ecosystem_not_installed">No instalada</string>
+    <string name="ankiquest_ecosystem_nightly">Nightly m\u00e1s reciente: %1$s, compilada %2$s</string>
+    <string name="ankiquest_ecosystem_downloading">Descargando %1$s\u2026</string>
+    <string name="ankiquest_ecosystem_failed">No se pudo instalar %1$s.</string>
+    <string name="ankiquest_ecosystem_open_releases">Abrir releases</string>
+</resources>

@@ -343,9 +343,10 @@ class AnkiquestOwnProfileTest : RobolectricTest() {
 
             assertEquals("13", text(R.id.ankiquest_streak_number))
             assertEquals(targetContext.getString(R.string.aq_goal_streak_safe), text(R.id.ankiquest_streak_status))
+            // The poll also syncs settings, as with every current server; the widget asks for nothing more.
             assertEquals(
                 1,
-                paths.count { it.startsWith("/api/") && !it.startsWith("/api/decks/") },
+                paths.count { it.startsWith("/api/") && !it.startsWith("/api/decks/") && !it.startsWith("/api/settings/") },
                 "only the upload",
             )
         }

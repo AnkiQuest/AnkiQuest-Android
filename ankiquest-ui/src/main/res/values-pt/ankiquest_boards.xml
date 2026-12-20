@@ -52,7 +52,7 @@
     <string name="aq_profile_freezes">Proteções de sequência</string>
     <string name="aq_profile_freezes_count">%1$d/3</string>
     <string name="aq_profile_freezes_ready">Prontas para proteger a sequência</string>
-    <string name="aq_profile_freezes_paused">Proteção em pausa</string>
+    <string name="aq_profile_freezes_paused">Proteção desativada</string>
     <string name="aq_profile_reviews_today">Revisões hoje</string>
     <string name="aq_profile_xp_today">XP hoje</string>
     <string name="aq_profile_periods">XP por período</string>

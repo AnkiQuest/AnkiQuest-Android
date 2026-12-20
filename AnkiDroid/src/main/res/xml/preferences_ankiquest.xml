@@ -140,6 +140,12 @@
             android:persistent="false"
             android:summary="@string/aq_optimize_setting_summary"
             android:title="@string/aq_optimize_setting" />
+        <!-- AnkiquestDonationPrompt keeps this device's consent per account, so it is not stored here. -->
+        <SwitchPreferenceCompat
+            android:key="@string/ankiquest_donation_key"
+            android:persistent="false"
+            android:summary="@string/aq_donation_setting_summary"
+            android:title="@string/aq_donation_setting" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="@string/aq_shige_key"
@@ -155,6 +161,11 @@
         <Preference
             android:key="@string/ankiquest_check_updates_key"
             android:title="@string/ankiquest_check_updates_title" />
+        <Preference
+            android:key="@string/ankiquest_ecosystem_key"
+            android:persistent="false"
+            android:title="@string/ankiquest_ecosystem_title"
+            android:summary="@string/ankiquest_ecosystem_summary" />
         <Preference
             android:key="@string/ankiquest_debug_info_key"
             android:persistent="false"

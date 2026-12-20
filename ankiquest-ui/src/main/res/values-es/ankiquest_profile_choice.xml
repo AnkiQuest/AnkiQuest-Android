@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="ankiquest_profile_pending">Iniciaste sesión, pero el servidor no confirmó tu elección de «Perfil público». Es posible que tu perfil sea público. Volveremos a intentarlo automáticamente. También puedes cambiarlo en Amigos.</string>
+    <string name="ankiquest_profile_retry">Reintentar</string>
+    <string name="ankiquest_profile_public_pending">Iniciaste sesión, pero el servidor no confirmó tu perfil público. Elige «Hacer público» para volver a intentarlo o cambia tu perfil en Amigos.</string>
+    <string name="ankiquest_profile_publish">Hacer público</string>
+</resources>

@@ -30,8 +30,11 @@ import com.ichi2.anki.ankiquest.AnkiquestCompanions
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing.Mode
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing.Setting
+import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule
 import com.ichi2.anki.ankiquest.AnkiquestNotifier
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeReminder
+import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule
 import com.ichi2.anki.ankiquest.AnkiquestPoll
 import com.ichi2.anki.ankiquest.AnkiquestPreferences
 import com.ichi2.anki.ankiquest.AnkiquestRwkv
@@ -98,6 +101,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     fun clearMocks() {
         unmockkObject(AnkiquestCommunity, AnkiquestSharing, AnkiquestSubscriptions, AnkiquestPoll, Ankiquest, AnkiquestCompanions)
         unmockkObject(AnkiquestDeckSharing)
+        AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.MISSING
     }
 
     private fun signIn() =
@@ -255,6 +259,47 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     }
 
     @Test
+    fun `a failed visibility request offers retry without asking for the password again`() {
+        checkProfilePrompt(false, R.string.ankiquest_profile_retry)
+    }
+
+    @Test
+    fun `a public retry tells the player it will make their profile public`() {
+        checkProfilePrompt(true, R.string.ankiquest_profile_publish)
+    }
+
+    private fun checkProfilePrompt(
+        publish: Boolean,
+        action: Int,
+    ) {
+        AnkiquestAccountSettings.signOut(assertNotNull(HomeAccount.current()))
+        mockkObject(AnkiquestAccount)
+        try {
+            coEvery { AnkiquestAccount.submit(any(), any()) } answers {
+                val credentials = firstArg<AnkiquestAccount.Credentials>()
+                AnkiquestAccount.Signed(credentials.url, credentials.user, "new-device", credentials.profile)
+            }
+            val fragment = open()
+            fragment.preference<Preference>(R.string.ankiquest_sign_in_key).performClick()
+            val dialog = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
+            dialog.findViewById<CheckBox>(R.id.ankiquest_sign_in_create)!!.isChecked = true
+            dialog.findViewById<CheckBox>(R.id.ankiquest_sign_in_public)!!.isChecked = publish
+            dialog.findViewById<EditText>(R.id.ankiquest_sign_in_password)!!.setText("long enough pw")
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val prompt = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
+            assertEquals(
+                targetContext.getString(action),
+                prompt.getButton(AlertDialog.BUTTON_POSITIVE).text.toString(),
+            )
+            prompt.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+            assertEquals("new-device", HomeAccount.current()?.token)
+        } finally {
+            unmockkObject(AnkiquestAccount)
+        }
+    }
+
+    @Test
     fun `changing the server refreshes the suggested username without replacing a typed name`() {
         AnkiquestAccountSettings.signOut(assertNotNull(HomeAccount.current()))
         val fragment = open()
@@ -360,7 +405,8 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     @Test
     fun `global listing reflects the server and saves only that choice`() {
         val field = AnkiquestBoards.GLOBAL_SETTING
-        coEvery { Ankiquest.notificationSwitches() } returns JSONObject().put(field, true)
+        coEvery { Ankiquest.notificationSwitches() } returns
+            JSONObject().put(Ankiquest.NUDGES, false).put(Ankiquest.CELEBRATIONS, true).put(field, true)
         coEvery { Ankiquest.setNotificationSwitch(field, false) } returns JSONObject().put(field, false)
 
         val switch = assertNotNull(open().findPreference<SwitchPreferenceCompat>("ankiquestShowGlobal"))
@@ -396,19 +442,51 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
 
         reminder.performClick()
         idleUntil { !reminder.isChecked }
-        assertEquals(AnkiquestOptimizeReminder.State.Off, AnkiquestOptimizeReminder.state())
+        assertEquals(AnkiquestOptimizeRule.State.Off, AnkiquestOptimizeReminder.state())
 
         reminder.performClick()
         idleUntil { reminder.isChecked }
-        assertEquals(AnkiquestOptimizeReminder.State.On, AnkiquestOptimizeReminder.state())
+        assertEquals(AnkiquestOptimizeRule.State.On, AnkiquestOptimizeReminder.state())
     }
 
     @Test
     fun `a snoozed optimize reminder shows its switch on and keeps the snooze`() {
-        AnkiquestOptimizeReminder.remember(AnkiquestOptimizeReminder.State.Snoozed(10))
+        AnkiquestOptimizeReminder.remember(AnkiquestOptimizeRule.State.Snoozed(10))
         val reminder = open().switch(AnkiDroidR.string.ankiquest_optimize_reminder_key)
         assertTrue(reminder.isChecked)
-        assertEquals(AnkiquestOptimizeReminder.State.Snoozed(10), AnkiquestOptimizeReminder.state())
+        assertEquals(AnkiquestOptimizeRule.State.Snoozed(10), AnkiquestOptimizeReminder.state())
+    }
+
+    @Test
+    fun `the donation switch is off, disabled and says why until the export exists`() {
+        val donation = open().switch(AnkiDroidR.string.ankiquest_donation_key)
+        assertTrue(donation.isVisible)
+        assertFalse(donation.isEnabled)
+        assertFalse(donation.isChecked)
+        assertEquals(
+            targetContext.getString(AnkiDroidR.string.aq_donation_setting_unavailable),
+            donation.summary.toString(),
+        )
+    }
+
+    @Test
+    fun `the donation switch is this device's consent, also after don't ask again`() {
+        AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.AVAILABLE
+        AnkiquestDonationPrompt.record(AnkiquestDonationRule.Event.DONT_ASK_AGAIN)
+
+        val donation = open().switch(AnkiDroidR.string.ankiquest_donation_key)
+        assertTrue(donation.isVisible)
+        assertTrue(donation.isEnabled)
+        assertFalse(donation.isChecked)
+
+        donation.performClick()
+        assertTrue(donation.isChecked)
+        assertEquals(AnkiquestDonationRule.Consent.Enrolled(AnkiquestDonationRule.DISCLOSURE), AnkiquestDonationPrompt.consent())
+        assertTrue(AnkiquestDonationPrompt.uploads(AnkiquestDonationPrompt.consent(), AnkiquestDonationRule.DISCLOSURE))
+
+        donation.performClick()
+        assertFalse(donation.isChecked)
+        assertEquals(AnkiquestDonationRule.Consent.OptedOut, AnkiquestDonationPrompt.consent())
     }
 
     @Test

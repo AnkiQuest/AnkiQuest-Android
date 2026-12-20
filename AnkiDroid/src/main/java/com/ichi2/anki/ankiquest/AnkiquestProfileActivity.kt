@@ -25,6 +25,7 @@ import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ichi2.anki.AnkiActivity
+import com.ichi2.anki.CommonString
 import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.utils.android.showThemedToast
@@ -32,6 +33,9 @@ import com.ichi2.anki.preferences.AnkiquestSettingsFragment
 import com.ichi2.anki.preferences.PreferencesActivity
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.util.Locale
 import com.ichi2.anki.R as AnkiDroidR
 
 /**
@@ -55,8 +59,6 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
     private var social: AnkiquestSocial.Overview? = null
     private var deckAlerts: Boolean? = null
 
-    /** What the player's server supports, which decides how inviting works and whether Message shows. */
-    private var features: Set<String> = emptySet()
     private var changing = false
 
     /** Message or the group picker, opened for [account]; closed when the account changes. */
@@ -132,7 +134,6 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
             page = null
             social = null
             deckAlerts = null
-            features = emptySet()
         }
         loadJob?.cancel()
         val turn = ++generation
@@ -188,27 +189,6 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
             if (turn != generation || account?.scope != current.scope) return@launch
             social = overview
             deckAlerts = alerts
-            features = AnkiquestCapabilities.features(current)
-            render()
-            refreshFeatures(current, turn)
-        }
-    }
-
-    /**
-     * Asks the server for its features again when they are stale, without holding up the controls,
-     * which use the ones it last reported meanwhile.
-     */
-    private fun refreshFeatures(
-        current: HomeAccount,
-        turn: Int,
-    ) {
-        lifecycleScope.launch {
-            var known = features
-            boardAttempt { known = AnkiquestCapabilities.current(current) }
-            if (turn != generation || account?.scope != current.scope || known == features) {
-                return@launch
-            }
-            features = known
             render()
         }
     }
@@ -241,6 +221,35 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         }
     }
 
+    /** Offers the weekdays with the saved ones ticked; at most [MAX_REST_DAYS] can be. */
+    private fun chooseRestDays() {
+        val current = account ?: return
+        lifecycleScope.launch {
+            var chosen = emptySet<Int>()
+            val problem = boardAttempt { chosen = Ankiquest.restDays() }
+            if (!owns(current)) return@launch
+            if (problem != null) {
+                showThemedToast(this@AnkiquestProfileActivity, getString(problem), shortLength = false)
+                return@launch
+            }
+            val names = DayOfWeek.entries.map { it.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()) }
+            val ticked = BooleanArray(names.size) { it + 1 in chosen }
+            dialog =
+                MaterialAlertDialogBuilder(this@AnkiquestProfileActivity)
+                    .setTitle(R.string.aq_profile_rest_days_title)
+                    .setMultiChoiceItems(names.toTypedArray(), ticked) { list, index, checked ->
+                        if (checked && chosen.size >= MAX_REST_DAYS) {
+                            ticked[index] = false
+                            (list as AlertDialog).listView.setItemChecked(index, false)
+                        } else {
+                            chosen = if (checked) chosen + (index + 1) else chosen - (index + 1)
+                        }
+                    }.setPositiveButton(CommonString.save) { _, _ -> change { Ankiquest.setRestDays(chosen) } }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+        }
+    }
+
     private fun controls(page: AnkiquestBoards.PlayerPage) {
         val p = page.profile
         if (page.own) {
@@ -256,6 +265,7 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                         inverse = { change { Ankiquest.setStreakProtection(enabled) } },
                     )
                 }.isEnabled = !changing
+            views.button(content, getString(R.string.aq_profile_rest_days)) { chooseRestDays() }.isEnabled = !changing
             // Explain protection where it changes; saved freezes and the current status stay visible on Me.
             views.text(content, getString(R.string.ankiquest_streak_protection_summary), small = true)
             return
@@ -319,19 +329,16 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
             }
             AnkiquestSocial.Relation.FRIENDS -> {
                 views.text(content, getString(R.string.aq_profile_friends, p.display), small = true)
-                if (AnkiquestMessages.FEATURE in features) {
-                    views
-                        .button(content, getString(R.string.aq_profile_message), primary = true) { askMessage(p) }
-                        .isEnabled = !changing
-                }
+                views
+                    .button(content, getString(R.string.aq_profile_message), primary = true) { askMessage(p) }
+                    .isEnabled = !changing
             }
         }
         invites(overview, p)
     }
 
     /**
-     * Invitations waiting for the player shown, then Invite to group: sent by the server where it
-     * can ([AnkiquestSocial.InviteMode.DIRECT]), otherwise the group's link through the share sheet.
+     * Invitations waiting for the player shown, then Invite to group, which the server sends.
      */
     private fun invites(
         overview: AnkiquestSocial.Overview,
@@ -341,8 +348,7 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
             views.text(content, getString(R.string.aq_profile_invited, p.display, group.name), small = true)
         }
 
-        val mode = AnkiquestSocial.InviteMode.of(features)
-        val groups = overview.invitable(p.user, mode)
+        val groups = overview.invitable(p.user)
         if (groups.isEmpty()) {
             return
         }
@@ -352,13 +358,10 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                 dialog =
                     AnkiquestGroupInvite.pick(this, groups) { group ->
                         // A group picked after the account changed belongs to the old account.
-                        if (!owns(current)) {
+                        if (!owns(current) || AnkiquestServerUpdate.refuse(this, current)) {
                             return@pick
                         }
-                        when (mode) {
-                            AnkiquestSocial.InviteMode.LINK -> AnkiquestGroupInvite.share(this, current, group)
-                            AnkiquestSocial.InviteMode.DIRECT -> invite(current, group, p)
-                        }
+                        invite(current, group, p)
                     }
             }.isEnabled = !changing
     }
@@ -378,6 +381,9 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
     /** Asks for a message to the friend shown and sends it as the account that asked. */
     private fun askMessage(p: AnkiquestBoards.Profile) {
         val opened = account ?: return
+        if (AnkiquestServerUpdate.refuse(this, opened)) {
+            return
+        }
         val field =
             EditText(this).apply {
                 hint = getString(R.string.ankiquest_reply_hint)
@@ -718,6 +724,9 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
 
         /** How many achievements show before "Show all", unless more are unlocked. */
         private const val ACHIEVEMENTS_SHOWN = 6
+
+        /** The most rest days a week the server takes. */
+        private const val MAX_REST_DAYS = 2
 
         private const val DATE = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH
 

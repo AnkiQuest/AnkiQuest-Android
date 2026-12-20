@@ -26,11 +26,13 @@ import io.mockk.mockkObject
 import io.mockk.verify
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.util.Locale
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -44,6 +46,9 @@ import com.ichi2.anki.common.android.R as CommonR
  */
 @RunWith(AndroidJUnit4::class)
 class AnkiquestMoodTest : RobolectricTest() {
+    @Before
+    fun installCompanions() = AnkiquestTestPacks.installOfficial(targetContext)
+
     private val fixtures =
         JSONObject(
             checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")) { "missing streak moods" }.readText(),
@@ -270,6 +275,13 @@ class AnkiquestMoodTest : RobolectricTest() {
     fun `the shared moods cover every mood`() {
         val covered = cases("moods").map { named<Mood>(it.getJSONObject("expected").getString("mood")) }.toSet()
         assertEquals(Mood.entries.toSet(), covered)
+    }
+
+    @Test
+    fun `a rest day is not a used freeze`() {
+        val rested = JSONArray("""[{"state":"met"},{"state":"skipped","frozen":true},{"state":"none"}]""")
+        assertEquals(0, AnkiquestMood.frozenRun(rested))
+        assertFalse(AnkiquestMood.streakLost(rested))
     }
 
     @Test

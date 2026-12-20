@@ -16,7 +16,7 @@ From the [inclusion policy](https://f-droid.org/docs/Inclusion_Policy/) and the 
 | No Google Play Services, Firebase, Crashlytics or proprietary analytics | None. Analytics (opt-in) and crash reports (ask first) are upstream's, which F-Droid already ships. |
 | A fork has its own application ID, name and icon | `org.ankiquest.ankidroid`, outside AnkiDroid's `com.ichi2.anki` namespace; "AnkiQuest"; the AnkiQuest launcher icon. Visible strings that named AnkiDroid say AnkiQuest (separate PR). |
 | No self-updates without opt-in consent | The GitHub build checks for updates every six hours. The F-Droid build passes `-PankiquestUpdates=none` (#484), which removes the check and the install permission. |
-| Assets built from or fetched by the recipe, freely licensed | The companion pictures come from the AnkiQuest-Art release `ankiquest-art.json` pins: the recipe's prebuild fetches its packs and launcher icons and checks their SHA-256 (see "Companion art"). AnkiQuest-Art's licence, Anki-tan's CC BY-SA 4.0. |
+| Assets freely licensed | The launcher icons' pictures are committed: the Art licence, Anki-tan's CC BY-SA 4.0. The app downloads the companions' pictures at run time. |
 | Anti-features declared | None; see below. |
 
 ## Anti-features
@@ -31,27 +31,13 @@ The recipe declares the anti-features upstream AnkiDroid's `metadata/com.ichi2.a
 
 Revisit this list when a feature sends data to a new service or makes something public by default.
 
-## Companion art
-
-The Android build takes companion pictures from the AnkiQuest-Art release in `ankiquest-art.json`. `AnkiquestArtTask` unpacks `android-drawables.zip` into generated resources and verifies its SHA-256. The recipe also prefetches the companion packs and their index for #493.
-
-F-Droid builds the F-Droid APK like the GitHub full APK, with the art bundled. Its prebuild:
-
-1. lists `packs.json`, every `pack-*.zip` and `android-drawables.zip` with their SHA-256 from `ankiquest-art.json` into `ankiquest-art/SHA256SUMS`;
-2. downloads each from `https://github.com/AnkiQuest/AnkiQuest-Art/releases/download/<tag>/`;
-3. checks them with `sha256sum -c` (a mismatch fails the build) and renames each to its SHA-256.
-
-`-PankiquestArtCache=ankiquest-art` points the build at that folder, so Gradle finds every file and downloads nothing; the "F-Droid APK" step passes the same property. `scanignore` keeps the scanner off the downloaded zips, which hold pictures and JSON only.
-
-A srclib of AnkiQuest-Art at the pinned commit would also work, but the packs are made by AnkiQuest-Art's Rust exporter; building them from source would add Rust and that tool to the recipe for files whose SHA-256 the pin already fixes.
-
 ## Signing
 
 F-Droid either signs its own build, or publishes ours when its rebuild matches ours byte for byte apart from the signature ([reproducible builds](https://f-droid.org/docs/Reproducible_Builds/)). AnkiQuest takes the second route: `Binaries` and `AllowedAPKSigningKeys` are set, so F-Droid installs and GitHub installs carry the same signer.
 
 How a release reaches F-Droid:
 
-1. A `quest-*` tag runs `ankiquest_apk.yml`. Its "F-Droid APK" step builds the universal APK with the recipe's Gradle inputs (`-Pankiquest`, `customName`, `-PankiquestUpdates=none`, the release number, the upstream commit, `SOURCE_DATE_EPOCH` from the commit). The Package and Sign steps check and sign it together with the GitHub APKs, with the AnkiQuest key alone, and "Publish F-Droid APK" uploads it to the `fdroid` release as `AnkiQuest-<versionCode>.apk`. `Binaries` may only use `%v` (versionName, upstream's) and `%c` (versionCode), not the tag number, hence one release holding every version.
+1. A `quest-*` tag runs `publish.yml`. Its "F-Droid APK" step builds the universal APK with the recipe's Gradle inputs (`-Pankiquest`, `customName`, `-PankiquestUpdates=none`, the release number, the upstream commit, `SOURCE_DATE_EPOCH` from the commit). The Package and Sign steps check and sign it together with the GitHub APKs, with the AnkiQuest key alone, and "Publish F-Droid APK" uploads it to the `fdroid` release as `AnkiQuest-<versionCode>.apk`. `Binaries` may only use `%v` (versionName, upstream's) and `%c` (versionCode), not the tag number, hence one release holding every version.
 2. F-Droid builds the same commit from the recipe, copies our signature onto its build (`apksigcopier`) and publishes our APK only if that verifies against `AllowedAPKSigningKeys` (SHA-256 of the AnkiQuest certificate, `CN=AnkiQuest`, as in the repository README).
 
 The F-Droid APK differs from `AnkiQuest.apk` on the release only in having no self-updater. Every APK of `org.ankiquest.ankidroid`, on GitHub and for F-Droid, is signed with the AnkiQuest key alone, with no test key and no rotation lineage, so fdroidserver accepts it (it rejects an APK whose signers differ) and F-Droid and GitHub installs update each other on every supported Android version.
@@ -66,12 +52,11 @@ Signature copying itself works on our APKs: copying quest-23's signature onto th
 
 ## Recipe notes
 
-- `UpdateCheckMode: Tags ^quest-[0-9]+$` with `UpdateCheckData` takes the release number from the tag and the versionName from `AnkiDroid/build.gradle.kts`; `VercodeOperation` turns the number into the version code `ankiquest_apk.yml` gives a release (`50000000 + n * 1000`).
+- `UpdateCheckMode: Tags ^quest-[0-9]+$` with `UpdateCheckData` takes the release number from the tag and the versionName from `AnkiDroid/build.gradle.kts`; `VercodeOperation` turns the number into the version code `publish.yml` gives a release (`50000000 + n * 1000`).
 - The F-Droid bot writes new builds with a commit hash, so the prebuild reads the release number with `git describe`.
 - The upstream commit in the debug info needs a fetch of AnkiDroid's `main` during prebuild.
 - The universal APK is the output; F-Droid removes our `signingConfig` before building.
-- The recipe's Gradle inputs and the "F-Droid APK" step must stay the same; `.github/tests/fdroid.test.cjs` compares them, and the `Binaries` file name with the uploaded one.
-- `fdroid.test.cjs` checks that the art prefetch reads the required assets and checksums from `ankiquest-art.json`. Recheck the recipe's inputs when #493 starts using the companion packs.
+- The recipe's Gradle inputs and the "F-Droid APK" step must stay the same; `.github/tests/fdroid.test.ts` compares them, and the `Binaries` file name with the uploaded one.
 
 ## Submitting
 

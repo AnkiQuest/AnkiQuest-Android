@@ -42,7 +42,6 @@ class AnkiquestLeaderboardScopesScreenshotTest : ScreenshotTest() {
         mockkObject(AnkiquestHomeData, AnkiquestSocial, AnkiquestBoards, AnkiquestAvatars, AnkiquestGlobalHides, HomeAccount.Companion)
         every { HomeAccount.current(any()) } returns identity
         coEvery { AnkiquestSocial.overview(any()) } returns overview
-        coEvery { AnkiquestBoards.hasScopes(any()) } returns true
         coEvery { AnkiquestGlobalHides.load(any()) } returns emptyList()
         val board =
             AnkiquestBoards.parseLeaderboard(

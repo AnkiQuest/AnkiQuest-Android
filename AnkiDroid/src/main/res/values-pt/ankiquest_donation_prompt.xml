@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_donation_title">Doar os teus dados de revisões para melhorar o agendamento?</string>
+    <string name="aq_donation_yes">Sim</string>
+    <string name="aq_donation_no">Não</string>
+    <string name="aq_donation_dont_ask_again">Não voltar a perguntar</string>
+    <string name="aq_donation_setting">Doar dados de revisões</string>
+    <string name="aq_donation_setting_summary">Enviar o histórico de revisões deste dispositivo para melhorar o agendamento</string>
+    <string name="aq_donation_setting_unavailable">Esta versão do Anki não consegue criar a exportação da doação</string>
+    <string name="aq_donation_body">Podes doar o teu histórico de revisões e os teus dados de agendamento para melhorar o agendamento. Não é enviado texto de cards. Os dados vão para o servidor do AnkiQuest e para a campanha de doações RWKV de Jonathan Schoreels, e são publicados para que qualquer pessoa os possa usar. Podes parar de doar em qualquer momento nas configurações; cópias já publicadas não podem ser retiradas.</string>
+</resources>

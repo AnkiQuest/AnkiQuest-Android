@@ -14,7 +14,6 @@ import org.json.JSONObject
  * Each mood is an [AnkiquestPose], which the app draws as the chosen companion.
  */
 object AnkiquestMood {
-    private const val MINUTE_MS = 60_000L
     private const val PERCENT = 100L
 
     /** The server's day verdicts (`streak_state`) a kept profile names. */
@@ -548,8 +547,8 @@ object AnkiquestMood {
     }
 
     /**
-     * The frozen days in a row ending yesterday in a profile's [heatmap], whose last cell is today.
-     * Skipped days count as frozen, as the server's `frozen` flag says.
+     * The days a freeze covered in a row ending yesterday in a profile's [heatmap], whose last cell
+     * is today. A skipped day, such as a rest day, keeps the streak without a freeze.
      */
     fun frozenRun(heatmap: JSONArray?): Int {
         if (heatmap == null) {
@@ -557,7 +556,8 @@ object AnkiquestMood {
         }
         var days = 0
         for (index in heatmap.length() - 2 downTo 0) {
-            if (heatmap.optJSONObject(index)?.optBoolean("frozen") != true) {
+            val cell = heatmap.optJSONObject(index)
+            if (cell?.optBoolean("frozen") != true || cell.optString("state") == "skipped") {
                 break
             }
             days++

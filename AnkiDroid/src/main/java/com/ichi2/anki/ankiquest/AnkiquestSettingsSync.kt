@@ -22,14 +22,12 @@ import org.json.JSONObject
 import timber.log.Timber
 
 /**
- * Player preferences kept the same on every device through `/api/settings/{user}`, on servers that
- * list [FEATURE]. The keys and the merge cases are `tests/fixtures/synced_settings.json` in
- * AnkiQuest-Server, shared with the desktop add-on. Each synced preference remembers when it last
- * changed on this phone, and the newer side wins, key by key.
+ * Player preferences kept the same on every device through `/api/settings/{user}`. The keys and
+ * the merge cases are `tests/fixtures/synced_settings.json` in AnkiQuest-Server, shared with the
+ * desktop add-on. Each synced preference remembers when it last changed on this phone, and the
+ * newer side wins, key by key.
  */
 internal object AnkiquestSettingsSync {
-    private const val FEATURE = "settings_sync"
-
     /** This device's switch; never synced. */
     const val PREF_SWITCH = "ankiquestSyncSettings"
 
@@ -79,8 +77,6 @@ internal object AnkiquestSettingsSync {
         val default: Any,
         private val storage: Storage,
         private val range: IntRange? = null,
-        /** The server feature this key needs besides settings sync, if any. */
-        val feature: String? = null,
     ) {
         NOTIFY_RANK("notify_rank", AnkiquestNotifier.PREF_RANK, true, Storage.BOOLEAN),
         STREAK_WARNING_HOURS(
@@ -100,15 +96,19 @@ internal object AnkiquestSettingsSync {
             AnkiquestCountdowns.PREF_COUNTDOWNS,
             AnkiquestCountdowns.Countdowns.EMPTY,
             Storage.COUNTDOWNS,
-            feature = AnkiquestCountdowns.FEATURE,
         ),
         OPTIMIZE_REMINDER(
             "optimize_reminder",
             AnkiquestOptimizeReminder.PREF_STATE,
-            AnkiquestOptimizeReminder.State.On,
+            AnkiquestOptimizeRule.State.On,
             Storage.OPTIMIZE_REMINDER,
         ),
-        DONATION_PROMPT("donation_prompt", "ankiquestDonationPrompt", DonationPrompt.Unasked, Storage.DONATION_PROMPT),
+        DONATION_PROMPT(
+            "donation_prompt",
+            AnkiquestDonationPrompt.PREF_PROMPT,
+            AnkiquestDonationRule.Prompt.Unasked,
+            Storage.DONATION_PROMPT,
+        ),
         ;
 
         /** Whether this app can use [value] for this setting. */
@@ -117,8 +117,8 @@ internal object AnkiquestSettingsSync {
                 Storage.BOOLEAN -> value is Boolean
                 Storage.NUMBER_TEXT -> value is Int && range?.contains(value) != false
                 Storage.COUNTDOWNS -> value is AnkiquestCountdowns.Countdowns
-                Storage.OPTIMIZE_REMINDER -> value is AnkiquestOptimizeReminder.State
-                Storage.DONATION_PROMPT -> value is DonationPrompt
+                Storage.OPTIMIZE_REMINDER -> value is AnkiquestOptimizeRule.State
+                Storage.DONATION_PROMPT -> value is AnkiquestDonationRule.Prompt
             }
 
         /** [raw] from JSON as this app keeps it; a value it cannot use stays as it is, so [usable] refuses it. */
@@ -126,7 +126,7 @@ internal object AnkiquestSettingsSync {
             when (storage) {
                 Storage.COUNTDOWNS -> AnkiquestCountdowns.parse(raw) ?: raw
                 Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.parse(raw) ?: raw
-                Storage.DONATION_PROMPT -> DonationPrompt.parse(raw) ?: raw
+                Storage.DONATION_PROMPT -> AnkiquestDonationPrompt.parsePrompt(raw) ?: raw
                 Storage.BOOLEAN, Storage.NUMBER_TEXT -> raw
             }
 
@@ -134,8 +134,8 @@ internal object AnkiquestSettingsSync {
         fun encode(value: Any): Any =
             when (storage) {
                 Storage.COUNTDOWNS -> (value as AnkiquestCountdowns.Countdowns).toJson()
-                Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.encode(value as AnkiquestOptimizeReminder.State)
-                Storage.DONATION_PROMPT -> (value as DonationPrompt).toJson()
+                Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.encode(value as AnkiquestOptimizeRule.State)
+                Storage.DONATION_PROMPT -> AnkiquestDonationPrompt.encodePrompt(value as AnkiquestDonationRule.Prompt)
                 Storage.BOOLEAN, Storage.NUMBER_TEXT -> value
             }
 
@@ -148,7 +148,7 @@ internal object AnkiquestSettingsSync {
                         Storage.NUMBER_TEXT -> prefs.getString(pref, null)?.toIntOrNull() ?: default
                         Storage.COUNTDOWNS -> AnkiquestCountdowns.read(prefs)
                         Storage.OPTIMIZE_REMINDER -> AnkiquestOptimizeReminder.state(prefs)
-                        Storage.DONATION_PROMPT -> DonationPrompt.parse(json(prefs, pref)) ?: default
+                        Storage.DONATION_PROMPT -> AnkiquestDonationPrompt.prompt(prefs)
                     }
                 } catch (_: ClassCastException) {
                     default
@@ -186,7 +186,7 @@ internal object AnkiquestSettingsSync {
 
     /** What starts a sync. */
     enum class Trigger {
-        /** The app started; asks the server for its features when they are old. */
+        /** The app started. */
         START,
 
         /** The regular poll, after sign-in too; skipped when one ran for this account within [POLL_INTERVAL_MS]. */
@@ -500,14 +500,14 @@ internal object AnkiquestSettingsSync {
             Gate.SWITCHED_OFF -> return ready()
             Gate.ACCOUNT_CHANGED -> return
         }
-        if (!supported(account, trigger) || throttled(account, trigger)) {
+        // An outdated server may not keep settings; the player is told to update it elsewhere.
+        if (AnkiquestCapabilities.support(account) == AnkiquestCapabilities.Support.OUTDATED || throttled(account, trigger)) {
             return
         }
         last = account.scope to TimeManager.time.intTimeMS()
 
         // Merge every key this server keeps against what it has.
-        val features = AnkiquestCapabilities.features(account)
-        val synced = Setting.entries.filter { it.feature == null || it.feature in features }
+        val synced = Setting.entries
         val start = locals(account) ?: return
         val remote = read(account) ?: return
         val merged =
@@ -530,16 +530,6 @@ internal object AnkiquestSettingsSync {
         }
         settle(context, account, start, merged, stamps)
     }
-
-    /** Whether [account]'s server syncs settings; a change does not wait for the server to say so. */
-    private suspend fun supported(
-        account: HomeAccount,
-        trigger: Trigger,
-    ): Boolean =
-        when (trigger) {
-            Trigger.CHANGE -> AnkiquestCapabilities.has(account, FEATURE)
-            Trigger.START, Trigger.POLL -> FEATURE in AnkiquestCapabilities.current(account)
-        }
 
     private fun throttled(
         account: HomeAccount,
@@ -764,40 +754,5 @@ internal object AnkiquestSettingsSync {
             result.put(setting.key, JSONObject().put("value", setting.encode(local.value)).put("at", local.changedAt))
         }
         return result.toString()
-    }
-}
-
-/** Server `DonationPrompt`, the account's preference for when to ask about donating study data. */
-private sealed interface DonationPrompt {
-    data object Unasked : DonationPrompt
-
-    data object NeverAsk : DonationPrompt
-
-    data class AskLater(
-        val untilMs: Long,
-    ) : DonationPrompt
-
-    fun toJson(): JSONObject =
-        when (this) {
-            Unasked -> JSONObject().put("kind", "unasked")
-            NeverAsk -> JSONObject().put("kind", "never_ask")
-            is AskLater -> JSONObject().put("kind", "ask_later").put("until_ms", untilMs)
-        }
-
-    companion object {
-        fun parse(raw: Any?): DonationPrompt? {
-            val json = raw as? JSONObject ?: return null
-            val kind = json.opt("kind") as? String ?: return null
-            return when (kind) {
-                "unasked" -> Unasked.takeIf { json.length() == 1 }
-                "never_ask" -> NeverAsk.takeIf { json.length() == 1 }
-                "ask_later" -> {
-                    val until = json.opt("until_ms")
-                    val milliseconds = (until as? Long) ?: (until as? Int)?.toLong() ?: return null
-                    AskLater(milliseconds).takeIf { json.length() == 2 && milliseconds >= 0 }
-                }
-                else -> null
-            }
-        }
     }
 }

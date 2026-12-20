@@ -9,6 +9,7 @@ import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestAki.Message
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -21,6 +22,14 @@ import kotlin.test.assertTrue
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33])
 class AnkiquestAkiTest : RobolectricTest() {
+    /** `streak_moods.json` from server master, the cases the desktop add-on also tests. */
+    private val moods by lazy {
+        JSONObject(checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")) { "missing streak moods" }.readText())
+    }
+
+    @Before
+    fun installCompanions() = AnkiquestTestPacks.installOfficial(targetContext)
+
     private fun profile(
         state: String,
         reviews: Int,
@@ -193,11 +202,7 @@ class AnkiquestAkiTest : RobolectricTest() {
     fun `the home companion follows every shared streak mood`() {
         // The Home card and the widget show the same mood for the same day (#309), using the
         // cases in streak_moods.json that the desktop add-on also tests.
-        val fixtures =
-            JSONObject(
-                checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")) { "missing streak moods" }.readText(),
-            )
-        val cases = fixtures.getJSONArray("moods").objects()
+        val cases = moods.getJSONArray("moods").objects()
         val now = 0L
         var checked = 0
         for (case in cases) {
@@ -217,15 +222,38 @@ class AnkiquestAkiTest : RobolectricTest() {
     }
 
     @Test
-    fun `every bundled companion draws every streak mood`() {
-        // Regression: Ankilope studied on a day a freeze kept; each companion's pack draws each mood.
+    fun `the home card line follows every shared mood message`() {
+        // The Today/Home line for a mood, against the messages cases in streak_moods.json.
+        // The fixture uses the add-on's names; Android uses the same kinds with different labels.
+        val cases = moods.getJSONArray("messages").objects()
+        check(cases.isNotEmpty())
+        for (case in cases) {
+            val name = case.getString("name")
+            val mood = enumValueOf<AnkiquestMood.Mood>(case.getString("mood").uppercase())
+            val dues = case.getJSONArray("decks_due")
+            val decks = (0 until dues.length()).map { index -> HomeDeck(index + 1L, "Deck ${index + 1}", 0, 0, dues.getInt(index)) }
+            val local = HomeLocal(decks, decks.firstOrNull()?.id ?: 0)
+            val day =
+                AnkiquestDay.Verdict(
+                    met = case.getInt("reviews") > 0,
+                    streakState = null,
+                    streak = case.getInt("streak"),
+                    reviews = case.getInt("reviews"),
+                    timeMs = 0,
+                    streakMinutes = 0,
+                    unsent = 0,
+                    confirmed = false,
+                )
+            assertEquals(case.getInt("focus_due"), local.focus?.due ?: 0, name)
+            assertEquals(case.getString("expected"), message(mood, local, day).name.lowercase(), name)
+        }
+    }
+
+    @Test
+    fun `every companion draws every streak mood`() {
+        // Regression: Ankilope studied on a day a freeze kept; a pack with only the core poses draws each mood.
         val companions = AnkiquestPacks.library(targetContext).companions()
-        val bundled =
-            targetContext.assets
-                .list(AnkiquestPackFixture.ASSETS)
-                .orEmpty()
-                .toList()
-        assertTrue(companions.isNotEmpty(), "the build bundles the pinned packs; assets hold $bundled")
+        assertTrue(companions.isNotEmpty())
         for (pack in companions) {
             val choice = AnkiquestCompanion.Choice(pack.info.id)
             for (mood in AnkiquestMood.Mood.entries) {
@@ -305,11 +333,7 @@ class AnkiquestAkiTest : RobolectricTest() {
         chooseCompanion(AnkiquestCompanion.Choice.AKI)
         val prefs = AnkiDroidApp.sharedPrefs()
         val account = assertNotNull(HomeAccount.current(prefs))
-        val fixture =
-            JSONObject(
-                checkNotNull(javaClass.classLoader?.getResource("ankiquest/streak_moods.json")).readText(),
-            )
-        val cases = fixture.getJSONObject("freeze_used").getJSONArray("cases").objects()
+        val cases = moods.getJSONObject("freeze_used").getJSONArray("cases").objects()
         for ((index, case) in cases.withIndex()) {
             val end = (index + 1L) * DAY_MS
             val now = end - 1
