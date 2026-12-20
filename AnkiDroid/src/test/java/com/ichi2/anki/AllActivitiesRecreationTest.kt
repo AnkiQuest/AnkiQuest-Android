@@ -8,6 +8,7 @@ import androidx.core.content.edit
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider
 import com.ichi2.anki.account.AccountActivity
+import com.ichi2.anki.ankiquest.AnkiquestApkHandoffActivity
 import com.ichi2.anki.ankiquest.AnkiquestGalleryActivity
 import com.ichi2.anki.ankiquest.AnkiquestShareActivity
 import com.ichi2.anki.ankiquest.AnkiquestWidgetConfig
@@ -161,6 +162,8 @@ class AllActivitiesRecreationTest : RobolectricTest() {
          */
         private val finishesDuringStartup =
             listOf(
+                // Notification handoff is a no-display trampoline and always finishes in onCreate.
+                AnkiquestApkHandoffActivity::class.java,
                 AnkiquestShareActivity::class.java,
                 AnkiquestGalleryActivity::class.java,
                 AnkiquestWidgetConfig::class.java,

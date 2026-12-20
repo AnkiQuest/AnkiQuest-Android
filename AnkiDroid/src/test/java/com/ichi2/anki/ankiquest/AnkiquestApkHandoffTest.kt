@@ -12,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.notifications.NotificationId
 import com.ichi2.anki.setupNotificationChannels
@@ -123,7 +124,10 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
         AnkiquestApkHandoff.keep(targetContext, apk, NAME, READY) { taken++ }
 
         val target = shadowOf(requireNotNull(notification()?.contentIntent)).savedIntent
-        Robolectric.buildActivity(AnkiquestApkHandoffActivity::class.java, target).create()
+        val controller = Robolectric.buildActivity(AnkiquestApkHandoffActivity::class.java, target)
+        saveControllerForCleanup(controller)
+        controller.create()
+        assertTrue(controller.get().isFinishing)
 
         val opened = application.nextStartedActivity
         assertEquals(apkUri(), opened?.data)
@@ -141,7 +145,25 @@ class AnkiquestApkHandoffTest : RobolectricTest() {
         val target =
             Intent(targetContext, AnkiquestApkHandoffActivity::class.java)
                 .setDataAndType("content://other.provider/test.apk".toUri(), APK_MIME)
-        Robolectric.buildActivity(AnkiquestApkHandoffActivity::class.java, target).create()
+        val controller = Robolectric.buildActivity(AnkiquestApkHandoffActivity::class.java, target)
+        saveControllerForCleanup(controller)
+        controller.create()
+        assertTrue(controller.get().isFinishing)
+        assertNull(application.nextStartedActivity)
+    }
+
+    @Test
+    fun `a notification does not dispatch during backup recovery`() {
+        val target =
+            Intent(targetContext, AnkiquestApkHandoffActivity::class.java)
+                .setDataAndType(apkUri(), APK_MIME)
+        AnkiDroidApp.simulateRestoreFromBackup()
+
+        val controller = Robolectric.buildActivity(AnkiquestApkHandoffActivity::class.java, target)
+        saveControllerForCleanup(controller)
+        controller.create()
+
+        assertTrue(controller.get().isFinishing)
         assertNull(application.nextStartedActivity)
     }
 
