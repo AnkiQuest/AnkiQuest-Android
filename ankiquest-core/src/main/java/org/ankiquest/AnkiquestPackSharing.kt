@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package com.ichi2.anki.ankiquest
+package org.ankiquest
 
 import android.content.Context
 import okhttp3.MediaType.Companion.toMediaType
