@@ -304,8 +304,8 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
         mockkObject(Ankiquest)
         try {
             val next = identity.copy(user = "ana", token = "new-token")
-            coEvery { Ankiquest.restDays() } returns setOf(6, 7)
-            coEvery { Ankiquest.setRestDays(any()) } returns setOf(6, 7)
+            coEvery { Ankiquest.restDays(identity) } returns setOf(6, 7)
+            coEvery { Ankiquest.setRestDays(any(), any()) } returns setOf(6, 7)
             coEvery { AnkiquestBoards.player(next, next.user) } returns
                 own.copy(profile = profile.copy(user = next.user, display = "Ana"))
             val controller =
@@ -329,7 +329,7 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
 
             dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
             advanceRobolectricLooper()
-            coVerify(exactly = 0) { Ankiquest.setRestDays(any()) }
+            coVerify(exactly = 0) { Ankiquest.setRestDays(any(), any()) }
         } finally {
             unmockkObject(Ankiquest)
         }
@@ -471,7 +471,7 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
                 coEvery { AnkiquestBoards.player(identity, "hill") } answers {
                     own.copy(profile = profile.copy(freezesEnabled = enabled))
                 }
-                coEvery { Ankiquest.setStreakProtection(any()) } answers {
+                coEvery { Ankiquest.setStreakProtection(any(), identity) } answers {
                     enabled = firstArg()
                     changes.add(enabled)
                     enabled
@@ -499,12 +499,12 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
     fun `a failed protection change keeps the setting and offers no Undo`() {
         mockkObject(Ankiquest)
         try {
-            coEvery { Ankiquest.setStreakProtection(false) } throws IOException("offline")
+            coEvery { Ankiquest.setStreakProtection(false, identity) } throws IOException("offline")
             val screen = launch()
             advanceRobolectricLooper()
             screen.views<TextView>().first { it.text == screen.getString(R.string.aq_profile_freezes_pause) }.performClick()
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
-            coVerify(exactly = 1) { Ankiquest.setStreakProtection(false) }
+            coVerify(exactly = 1) { Ankiquest.setStreakProtection(false, identity) }
             assertNull(screen.findViewById<View>(com.google.android.material.R.id.snackbar_action))
             assertTrue(screen.hasText(screen.getString(R.string.aq_profile_freezes_ready)))
             assertFalse(ShadowDialog.getLatestDialog()?.isShowing == true)
