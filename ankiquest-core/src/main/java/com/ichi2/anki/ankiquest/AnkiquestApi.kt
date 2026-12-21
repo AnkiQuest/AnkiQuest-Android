@@ -2,6 +2,7 @@
 
 package com.ichi2.anki.ankiquest
 
+import com.ichi2.anki.ankiquest.core.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -18,6 +19,7 @@ import org.json.JSONObject
 import timber.log.Timber
 import java.io.IOException
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
+import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
 /**
@@ -95,6 +97,16 @@ object AnkiquestApi {
                 val request = chain.request()
                 if (!AnkiquestHosts.secure(request.url)) {
                     throw AnkiquestAccount.InsecureServer()
+                }
+                chain.proceed(request)
+            }.addNetworkInterceptor { chain ->
+                // A loopback URL must not send cleartext credentials through an HTTP proxy.
+                val request = chain.request()
+                if (BuildConfig.STORE_TRANSPORT && !request.url.isHttps) {
+                    val route = chain.connection()?.route() ?: throw AnkiquestAccount.InsecureServer()
+                    if (route.proxy.type() != Proxy.Type.DIRECT || route.socketAddress.address?.isLoopbackAddress != true) {
+                        throw AnkiquestAccount.InsecureServer()
+                    }
                 }
                 chain.proceed(request)
             }.build()
@@ -269,11 +281,19 @@ object AnkiquestApi {
 
 /** Which servers credentials may be sent to. Kept apart from [AnkiquestApi] so checking an address builds no HTTP client. */
 object AnkiquestHosts {
-    /**
-     * Whether a token or password may be sent to [url]: over https, or over plain http only to this
-     * device, the local network or the emulator's host, where it does not cross the internet unencrypted.
-     */
-    fun secure(url: HttpUrl): Boolean = url.isHttps || local(url.host)
+    fun secure(url: HttpUrl): Boolean = secure(url, BuildConfig.STORE_TRANSPORT)
+
+    /** Store builds allow cleartext only to a literal loopback address, without relying on DNS. */
+    internal fun secure(
+        url: HttpUrl,
+        storeBuild: Boolean,
+    ): Boolean {
+        if (url.isHttps) return true
+        if (!storeBuild) return local(url.host)
+        val host = url.host
+        if (host == "::1") return true
+        return ipv4(host)?.first == 127 && host.split('.').none { it.length > 1 && it.startsWith('0') }
+    }
 
     /** Whether [server], a typed server address, is a valid address that [secure] refuses. */
     fun insecure(server: String): Boolean {

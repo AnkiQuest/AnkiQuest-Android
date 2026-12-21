@@ -74,7 +74,9 @@ class DeveloperOptionsFragment : SettingsFragment() {
             throw RuntimeException("This is a test crash")
         }
         // Make it possible to test analytics
-        requirePreference<Preference>(R.string.pref_analytics_debug_key).setOnPreferenceClickListener {
+        val analytics = requirePreference<Preference>(R.string.pref_analytics_debug_key)
+        analytics.isVisible = BuildConfig.USAGE_ANALYTICS_AVAILABLE
+        analytics.setOnPreferenceClickListener {
             if (AnkiDroidUsageAnalytics.isEnabled) {
                 showSnackbar("Analytics set to dev mode")
             } else {

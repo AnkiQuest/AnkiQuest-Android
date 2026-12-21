@@ -38,6 +38,10 @@ class DeckPickerAnalyticsDialogTest : RobolectricTest() {
     @Test
     fun `startup preserves the restored analytics dialog and its selection`() {
         val controller = startActivityControllerNormallyOpenCollectionWithIntent(DeckPicker::class.java, Intent())
+        if (!BuildConfig.USAGE_ANALYTICS_AVAILABLE) {
+            assertTrue(controller.get().supportFragmentManager.fragments.none { it is DeckPickerAnalyticsOptInDialog })
+            return
+        }
         val original = controller.get().analyticsDialog()
         original.getCheckBoxPrompt().isChecked = true
 

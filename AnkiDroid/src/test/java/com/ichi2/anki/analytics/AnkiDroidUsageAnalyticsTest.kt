@@ -5,6 +5,7 @@ package com.ichi2.anki.analytics
 
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.EmptyApplicationCategory
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
@@ -48,6 +49,20 @@ class AnkiDroidUsageAnalyticsTest : RobolectricTest() {
 
     @Test
     fun `a preference write from elsewhere rebuilds the client`() {
+        if (!BuildConfig.USAGE_ANALYTICS_AVAILABLE) {
+            val prefs = getPreferences()
+            try {
+                prefs.edit(commit = true) { putBoolean(AnkiDroidUsageAnalytics.PREF_ANALYTICS_OPTIN, true) }
+                AnkiDroidUsageAnalytics.initialize(targetContext)
+                AnkiDroidUsageAnalytics.isEnabled = true
+                AnkiDroidUsageAnalytics.setDevMode(targetContext)
+                assertThat(AnkiDroidUsageAnalytics.isEnabled, equalTo(false))
+                assertThat(AnkiDroidUsageAnalytics.reportablePreferences.isEmpty(), equalTo(true))
+            } finally {
+                prefs.edit(commit = true) { remove(AnkiDroidUsageAnalytics.PREF_ANALYTICS_OPTIN) }
+            }
+            return
+        }
         withStubbedRebuild {
             getPreferences().edit(commit = true) { putBoolean(AnkiDroidUsageAnalytics.PREF_ANALYTICS_OPTIN, true) }
 
@@ -77,6 +92,11 @@ class AnkiDroidUsageAnalyticsTest : RobolectricTest() {
             try {
                 AnkiDroidUsageAnalytics.initialize(targetContext)
                 val analytics = Thread.getDefaultUncaughtExceptionHandler()
+                if (!BuildConfig.USAGE_ANALYTICS_AVAILABLE) {
+                    AnkiDroidUsageAnalytics.rebuild(targetContext)
+                    assertThat(Thread.getDefaultUncaughtExceptionHandler(), sameInstance(base))
+                    return@runTest
+                }
                 assertThat(analytics, instanceOf(AnalyticsExceptionHandler::class.java))
                 // stand in for ThrowableFilterService, which chains itself above us
                 val filter = PassThroughHandler(analytics)
