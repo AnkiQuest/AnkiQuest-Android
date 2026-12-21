@@ -326,7 +326,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
     }
 
     private fun showPrompt(host: DeckPicker): AlertDialog {
-        AnkiquestDonationPromptDialog().showNow(host.supportFragmentManager, "donation")
+        AnkiquestDonationPromptDialog.forOwner(AnkiquestSettingsSync.ownerOf()).showNow(host.supportFragmentManager, "donation")
         return host.supportFragmentManager.fragments
             .filterIsInstance<AnkiquestDonationPromptDialog>()
             .single()
