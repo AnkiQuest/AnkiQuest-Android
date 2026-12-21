@@ -226,7 +226,7 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         val current = account ?: return
         lifecycleScope.launch {
             var chosen = emptySet<Int>()
-            val problem = boardAttempt { chosen = Ankiquest.restDays() }
+            val problem = boardAttempt { chosen = Ankiquest.restDays(current) }
             if (!owns(current)) return@launch
             if (problem != null) {
                 showThemedToast(this@AnkiquestProfileActivity, getString(problem), shortLength = false)
@@ -244,8 +244,9 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                         } else {
                             chosen = if (checked) chosen + (index + 1) else chosen - (index + 1)
                         }
-                    }.setPositiveButton(CommonString.save) { _, _ -> change { Ankiquest.setRestDays(chosen) } }
-                    .setNegativeButton(android.R.string.cancel, null)
+                    }.setPositiveButton(CommonString.save) { _, _ ->
+                        change(current) { Ankiquest.setRestDays(chosen, it) }
+                    }.setNegativeButton(android.R.string.cancel, null)
                     .show()
         }
     }
@@ -261,8 +262,8 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                     undo.apply(
                         current,
                         getString(if (enabled) R.string.aq_profile_freezes_paused else R.string.aq_profile_freezes_ready),
-                        perform = { done -> change(after = done) { Ankiquest.setStreakProtection(!enabled) } },
-                        inverse = { change { Ankiquest.setStreakProtection(enabled) } },
+                        perform = { done -> change(current, after = done) { Ankiquest.setStreakProtection(!enabled, it) } },
+                        inverse = { change(current) { Ankiquest.setStreakProtection(enabled, it) } },
                     )
                 }.isEnabled = !changing
             views.button(content, getString(R.string.aq_profile_rest_days)) { chooseRestDays() }.isEnabled = !changing
