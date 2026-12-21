@@ -5,48 +5,52 @@ package com.ichi2.anki.ankiquest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
-import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.button.MaterialButton
 import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.AnkiquestEcosystem.App
+import com.ichi2.anki.ankiquest.AnkiquestEcosystem.Nightly
+import com.ichi2.anki.ankiquest.AnkiquestEcosystem.Row
+import com.ichi2.anki.ankiquest.AnkiquestEcosystem.State
+import com.ichi2.anki.ankiquest.AnkiquestEcosystemScreen.Action
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.Call
-import okhttp3.Request
 import timber.log.Timber
-import java.io.File
-import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
+import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
- * The companion apps: every adopted app in one list, offered the latest nightly of its
- * repository. GitHub builds use the package installer. Other builds open the release page.
+ * The companion apps: every adopted app in one list of cards, each with what it is for,
+ * where it comes from and whether the installed build is the latest nightly. The page checks
+ * on open; installs run in [AnkiquestEcosystemInstalls], which keeps a download alive after the
+ * page closes. Builds without the GitHub updater offer the releases pages instead.
  */
 class AnkiquestEcosystemActivity : AnkiActivity(R.layout.activity_ankiquest_ecosystem) {
     private lateinit var list: LinearLayout
-    private var installation: Job? = null
-    private var downloadCall: Call? = null
-
-    /** One row per app, refreshed on every resume so an install shows up once it is done. */
-    private var rows: List<AnkiquestEcosystemScreen.Row> = emptyList()
-
-    /** Metadata for the last nightly offered for each app. */
-    private val nightlies = mutableMapOf<String, AnkiquestEcosystem.Nightly?>()
+    private lateinit var intro: View
+    private lateinit var summary: TextView
+    private val rows = LinkedHashMap<String, Row>()
+    private val cards = mutableMapOf<String, View>()
+    private var round: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (showedActivityFailedScreen(savedInstanceState)) {
@@ -56,6 +60,7 @@ class AnkiquestEcosystemActivity : AnkiActivity(R.layout.activity_ankiquest_ecos
 
         findViewById<TextView>(R.id.aq_ecosystem_title).let { ViewCompat.setAccessibilityHeading(it, true) }
         findViewById<ImageButton>(R.id.aq_ecosystem_back).setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        findViewById<ImageButton>(R.id.aq_ecosystem_refresh).setOnClickListener { check(force = true) }
         val root = findViewById<View>(R.id.aq_ecosystem_root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -63,186 +68,248 @@ class AnkiquestEcosystemActivity : AnkiActivity(R.layout.activity_ankiquest_ecos
             insets
         }
         list = findViewById(R.id.aq_ecosystem_list)
-    }
-
-    override fun onDestroy() {
-        cancelInstall()
-        super.onDestroy()
-    }
-
-    private fun cancelInstall() {
-        installation?.cancel()
-        downloadCall?.cancel()
+        intro = findViewById(R.id.aq_ecosystem_intro_card)
+        summary = findViewById(R.id.aq_ecosystem_summary)
     }
 
     override fun onResume() {
         super.onResume()
-        render()
+        // Only the first open builds the cards; later resumes keep what each row says and
+        // let the round below answer for itself, so a known state never flashes to Checking.
+        if (cards.isEmpty()) {
+            open()
+        }
+        check(force = false)
     }
 
-    private fun render() {
-        list.removeAllViews()
-        rows = AnkiquestEcosystem.apps().map { AnkiquestEcosystemScreen.Row(it, AnkiquestEcosystemScreen.installed(this, it)) }
-        for (row in rows) {
-            list.addView(rowView(row))
+    /** Every card at once, from what is installed right now; the round's answers replace them in place. */
+    private fun open() {
+        for (app in AnkiquestEcosystem.apps()) {
+            val state =
+                AnkiquestEcosystemInstalls.installed(this, app)?.let { State.Checking(it) }
+                    ?: State.NotInstalled(AnkiquestEcosystemInstalls.cachedNightly(app))
+            rows[app.id] = Row(app, state)
+            cards[app.id] = card(rows[app.id]!!)
         }
+        order()
     }
 
-    private fun rowView(row: AnkiquestEcosystemScreen.Row): View {
-        val context = this
-        val column =
-            LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(8), 0, dp(8))
-            }
-        column.addView(
-            TextView(context).apply {
-                text = AnkiquestEcosystemScreen.displayName(row.app)
-                textSize = 16f
-                setTextColor(getColor(AnkiquestR.color.aq_home_text))
-            },
-        )
-        column.addView(
-            TextView(context).apply {
-                text = summary(row)
-                textSize = 14f
-                setTextColor(getColor(AnkiquestR.color.aq_home_muted))
-            },
-        )
-        column.addView(
-            MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                setText(AnkiquestEcosystemScreen.actionLabel(row))
-                minimumHeight = dp(48)
-                setOnClickListener { install(row) }
-            },
-        )
-        return column
-    }
-
-    /** What the row says under the app's name: whether it is installed, and which nightly is offered. */
-    private fun summary(row: AnkiquestEcosystemScreen.Row): String {
-        val nightly = nightlies[row.app.id]
-        return when {
-            nightly == null ->
-                getString(
-                    if (row.installed) R.string.ankiquest_ecosystem_installed else R.string.ankiquest_ecosystem_not_installed,
-                )
-            else -> getString(R.string.ankiquest_ecosystem_nightly, nightly.commit ?: row.app.id, nightly.builtAt ?: "")
-        }
-    }
-
-    /**
-     * Offers the newest nightly: reads the release, downloads its APK and hands it to the
-     * package installer. Any step that fails points to the releases page instead.
-     */
-    private fun install(row: AnkiquestEcosystemScreen.Row) {
-        val name = AnkiquestEcosystemScreen.displayName(row.app)
-        if (installation?.isCompleted == false) {
-            return
-        }
-        if (AnkiquestUpdater.source() != AnkiquestUpdater.Source.GITHUB) {
-            openReleases(row)
-            return
-        }
-        installation =
+    /** Reads each app's nightly; a manual refresh spends the requests, a resume does not. */
+    private fun check(force: Boolean) {
+        round?.cancel()
+        round =
             lifecycleScope.launch {
-                val dialog =
-                    AlertDialog
-                        .Builder(this@AnkiquestEcosystemActivity)
-                        .setMessage(getString(R.string.ankiquest_ecosystem_downloading, name))
-                        .setNegativeButton(android.R.string.cancel) { _, _ -> cancelInstall() }
-                        .setOnCancelListener { cancelInstall() }
-                        .show()
-                try {
-                    val nightly = AnkiquestEcosystemScreen.fetchNightly(row.app) ?: return@launch offerReleases(row, name)
-                    nightlies[row.app.id] = nightly
-                    val call = AnkiquestHttp.client.newCall(Request.Builder().url(nightly.apkUrl).build())
-                    downloadCall = call
-                    val file = withContext(Dispatchers.IO) { download(call, nightly, row.app) }
-                    val uri =
-                        FileProvider.getUriForFile(
-                            this@AnkiquestEcosystemActivity,
-                            AnkiquestGallery.authority(this@AnkiquestEcosystemActivity),
-                            file,
-                        )
-                    startActivity(
-                        Intent(Intent.ACTION_VIEW)
-                            .setDataAndType(uri, "application/vnd.android.package-archive")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    currentCoroutineContext().ensureActive()
-                    Timber.w(e, "ankiquest companion install failed")
-                    offerReleases(row, name)
-                } finally {
-                    downloadCall = null
-                    dialog.dismiss()
+                coroutineScope {
+                    AnkiquestEcosystem.apps().map { app -> async { answer(app, force) } }.awaitAll()
                 }
+                // The cards stay in place while the round runs; the order follows once, at its end.
+                order()
             }
     }
 
-    /** Downloads [nightly] into the cache; the installer copies from there. */
-    private fun download(
-        call: Call,
-        nightly: AnkiquestEcosystem.Nightly,
-        app: AnkiquestEcosystem.App,
-    ): File {
-        val folder = File(cacheDir, "ankiquest").apply { mkdirs() }
-        val file = File.createTempFile("companion-", ".apk", folder)
+    /** One app's check failing leaves its card usable, with the last thing known about it. */
+    private suspend fun checked(
+        app: App,
+        force: Boolean,
+    ): State =
         try {
-            call.execute().use { response ->
-                check(response.isSuccessful) { "download returned ${response.code}" }
-                response.body.byteStream().use { input ->
-                    file.outputStream().use { output ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        var remaining = nightly.apkSize
-                        while (remaining > 0) {
-                            val count = input.read(buffer, 0, minOf(buffer.size, remaining))
-                            check(count > 0) { "incomplete download" }
-                            output.write(buffer, 0, count)
-                            remaining -= count
-                        }
-                        check(input.read() == -1) { "oversized download" }
-                    }
-                }
-            }
-            check(packageManager.getPackageArchiveInfo(file.path, 0)?.packageName == app.packageName) {
-                "unexpected companion package"
-            }
-            return file
-        } catch (e: Exception) {
-            file.delete()
+            AnkiquestEcosystemInstalls.state(this, app, force)
+        } catch (e: CancellationException) {
             throw e
+        } catch (e: Exception) {
+            Timber.w(e, "ankiquest companion check failed for %s", app.id)
+            AnkiquestEcosystemInstalls.installed(this, app)?.let { State.LatestUnknown(it) } ?: State.NotInstalled(null)
         }
-    }
 
-    private fun openReleases(row: AnkiquestEcosystemScreen.Row) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, row.app.releasesUrl.toUri()))
-        } catch (e: ActivityNotFoundException) {
-            Timber.w(e, "No browser for companion releases")
-        }
-    }
-
-    /** The nightly could not be installed: the releases page carries the same APK. */
-    private fun offerReleases(
-        row: AnkiquestEcosystemScreen.Row,
-        name: String,
+    private suspend fun answer(
+        app: App,
+        force: Boolean,
     ) {
-        AlertDialog
-            .Builder(this)
-            .setMessage(getString(R.string.ankiquest_ecosystem_failed, name))
-            .setPositiveButton(R.string.ankiquest_ecosystem_open_releases) { _, _ ->
-                openReleases(row)
-            }.setNegativeButton(android.R.string.cancel, null)
-            .show()
+        rows[app.id] = Row(app, checked(app, force))
+        bind(cards.getValue(app.id), rows[app.id]!!)
+    }
+
+    /** The cards in their order, with the page's summary; the intro card stays above them. */
+    private fun order() {
+        val ordered = AnkiquestEcosystem.ordered(rows.values.toList())
+        list.removeAllViews()
+        list.addView(intro)
+        for (row in ordered) {
+            list.addView(cards.getValue(row.app.id), cardSpace())
+        }
+        val updates = AnkiquestEcosystem.updates(ordered)
+        summary.text = resources.getQuantityString(R.plurals.ankiquest_ecosystem_updates, updates, updates)
+        summary.isVisible = updates > 0
+    }
+
+    private fun card(row: Row): View =
+        layoutInflater
+            .inflate(R.layout.item_ankiquest_ecosystem, list, false)
+            .also { view ->
+                bind(view, row)
+                list.addView(view, cardSpace())
+            }
+
+    private fun cardSpace() =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(CARD_SPACE)
+        }
+
+    private fun bind(
+        view: View,
+        row: Row,
+    ) {
+        val app = row.app
+        view.findViewById<TextView>(R.id.aq_ecosystem_item_name).text = AnkiquestEcosystem.displayName(app)
+        view.findViewById<TextView>(R.id.aq_ecosystem_item_status).text = status(row.state)
+        view.findViewById<TextView>(R.id.aq_ecosystem_item_about).setText(AnkiquestEcosystemScreen.about(app))
+        view.findViewById<TextView>(R.id.aq_ecosystem_item_needs).text = needs(app)
+        val offered = nightly(row.state)?.let { nightlyLine(app, it) }
+        val offeredView = view.findViewById<TextView>(R.id.aq_ecosystem_item_nightly)
+        offeredView.isVisible = offered != null
+        offered?.let { offeredView.text = it }
+        val warn = view.findViewById<TextView>(R.id.aq_ecosystem_item_warn)
+        val warning = AnkiquestEcosystemScreen.warn(app)
+        warn.isVisible = warning != null
+        warning?.let { warn.setText(it) }
+
+        // Each app names the project it was adopted from, and links our version's source.
+        val upstream = view.findViewById<TextView>(R.id.aq_ecosystem_item_upstream)
+        upstream.text = getString(R.string.ankiquest_ecosystem_upstream, app.upstream)
+        upstream.setOnClickListener { open(app.upstreamUrl) }
+        val fork = view.findViewById<TextView>(R.id.aq_ecosystem_item_fork)
+        fork.text = getString(R.string.ankiquest_ecosystem_fork, "AnkiQuest/${app.repository}")
+        fork.setOnClickListener { open(app.sourceUrl) }
+
+        val action = AnkiquestEcosystemScreen.action(row.state, AnkiquestUpdater.source())
+        val button = view.findViewById<com.google.android.material.button.MaterialButton>(R.id.aq_ecosystem_item_action)
+        if (action == null) {
+            button.isVisible = false
+        } else {
+            button.isVisible = true
+            button.setText(AnkiquestEcosystemScreen.label(action))
+            button.setOnClickListener { act(action, app) }
+        }
+        val open = view.findViewById<com.google.android.material.button.MaterialButton>(R.id.aq_ecosystem_item_open)
+        val launch = AnkiquestEcosystemInstalls.openIntent(this, app)
+        open.isVisible = launch != null
+        if (launch != null) {
+            open.setText(R.string.ankiquest_ecosystem_open)
+            open.setOnClickListener { startActivity(launch) }
+        }
+    }
+
+    private fun act(
+        action: Action,
+        app: App,
+    ) {
+        when (action) {
+            Action.INSTALL, Action.UPDATE -> AnkiquestEcosystemInstalls.install(this, app)
+            Action.RETRY -> recheck(app)
+            Action.OPEN_RELEASES -> AnkiquestEcosystemScreen.openReleases(this, app)
+        }
+    }
+
+    /** Reads the app's nightly again, for a row whose latest is unknown; a round of its own. */
+    private fun recheck(app: App) {
+        round?.cancel()
+        round =
+            lifecycleScope.launch {
+                answer(app, force = true)
+                order()
+            }
+    }
+
+    /** What each row needs: the thing it cannot work without, and the setting to change. */
+    private fun needs(app: App): String {
+        val parts =
+            listOfNotNull(
+                AnkiquestEcosystemScreen.needs(app)?.let { getString(R.string.ankiquest_ecosystem_you_need, getString(it)) },
+                AnkiquestEcosystemScreen.setup(app)?.let { getString(R.string.ankiquest_ecosystem_setup, getString(it)) },
+            )
+        return parts.joinToString("\n")
+    }
+
+    /** What the row says under its name: its state, and the installed version and date. */
+    private fun status(state: State): String {
+        val pieces = mutableListOf(stateLabel(state))
+        installed(state)?.let {
+            pieces.add(getString(R.string.ankiquest_ecosystem_installed_version, it.versionName ?: "", date(it.updatedAt)))
+        }
+        return pieces.joinToString(" · ")
+    }
+
+    private fun stateLabel(state: State): String =
+        when (state) {
+            is State.NotInstalled -> getString(R.string.ankiquest_ecosystem_not_installed)
+            is State.Checking -> getString(R.string.ankiquest_ecosystem_checking)
+            is State.UpToDate -> getString(R.string.ankiquest_ecosystem_up_to_date)
+            is State.UpdateAvailable -> getString(R.string.ankiquest_ecosystem_update_available)
+            is State.LatestUnknown -> getString(R.string.ankiquest_ecosystem_latest_unknown)
+        }
+
+    private fun installed(state: State): AnkiquestEcosystem.Installed? =
+        when (state) {
+            is State.Checking -> state.installed
+            is State.UpToDate -> state.installed
+            is State.UpdateAvailable -> state.installed
+            is State.LatestUnknown -> state.installed
+            is State.NotInstalled -> null
+        }
+
+    private fun nightly(state: State): Nightly? =
+        when (state) {
+            is State.NotInstalled -> state.nightly
+            is State.UpToDate -> state.nightly
+            is State.UpdateAvailable -> state.nightly
+            else -> null
+        }
+
+    /** The nightly's build date and the size of the APK this device would download. */
+    private fun nightlyLine(
+        app: App,
+        nightly: Nightly,
+    ): String? {
+        val asset = AnkiquestEcosystem.asset(nightly, app, Build.SUPPORTED_ABIS.toList()) ?: return null
+        val size = getString(R.string.ankiquest_ecosystem_size, (asset.size + HALF_MB) / MB)
+        val built = nightly.builtAt?.let(::builtDate)
+        return if (built == null) {
+            getString(R.string.ankiquest_ecosystem_nightly_undated, size)
+        } else {
+            getString(R.string.ankiquest_ecosystem_nightly, built, size)
+        }
+    }
+
+    /** The release's build time, `2026-12-09 19:08 UTC`, as a date in the user's locale; null when it is not that. */
+    private fun builtDate(builtAt: String): String? {
+        val time =
+            runCatching { BUILT_FORMAT.parse(builtAt.removeSuffix(" UTC")) }.getOrNull()
+                ?: return null
+        return date(time.time)
+    }
+
+    private fun date(millis: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM, AnkiquestLanguage.locale()).format(Date(millis))
+
+    private fun open(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+        } catch (e: ActivityNotFoundException) {
+            Timber.w(e, "No browser for %s", url)
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
         fun intent(context: Context): Intent = Intent(context, AnkiquestEcosystemActivity::class.java)
+
+        private const val CARD_SPACE = 10
+
+        private const val MB = 1024 * 1024
+        private const val HALF_MB = MB / 2
+
+        // The release uses a fixed UTC timestamp. date() formats it in the player's language.
+        private val BUILT_FORMAT =
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
     }
 }
