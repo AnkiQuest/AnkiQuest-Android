@@ -24,7 +24,6 @@ import com.ichi2.anki.introduction.SetupCollectionFragment.Companion.REQUEST_COL
 import com.ichi2.anki.introduction.SetupCollectionFragment.Companion.RESULT_KEY
 import com.ichi2.anki.introduction.hasCollectionStoragePermissions
 import com.ichi2.anki.utils.ext.setFragmentResultListener
-import org.ankiquest.AnkiquestMoveImport
 import timber.log.Timber
 
 /**

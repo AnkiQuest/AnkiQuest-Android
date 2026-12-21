@@ -8,9 +8,9 @@ import android.content.Context
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.ichi2.anki.R
+import kotlinx.coroutines.flow.StateFlow
 import org.ankiquest.BackgroundWork.Notice
 import org.ankiquest.BackgroundWork.Work
-import kotlinx.coroutines.flow.StateFlow
 import java.text.NumberFormat
 
 /** Holds the app for the watch through [BackgroundWork], and shows how far the replay is. */

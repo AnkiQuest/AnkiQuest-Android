@@ -720,7 +720,7 @@ class AnkiquestApiContractTest : RobolectricTest() {
     fun `community reminders read the defaults and answer a save with what the server kept`() =
         runBlocking {
             val defaults = AnkiquestCommunity.reminders(account)
-            assertEquals(AnkiquestCommunity.Reminders(emptySet(), hour = 20, quietStart = 22, quietEnd = 9, dailyLimit = 2), defaults)
+            assertEquals(AnkiquestCommunity.Reminders(emptySet(), hour = 20, quietStart = 22, quietEnd = 9, dailyLimit = 1), defaults)
             val wanted =
                 AnkiquestCommunity.Reminders(
                     enabled =

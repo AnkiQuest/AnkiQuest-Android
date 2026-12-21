@@ -49,6 +49,7 @@ import com.ichi2.anki.utils.ConfigAwareSingleFragmentActivity
 import com.ichi2.testutils.ActivityList.ActivityLaunchParam.Companion.get
 import com.ichi2.widget.cardanalysis.CardAnalysisWidgetConfig
 import com.ichi2.widget.deckpicker.DeckPickerWidgetConfig
+import org.ankiquest.AnkiquestApkHandoffActivity
 import org.ankiquest.AnkiquestCalendarActivity
 import org.ankiquest.AnkiquestChallengesActivity
 import org.ankiquest.AnkiquestChangelogActivity
@@ -154,6 +155,7 @@ object ActivityList {
             get(AnkiquestChangelogActivity::class.java),
             get(AnkiquestCountdownsActivity::class.java),
             get(AnkiquestEcosystemActivity::class.java),
+            get(AnkiquestApkHandoffActivity::class.java),
         )
 
     private fun intentForCardTemplateBrowserAppearanceEditor(): Intent {

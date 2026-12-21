@@ -66,7 +66,6 @@
         <item name="newCountColor">@color/black</item>
         <item name="learnCountColor">@color/black</item>
         <item name="reviewCountColor">@color/black</item>
-        <item name="buryCountColor">@color/material_grey_700</item>
         <item name="zeroCountColor">@color/material_grey_300</item>
 
         <item name="againButtonBackground">@color/white</item>

@@ -8,10 +8,10 @@ import android.content.pm.PackageManager
 import androidx.core.content.getSystemService
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.RobolectricTest
-import org.ankiquest.BackgroundWork.Notice
-import org.ankiquest.BackgroundWork.Work
 import com.ichi2.anki.notifications.NotificationId
 import com.ichi2.anki.setupNotificationChannels
+import org.ankiquest.BackgroundWork.Notice
+import org.ankiquest.BackgroundWork.Work
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric

@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Building list of tags&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d ఖననం చేయబడింది</item>
-        <item quantity="other">+%d ఖననం చేయబడింది</item>
-    </plurals>
     <string name="studyoptions_total_new_label">మొత్తం కొత్త కార్డులు</string>
     <string name="studyoptions_total_label">మొత్తం కార్డులు</string>
     <!-- Card editor -->

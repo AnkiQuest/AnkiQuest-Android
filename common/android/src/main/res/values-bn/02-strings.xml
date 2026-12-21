@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Building list of tags&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d সমাহিত করা হয়েছে</item>
-        <item quantity="other">+%d সমাহিত করা হয়েছে</item>
-    </plurals>
     <string name="studyoptions_total_new_label">মোট নতুন কার্ড</string>
     <string name="studyoptions_total_label">মোট কার্ড</string>
     <!-- Card editor -->

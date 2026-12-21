@@ -4,9 +4,9 @@ package org.ankiquest
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import org.ankiquest.AnkiquestAccount.Profile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.ankiquest.AnkiquestAccount.Profile
 import org.json.JSONException
 import java.io.IOException
 

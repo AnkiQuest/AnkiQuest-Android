@@ -8,6 +8,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import com.ichi2.anki.R
+import com.ichi2.utils.openInputStreamSafe
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.ankiquest.AnkiquestCapabilities
 import org.ankiquest.AnkiquestPackSharing
 import org.ankiquest.AnkiquestPackUpdates
@@ -19,15 +24,6 @@ import org.ankiquest.PackRefused
 import org.ankiquest.PackUpdate
 import org.ankiquest.PackVisibility
 import org.ankiquest.SharedPack
-import com.ichi2.utils.openInputStreamSafe
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.ankiquest.AnkiquestPackUpdates
-import org.ankiquest.AnkiquestPacks
-import org.ankiquest.PackRefused
-import org.ankiquest.PackUpdate
 import java.io.IOException
 import org.ankiquest.ui.R as AnkiquestR
 

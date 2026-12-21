@@ -14,6 +14,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.R
+import com.ichi2.anki.common.time.TimeManager
+import kotlinx.coroutines.launch
 import org.ankiquest.AnkiquestDonationRule.Consent
 import org.ankiquest.AnkiquestDonationRule.Event
 import org.ankiquest.AnkiquestDonationRule.Export
@@ -21,8 +23,6 @@ import org.ankiquest.AnkiquestDonationRule.Inputs
 import org.ankiquest.AnkiquestDonationRule.Prompt
 import org.ankiquest.AnkiquestDonationRule.Step
 import org.ankiquest.AnkiquestDonationRule.Verdict
-import com.ichi2.anki.common.time.TimeManager
-import kotlinx.coroutines.launch
 import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber

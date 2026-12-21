@@ -20,6 +20,7 @@ import com.ichi2.testutils.grantWritePermissions
 import com.ichi2.testutils.skipTest
 import com.ichi2.widget.cardanalysis.CardAnalysisWidgetConfig
 import com.ichi2.widget.deckpicker.DeckPickerWidgetConfig
+import org.ankiquest.AnkiquestApkHandoffActivity
 import org.ankiquest.AnkiquestGalleryActivity
 import org.ankiquest.AnkiquestShareActivity
 import org.ankiquest.AnkiquestWidgetConfig
@@ -161,6 +162,8 @@ class AllActivitiesRecreationTest : RobolectricTest() {
          */
         private val finishesDuringStartup =
             listOf(
+                // Notification handoff is a no-display trampoline and always finishes in onCreate.
+                AnkiquestApkHandoffActivity::class.java,
                 AnkiquestShareActivity::class.java,
                 AnkiquestGalleryActivity::class.java,
                 AnkiquestWidgetConfig::class.java,

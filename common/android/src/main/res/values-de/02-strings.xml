@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Erstelle Schlagwortliste&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d aufgeschoben</item>
-        <item quantity="other">+%d vergraben</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Neue Karten insgesamt</string>
     <string name="studyoptions_total_label">Karten insgesamt</string>
     <!-- Card editor -->

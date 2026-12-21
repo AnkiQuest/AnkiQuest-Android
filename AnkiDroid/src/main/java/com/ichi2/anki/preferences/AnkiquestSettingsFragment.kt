@@ -75,6 +75,7 @@ import org.ankiquest.AnkiquestOptimizeReminder
 import org.ankiquest.AnkiquestOptimizeRule
 import org.ankiquest.AnkiquestPoll
 import org.ankiquest.AnkiquestPreferences
+import org.ankiquest.AnkiquestProfileChoice
 import org.ankiquest.AnkiquestRwkv
 import org.ankiquest.AnkiquestSettingsSync
 import org.ankiquest.AnkiquestSharing

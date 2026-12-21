@@ -46,10 +46,6 @@ const ALLOWED_NAMES = new Set([
     `AnkiDroid/src/main/java/${OLD_DIRECTORY}`,
 ]);
 
-// Names of the old com.ichi2.anki.quest app that the new app needs to take over its settings
-// (#432). Remove them when the move from com.ichi2.anki.quest is retired.
-const MOVE_PERMISSION = "com.ichi2.anki.quest.permission.ANKIQUEST_MOVE";
-
 // Not ours: AnkiDroid's library, the generated instructions and the rename tool itself.
 const SKIPPED = [/^api\//, /^AGENTS\.md$/, /^CLAUDE\.md$/, /^tools\/ankiquest-packages\//];
 
@@ -85,9 +81,6 @@ test("no provider authority or declared permission starts with com.ichi2.anki", 
             assert.doesNotMatch(authorities, UPSTREAM, `${file}: ${authorities}`);
         }
         for (const [, name] of text.matchAll(/<permission\b[^>]*?android:name="([^"]*)"/g)) {
-            if (name === MOVE_PERMISSION) {
-                continue;
-            }
             assert.doesNotMatch(name, UPSTREAM, `${file}: ${name}`);
         }
     }

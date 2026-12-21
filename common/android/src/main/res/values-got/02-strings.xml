@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">𐍅𐌹𐌺𐍉 𐌲𐌰𐍄𐌹𐌼𐍂𐌾𐌰𐌳𐌰 𐍃𐍉𐌺𐌽𐌹𐍅𐌰𐌿𐍂𐌳𐌴&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d 𐌲𐌰𐌽𐌰𐍅𐌹𐍃𐍄𐍂𐍉𐌳𐌰</item>
-        <item quantity="other">+%d 𐌲𐌰𐌽𐌰𐍅𐌹𐍃𐍄𐍂𐍉𐌳𐌰</item>
-    </plurals>
     <string name="studyoptions_total_new_label">𐌰𐌻𐌻𐍉𐍃 𐌺𐌰𐍂𐍄𐍉𐍃 𐌽𐌹𐌿𐌾𐍉𐍃</string>
     <string name="studyoptions_total_label">𐌰𐌻𐌻𐍉𐍃 𐌺𐌰𐍂𐍄𐍉𐍃</string>
     <!-- Card editor -->

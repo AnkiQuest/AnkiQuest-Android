@@ -44,6 +44,8 @@ object AnkiquestBoards {
 
         data object Global : Source
 
+        data object Known : Source
+
         data class Group(
             val id: Long,
         ) : Source
@@ -233,6 +235,7 @@ object AnkiquestBoards {
                     .apply {
                         when (source) {
                             Source.Friends -> Unit
+                            Source.Known -> addQueryParameter("scope", "known")
                             Source.Global -> addQueryParameter("scope", "global")
                             is Source.Group -> {
                                 require(source.id > 0)
@@ -283,6 +286,8 @@ object AnkiquestBoards {
         }
 
     private fun configured(): HomeAccount = HomeAccount.current() ?: throw IllegalStateException("ankiquest is not configured")
+
+    fun hasKnown(account: HomeAccount): Boolean = AnkiquestCapabilities.has(account, "known_leaderboard")
 
     /** When this competition week ends (Unix ms), or null when the server does not say. */
     suspend fun weekEnds(account: HomeAccount): Long? =

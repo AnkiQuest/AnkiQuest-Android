@@ -84,9 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Membuat daftar tag&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="other">+%d dipendam</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Total kartu baru</string>
     <string name="studyoptions_total_label">Total Kartu</string>
     <!-- Card editor -->
