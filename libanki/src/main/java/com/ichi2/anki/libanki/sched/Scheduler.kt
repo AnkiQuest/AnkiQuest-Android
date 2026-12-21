@@ -195,8 +195,7 @@ open class Scheduler(
 
     fun studyQueueCounts(): StudyQueueCounts = studyQueueCounts(queuedCards)
 
-    internal fun studyQueueCounts(queue: QueuedCards) =
-        StudyQueueCounts(readyCounts(queue), queue.rwkvWaitingReviewCount)
+    internal fun studyQueueCounts(queue: QueuedCards) = StudyQueueCounts(readyCounts(queue), queue.rwkvWaitingReviewCount)
 
     // only used by tests
     fun newCount(): Int = counts().new
