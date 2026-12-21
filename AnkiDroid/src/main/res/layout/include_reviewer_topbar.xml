@@ -36,6 +36,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_toEndOf="@+id/learn_number"
+            android:layout_toStartOf="@id/chosen_answer"
             android:paddingStart="8dp"
             android:text=""
             android:textColor="?attr/reviewCountColor"

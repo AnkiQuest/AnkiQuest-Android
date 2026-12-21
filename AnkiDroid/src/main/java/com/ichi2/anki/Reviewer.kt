@@ -132,6 +132,7 @@ import com.ichi2.anki.snackbar.showSnackbar
 import com.ichi2.anki.startup.ensureStorageIsReady
 import com.ichi2.anki.ui.internationalization.sentenceCase
 import com.ichi2.anki.ui.windows.reviewer.ReviewerFragment
+import com.ichi2.anki.ui.windows.reviewer.StudyCounts
 import com.ichi2.anki.utils.ext.cardStatsNoCardClean
 import com.ichi2.anki.utils.ext.flag
 import com.ichi2.anki.utils.ext.getLongOrNull
@@ -1525,7 +1526,7 @@ open class Reviewer :
         }
         newCount = SpannableString(counts.new.toString())
         lrnCount = SpannableString(counts.lrn.toString())
-        revCount = SpannableString(counts.rev.toString())
+        revCount = SpannableString(StudyCounts(queue).reviewText(this))
         if (prefHideDueCount) {
             revCount = SpannableString("???")
         }
