@@ -17,8 +17,10 @@ description: >-
 #
 # Here each group has its own entry, written by one job, and pull requests
 # fall back to the group's newest master entry when their Gradle files differ.
-# Master restores exact matches only, so each new entry starts clean instead
-# of carrying every older version along.
+# Master never restores an older dependency hash. When the screenshot group
+# has no match, it can reuse the unit group's dependencies for the exact
+# current Gradle files, avoiding another cold download. The screenshot writer
+# still saves its own group with the primary screenshot key.
 #
 # Only pushes to master write; pull requests, the merge queue, schedules and
 # dispatches only read, so nothing a pull request runs ends up in a cache
@@ -62,7 +64,7 @@ runs:
         echo "::error::Run gradle/actions/setup-gradle before the gradle-cache action"
         exit 1
 
-    # The paths must be the same in both steps: they are part of the cache version.
+    # The paths must be the same in all three restore/save steps: they are part of the cache version.
     - name: Restore the Gradle cache
       id: restore
       if: inputs.mode == 'restore'
@@ -75,6 +77,19 @@ runs:
           !${{ env.GRADLE_USER_HOME }}/caches/modules-2/gc.properties
         key: gradle-v1-${{ runner.os }}-${{ inputs.group }}-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
         restore-keys: ${{ github.ref != 'refs/heads/master' && format('gradle-v1-{0}-{1}-', runner.os, inputs.group) || '' }}
+
+    # Only after the primary group has no match in any accessible scope.
+    # Keep the original restore outputs so a screenshot save keeps its own key.
+    - name: Restore current unit dependency cache
+      if: inputs.mode == 'restore' && inputs.group == 'screenshot' && steps.restore.outputs['cache-matched-key'] == ''
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ env.GRADLE_USER_HOME }}/caches/modules-2
+          ${{ env.GRADLE_USER_HOME }}/wrapper/dists
+          !${{ env.GRADLE_USER_HOME }}/caches/modules-2/*.lock
+          !${{ env.GRADLE_USER_HOME }}/caches/modules-2/gc.properties
+        key: gradle-v1-${{ runner.os }}-unit-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
 
     - name: Save the Gradle cache
       if: >-
