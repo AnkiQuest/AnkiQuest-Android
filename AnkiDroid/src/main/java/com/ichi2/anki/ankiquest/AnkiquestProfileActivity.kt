@@ -246,8 +246,7 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                         }
                     }.setPositiveButton(CommonString.save) { _, _ ->
                         change(current) { Ankiquest.setRestDays(chosen, it) }
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
+                    }.setNegativeButton(android.R.string.cancel, null)
                     .show()
         }
     }
