@@ -74,5 +74,6 @@
     <string name="ankiquest_rwkv_rebuild_title">Preparing RWKV: %1$d%%</string>
     <!-- %1$s reviews replayed, %2$s reviews in all -->
     <string name="ankiquest_rwkv_rebuild_text">Replaying %1$s of %2$s reviews. The standard order applies until it\'s done.</string>
+    <!-- %1$d reviews ready now, %2$d reviews waiting for RWKV spacing -->
     <string name="ankiquest_rwkv_review_waiting">%1$d · %2$d waiting</string>
 </resources>
