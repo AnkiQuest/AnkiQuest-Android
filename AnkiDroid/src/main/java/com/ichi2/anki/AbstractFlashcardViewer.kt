@@ -151,7 +151,6 @@ import com.ichi2.anki.snackbar.BaseSnackbarBuilderProvider
 import com.ichi2.anki.snackbar.SnackbarBuilder
 import com.ichi2.anki.snackbar.showSnackbar
 import com.ichi2.anki.study.StudyCompletionUi
-import com.ichi2.anki.study.currentDeckStudyState
 import com.ichi2.anki.utils.OnlyOnce.Method.ANSWER_CARD
 import com.ichi2.anki.utils.OnlyOnce.preventSimultaneousExecutions
 import com.ichi2.anki.utils.ext.isTouchWithinBounds
@@ -523,10 +522,7 @@ abstract class AbstractFlashcardViewer :
         if (currentCard == null) {
             // Finish only after the shortcut has handed off its completion UI.
             try {
-                if (intent.getBooleanExtra(EXTRA_STARTED_WITH_SHORTCUT, false)) {
-                    val state = withCol { currentDeckStudyState() }
-                    StudyCompletionUi.displayFromShortcut(this, state)
-                }
+                StudyCompletionUi.completeShortcut(this)
             } finally {
                 closeReviewer(RESULT_NO_MORE_CARDS)
             }

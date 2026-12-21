@@ -6,7 +6,9 @@ import android.content.Context
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import com.ichi2.anki.CollectionManager.TR
+import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.CommonString
+import com.ichi2.anki.NavigationDrawerActivity
 import com.ichi2.anki.R
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.time.TIME_HOUR
@@ -17,12 +19,34 @@ import com.ichi2.anki.snackbar.showSnackbar
 import com.ichi2.utils.negativeButton
 import com.ichi2.utils.positiveButton
 import com.ichi2.utils.show
+import kotlinx.coroutines.CancellationException
+import timber.log.Timber
 import kotlin.math.round
 
 /** Presents the end of a review session in the activity that owns its result. */
 object StudyCompletionUi {
     fun openCongratsPage(activity: FragmentActivity) {
         activity.startActivity(CongratsPage.getIntent(activity))
+    }
+
+    /** Direct launches have no result callback in the deck picker. */
+    suspend fun completeShortcut(activity: FragmentActivity) {
+        if (!activity.intent.getBooleanExtra(NavigationDrawerActivity.EXTRA_STARTED_WITH_SHORTCUT, false)) {
+            return
+        }
+
+        val state =
+            try {
+                withCol { currentDeckStudyState() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Could not read the shortcut completion state")
+                return
+            }
+        if (!activity.isFinishing && !activity.isDestroyed) {
+            displayFromShortcut(activity, state)
+        }
     }
 
     fun displayFromShortcut(
