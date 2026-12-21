@@ -12,6 +12,7 @@ import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.DeckPicker
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt.Decision.Session
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Consent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Event
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Export
@@ -23,12 +24,14 @@ import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Step
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.setIntroductionSlidesShown
 import com.ichi2.testutils.BackupManagerTestUtilities
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -144,6 +147,28 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
     }
 
     @Test
+    fun `every transfer check needs its own fresh collection status`() {
+        signIn("cerro")
+        val session = Session(assertNotNull(HomeAccount.current())) { id }
+        AnkiquestDonationPrompt.exported = Export.AVAILABLE
+        runBlocking {
+            for (case in cases("server_collection_states")) {
+                val record = case.getJSONObject("consent")
+                val answer = response().put("consent", record)
+                val decision = assertNotNull(session.lookup { _, _ -> answer })
+                assertEquals(consent(case), decision.current())
+                for (recipient in Recipient.entries) {
+                    val choice = record.getJSONObject(recipient.name.lowercase())
+                    val accepted = session.permits(recipient) { _, _ -> answer }
+                    assertEquals(choice.getString("kind") == "enrolled", accepted, case.getString("name"))
+                    assertNull(decision.current())
+                    assertFalse(session.permits(recipient) { _, _ -> throw IOException("offline") })
+                }
+            }
+        }
+    }
+
+    @Test
     fun `the wording is the shared English`() {
         val wording = fixture.getJSONObject("wording")
         val strings =
@@ -177,15 +202,15 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             )
         for (invalid in malformed) {
             val answer = response().put("consent", JSONObject().put("server", valid).put("campaign", invalid))
-            assertNull(AnkiquestDonationPrompt.Decision.fromResponse(account, id, answer) { id })
+            assertNull(lookup(account, answer) { id })
         }
         assertNull(AnkiquestDonationPrompt.parseConsent(valid))
-        assertNull(AnkiquestDonationPrompt.Decision.fromResponse(account, id, response().put("id", other)) { id })
-        assertNull(AnkiquestDonationPrompt.Decision.fromResponse(account, id, response().put("extra", 1)) { id })
-        assertNull(AnkiquestDonationPrompt.Decision.fromResponse(account, id, response()) { null })
-        assertNull(AnkiquestDonationPrompt.Decision.fromResponse(account, id, response()) { other })
+        assertNull(lookup(account, response().put("id", other)) { id })
+        assertNull(lookup(account, response().put("extra", 1)) { id })
+        assertNull(lookup(account, response()) { null })
+        assertNull(lookup(account, response()) { other })
         val invalidId = "$id/enrollment"
-        assertNull(AnkiquestDonationPrompt.Decision.fromResponse(account, invalidId, response().put("id", invalidId)) { invalidId })
+        assertNull(lookup(account, response().put("id", invalidId)) { invalidId })
     }
 
     @Test
@@ -216,17 +241,93 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         val answer = response()
         answer.getJSONObject("consent").put("server", JSONObject("""{"kind":"opted_out"}"""))
         answer.getJSONObject("consent").put("campaign", JSONObject("""{"kind":"enrolled","disclosure":1}"""))
-        val decision = assertNotNull(AnkiquestDonationPrompt.Decision.fromResponse(account, id, answer) { current })
+        val decision = assertNotNull(lookup(account, answer) { current })
         assertEquals(Consent(RecipientConsent.OptedOut, enrolled), decision.current())
         current = other
+        assertNull(decision.current())
+        current = id
         assertNull(decision.current())
         AnkiquestDonationPrompt.record(Event.DONT_ASK_AGAIN, decision = decision)
         assertEquals(Prompt.Unasked, AnkiquestDonationPrompt.prompt())
         val old = verifiedDecision()
         AnkiDroidApp.sharedPrefs().edit { putString(AnkiquestPreferences.PREF_TOKEN, "new-token") }
         assertNull(old.current())
-        assertNull(AnkiquestDonationPrompt.Decision.fromResponse(account, id, answer) { id })
+        assertNull(lookup(account, answer) { id })
     }
+
+    @Test
+    fun `two devices follow the same enrollment and independent withdrawals even when replies arrive late`() {
+        signIn("cerro")
+        val account = assertNotNull(HomeAccount.current())
+        val first = Session(account) { id }
+        val second = Session(account) { id }
+        val both = registered()
+        val withdrawn = registered().apply { getJSONObject("consent").put("server", optedOut()) }
+        runBlocking {
+            for (device in listOf(first, second)) {
+                val undecided = assertNotNull(device.lookup { _, _ -> response() })
+                assertEquals(Consent(), undecided.current())
+                val confirmed = assertNotNull(device.lookup { _, _ -> both })
+                assertNull(undecided.current())
+                assertEquals(Consent(enrolled, enrolled), confirmed.current())
+            }
+
+            val campaignOnly = Consent(RecipientConsent.OptedOut, enrolled)
+            val a = assertNotNull(first.lookup { _, _ -> withdrawn })
+            assertEquals(campaignOnly, a.current())
+            val late =
+                second.lookup { _, _ ->
+                    val b = assertNotNull(second.lookup { _, _ -> withdrawn })
+                    assertEquals(campaignOnly, b.current())
+                    both
+                }
+            assertNull(late)
+
+            withdrawn.getJSONObject("consent").put("campaign", optedOut())
+            for (device in listOf(first, second)) {
+                val neither = assertNotNull(device.lookup { _, _ -> withdrawn })
+                assertEquals(Consent(RecipientConsent.OptedOut, RecipientConsent.OptedOut), neither.current())
+            }
+            assertNull(a.current())
+        }
+    }
+
+    @Test
+    fun `a failed refresh or conflicting sync cannot revive a previous enrollment`() {
+        signIn("cerro")
+        val account = assertNotNull(HomeAccount.current())
+        var synced = id
+        val session = Session(account) { synced }
+        runBlocking {
+            val enrolled = assertNotNull(session.lookup { _, _ -> registered() })
+            assertNull(session.lookup { _, _ -> throw IOException("offline") })
+            assertNull(enrolled.current())
+            val partial = registered().apply { getJSONObject("consent").put("server", JSONObject("""{"kind":"undecided"}""")) }
+            assertNull(session.lookup { _, _ -> partial })
+            val stale =
+                session.lookup { _, requested ->
+                    assertEquals(id, requested)
+                    synced = other
+                    registered()
+                }
+            assertNull(stale)
+            val winner = Session(account) { synced }
+            val fresh = assertNotNull(winner.lookup { _, requested -> registered().put("id", requested) })
+            assertNotNull(fresh.current())
+            synced = id
+            assertNull(fresh.current())
+            assertNull(session.lookup { _, _ -> error("stale session retried") })
+        }
+    }
+
+    private fun optedOut() = JSONObject("""{"kind":"opted_out"}""")
+
+    private fun registered() =
+        response().apply {
+            for (recipient in listOf("server", "campaign")) {
+                getJSONObject("consent").put(recipient, JSONObject("""{"kind":"enrolled","disclosure":1}"""))
+            }
+        }
 
     @Test
     fun `the prompt asks, with Yes, No and Don't ask again`() {
@@ -396,8 +497,14 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             .put("id", id)
             .put("consent", JSONObject("""{"server":{"kind":"undecided"},"campaign":{"kind":"undecided"}}"""))
 
+    private fun lookup(
+        account: HomeAccount,
+        answer: JSONObject,
+        currentId: () -> String?,
+    ) = runBlocking { Session(account, currentId).lookup { _, _ -> answer } }
+
     private fun verifiedDecision() =
-        assertNotNull(AnkiquestDonationPrompt.Decision.fromResponse(assertNotNull(HomeAccount.current()), id, response()) { id })
+        assertNotNull(lookup(assertNotNull(HomeAccount.current()), response()) { id })
 
     private fun showPrompt(host: DeckPicker): AlertDialog {
         AnkiquestDonationPromptDialog.forDecision(verifiedDecision()).showNow(host.supportFragmentManager, "donation")

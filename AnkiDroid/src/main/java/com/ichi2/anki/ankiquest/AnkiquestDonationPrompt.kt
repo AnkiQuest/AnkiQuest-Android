@@ -44,15 +44,66 @@ internal object AnkiquestDonationPrompt {
     private const val SERVER = "server"
     private const val CAMPAIGN = "campaign"
 
-    /** A single authenticated lookup. The dialog cannot reuse a response across sessions or collection changes. */
+    /** A response expires when another lookup starts or the session changes. */
     class Decision private constructor(
         val owner: String,
-        private val scope: String,
-        private val id: String,
         private val consent: Consent,
-        private val currentId: () -> String?,
+        private val valid: () -> Boolean,
     ) {
-        fun current(): Consent? = consent.takeIf { HomeAccount.current()?.scope == scope && currentId() == id }
+        fun current(): Consent? = consent.takeIf { valid() }
+
+        /** One settings view or dialog. A sync conflict requires a new session, even if the old ID returns. */
+        class Session(
+            private val account: HomeAccount,
+            private val currentId: () -> String?,
+        ) {
+            private var id = currentId()?.takeIf(::validId)
+            private var latest = Any()
+
+            private fun activeId(): String? {
+                if (id == null || account.token.isEmpty() || HomeAccount.current()?.scope != account.scope || currentId() != id) {
+                    id = null
+                }
+                return id
+            }
+
+            /** Recheck before each transfer step. A displayed decision or proposed change cannot be reused. */
+            suspend fun permits(
+                recipient: Recipient,
+                read: suspend (HomeAccount, String) -> JSONObject = ::get,
+            ): Boolean {
+                val consent = lookup(read)?.current() ?: return false
+                return try {
+                    uploads(consent, recipient, AnkiquestDonationRule.DISCLOSURE, export())
+                } catch (_: LinkageError) {
+                    false
+                }
+            }
+
+            /** Start and resume on the main thread. No caller sends the GET in this build. */
+            suspend fun lookup(read: suspend (HomeAccount, String) -> JSONObject = ::get): Decision? {
+                val requested = activeId() ?: return null
+                val request = Any()
+                latest = request
+                val answer =
+                    try {
+                        read(account, requested)
+                    } catch (_: IOException) {
+                        return null
+                    } catch (_: JSONException) {
+                        return null
+                    }
+                if (latest !== request || activeId() != requested || answer.length() != 2 || answer.opt("id") != requested) {
+                    return null
+                }
+                val consent = parseConsent(answer.opt("consent")) ?: return null
+                // Registration covers both recipients. Only an unregistered ID can be undecided.
+                if ((consent.server == RecipientConsent.Undecided) != (consent.campaign == RecipientConsent.Undecided)) {
+                    return null
+                }
+                return Decision(account.notificationAccount, consent) { latest === request && activeId() == requested }
+            }
+        }
 
         companion object {
             private const val RANDOM_UUID = 4
@@ -68,39 +119,10 @@ internal object AnkiquestDonationPrompt {
                 return uuid.toString() == id && uuid.version() == RANDOM_UUID && uuid.variant() == IETF_VARIANT
             }
 
-            /** Read-only request. No caller sends it until the server supports collection lookups. */
-            suspend fun lookup(
-                account: HomeAccount,
-                currentId: () -> String?,
-            ): Decision? {
-                val id = currentId()?.takeIf(::validId) ?: return null
-                val answer =
-                    try {
-                        AnkiquestApi.call(account, "GET", "api/donations/${account.encodedUser}/$id", token = AnkiquestApi.Token.REQUIRED)
-                    } catch (_: IOException) {
-                        return null
-                    } catch (_: JSONException) {
-                        return null
-                    }
-                return fromResponse(account, id, answer, currentId)
-            }
-
-            /** Pass the original request's account and ID. A failed or unsupported lookup has no decision. */
-            fun fromResponse(
+            private suspend fun get(
                 account: HomeAccount,
                 id: String,
-                answer: JSONObject,
-                currentId: () -> String?,
-            ): Decision? {
-                if (account.token.isEmpty() || HomeAccount.current()?.scope != account.scope || currentId() != id) {
-                    return null
-                }
-                if (!validId(id) || answer.length() != 2 || answer.opt("id") != id) {
-                    return null
-                }
-                val consent = parseConsent(answer.opt("consent")) ?: return null
-                return Decision(account.notificationAccount, account.scope, id, consent, currentId)
-            }
+            ): JSONObject = AnkiquestApi.call(account, "GET", "api/donations/${account.encodedUser}/$id", token = AnkiquestApi.Token.REQUIRED)
         }
     }
 
