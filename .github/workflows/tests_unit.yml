@@ -298,6 +298,8 @@ jobs:
         timeout-minutes: ${{ matrix.name == 'macos' && 110 || 80 }}
         env:
           ORG_GRADLE_PROJECT_ciTestModules: ${{ steps.affected_modules.outputs.modules }}
+          # AnkiQuest: ankiquest_api_contract.yml runs that test
+          ORG_GRADLE_PROJECT_skipApiContract: "true"
         run: ./gradlew :AnkiDroid:jacocoCiUnitTestReports --daemon
 
       - name: Test the self-updating build

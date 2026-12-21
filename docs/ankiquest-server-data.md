@@ -52,6 +52,10 @@ of those examples, a key path in it or a JSON type at that path.
 
 ## When the server changes
 
+`AnkiquestApiContractTest` runs only in the API contract check, not in the
+unit tests, and that check isn't required to merge. A server change it
+doesn't know turns that check red, without blocking unrelated pull requests.
+
 A server change that breaks these tests is fixed in the same change, or
 Android is updated right after. CI on every pull request and on `master`
 fetches `master` again, so a breaking server merge turns them red until

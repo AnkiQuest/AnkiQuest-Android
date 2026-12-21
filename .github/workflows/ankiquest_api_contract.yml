@@ -3,7 +3,7 @@ name: ankiquest API contract
 
 on:
   pull_request:
-  # Required check: the merge queue waits for it on its merge commit.
+  # Not a required check: a server change must not block unrelated pull requests.
   merge_group:
     types: [checks_requested]
   push:
