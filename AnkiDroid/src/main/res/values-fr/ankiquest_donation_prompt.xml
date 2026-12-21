@@ -9,4 +9,7 @@
     <string name="aq_donation_setting_summary">Envoyer l’historique de révisions de cet appareil pour améliorer la planification</string>
     <string name="aq_donation_setting_unavailable">Cette version d’Anki ne peut pas créer l’export du don</string>
     <string name="aq_donation_body">Tu peux faire don de ton historique de révisions et de tes données de planification pour améliorer la planification. Aucun texte de carte n’est envoyé. Les données vont au serveur AnkiQuest et à la campagne de dons RWKV de Jonathan Schoreels, et sont publiées pour que chacun puisse les utiliser. Tu peux arrêter le don à tout moment dans les réglages ; les copies déjà publiées ne peuvent pas être retirées.</string>
+    <string name="aq_donation_server">Donner les données de révisions à AnkiQuest</string>
+    <string name="aq_donation_campaign">Donner les données de révisions à la campagne RWKV</string>
+    <string name="aq_donation_setting_no_epoch">Le consentement n’a pas pu être vérifié</string>
 </resources>

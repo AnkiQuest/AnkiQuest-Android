@@ -17,6 +17,8 @@ import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Event
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Export
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Inputs
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Prompt
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Recipient
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Step
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.setIntroductionSlidesShown
@@ -43,6 +45,8 @@ import kotlin.test.assertTrue
 @RunWith(AndroidJUnit4::class)
 class AnkiquestDonationPromptTest : RobolectricTest() {
     private val dayMs = 86_400_000L
+    private val verifiedEpoch = 4L
+    private val enrolled = RecipientConsent.Enrolled(AnkiquestDonationRule.DISCLOSURE, verifiedEpoch)
 
     private val fixture =
         JSONObject(
@@ -63,6 +67,8 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
 
     private fun consent(json: JSONObject): Consent = checkNotNull(AnkiquestDonationPrompt.parseConsent(json)) { json.toString() }
 
+    private fun epoch(json: JSONObject): Long? = if (json.isNull("epoch")) null else json.getLong("epoch")
+
     @Test
     fun `every verdict`() {
         for (case in cases("cases")) {
@@ -71,6 +77,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
                     nowMs = case.getLong("now_ms"),
                     export = Export.valueOf(case.getString("export").uppercase()),
                     disclosure = case.getInt("disclosure"),
+                    epoch = epoch(case),
                     prompt = prompt(case.getJSONObject("prompt")),
                     consent = consent(case.getJSONObject("consent")),
                 )
@@ -87,6 +94,8 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
                     Event.valueOf(case.getString("event").uppercase()),
                     case.getLong("now_ms"),
                     case.getInt("disclosure"),
+                    epoch(case),
+                    Export.valueOf(case.getString("export").uppercase()),
                 )
             val expected = case.getJSONObject("expected")
             assertEquals(
@@ -119,7 +128,13 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         for (case in cases("uploads")) {
             assertEquals(
                 case.getBoolean("expected"),
-                AnkiquestDonationPrompt.uploads(consent(case.getJSONObject("consent")), case.getInt("disclosure")),
+                AnkiquestDonationPrompt.uploads(
+                    consent(case.getJSONObject("consent")),
+                    Recipient.valueOf(case.getString("recipient").uppercase()),
+                    case.getInt("disclosure"),
+                    epoch(case),
+                    Export.valueOf(case.getString("export").uppercase()),
+                ),
                 case.getString("name"),
             )
         }
@@ -145,13 +160,37 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
     }
 
     @Test
+    fun `the legacy flat consent and malformed new consents cannot enroll`() {
+        assertNull(AnkiquestDonationPrompt.parseConsent(JSONObject("""{"kind":"enrolled","disclosure":1}""")))
+        assertNull(
+            AnkiquestDonationPrompt.parseConsent(
+                JSONObject("""{"server":{"kind":"enrolled","disclosure":1,"epoch":"4"},"campaign":{"kind":"undecided"}}"""),
+            ),
+        )
+        assertNull(
+            AnkiquestDonationPrompt.parseConsent(
+                JSONObject("""{"server":{"kind":"enrolled","disclosure":1,"epoch":-1},"campaign":{"kind":"undecided"}}"""),
+            ),
+        )
+    }
+
+    @Test
     fun `the consent is this device's own, per account, and never syncs`() {
         AnkiquestSettingsSync.listen(ApplicationProvider.getApplicationContext())
-        AnkiquestDonationPrompt.record(Event.YES)
+        AnkiquestDonationPrompt.exported = Export.AVAILABLE
 
-        // Without an account the choice stays here; the consent is never a synced setting.
+        // Without an authenticated account or the verified epoch, Yes cannot enroll.
+        AnkiquestDonationPrompt.record(Event.YES)
+        assertEquals(Consent(), AnkiquestDonationPrompt.consent())
+
+        signIn("cerro")
+        AnkiquestDonationPrompt.record(Event.YES)
+        assertEquals(Consent(), AnkiquestDonationPrompt.consent())
+
+        val decision = verifiedDecision()
+        AnkiquestDonationPrompt.record(Event.YES, decision = decision)
         assertEquals(Prompt.Unasked, AnkiquestDonationPrompt.prompt())
-        assertEquals(Consent.Enrolled(AnkiquestDonationRule.DISCLOSURE), AnkiquestDonationPrompt.consent())
+        assertEquals(Consent(enrolled, enrolled), AnkiquestDonationPrompt.consent())
         for (setting in AnkiquestSettingsSync.Setting.entries) {
             assertTrue(setting.pref != AnkiquestDonationPrompt.PREF_CONSENTS, setting.name)
         }
@@ -159,21 +198,28 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             JSONObject(AnkiDroidApp.sharedPrefs().getString(AnkiquestSettingsSync.PREF_CHANGED, null) ?: "{}")
         assertFalse(changed.has(AnkiquestSettingsSync.Setting.DONATION_PROMPT.key), "only the consent changed")
 
-        // Another account on this device starts undecided, and leaves this one alone.
-        signIn("cerro")
-        assertEquals(Consent.Undecided, AnkiquestDonationPrompt.consent())
-        AnkiquestDonationPrompt.record(Event.TURN_OFF)
-        assertEquals(Consent.OptedOut, AnkiquestDonationPrompt.consent())
-        AnkiquestDonationPrompt.record(Event.YES)
-        assertEquals(Consent.Enrolled(AnkiquestDonationRule.DISCLOSURE), AnkiquestDonationPrompt.consent())
+        // Switching one recipient off works without a fresh epoch and keeps the other.
+        AnkiquestDonationPrompt.record(Event.TURN_OFF_SERVER)
+        assertEquals(Consent(RecipientConsent.OptedOut, enrolled), AnkiquestDonationPrompt.consent())
+        AnkiquestDonationPrompt.record(Event.TURN_ON_SERVER, decision = decision)
+        assertEquals(Consent(enrolled, enrolled), AnkiquestDonationPrompt.consent())
 
         signIn("another-player")
-        assertEquals(Consent.Undecided, AnkiquestDonationPrompt.consent(), "a new account is not enrolled")
+        assertEquals(Consent(), AnkiquestDonationPrompt.consent(), "a new account is not enrolled")
+        AnkiquestDonationPrompt.record(Event.TURN_ON_SERVER, decision = decision)
+        assertEquals(Consent(), AnkiquestDonationPrompt.consent(), "the previous account's choice cannot enroll this account")
         signIn("cerro")
-        assertEquals(
-            Consent.Enrolled(AnkiquestDonationRule.DISCLOSURE),
-            AnkiquestDonationPrompt.consent(),
-            "the other account left it alone",
+        assertEquals(Consent(enrolled, enrolled), AnkiquestDonationPrompt.consent(), "the other account left it alone")
+
+        // Stale epoch values never authorize transfers, even with enrollment recorded.
+        assertFalse(
+            AnkiquestDonationPrompt.uploads(
+                AnkiquestDonationPrompt.consent(),
+                Recipient.CAMPAIGN,
+                AnkiquestDonationRule.DISCLOSURE,
+                verifiedEpoch + 1,
+                Export.AVAILABLE,
+            ),
         )
     }
 
@@ -181,6 +227,8 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
     fun `the prompt asks, with Yes, No and Don't ask again`() {
         setIntroductionSlidesShown(true)
         BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
+        signIn("cerro")
+        AnkiquestDonationPrompt.exported = Export.AVAILABLE
         val host =
             startActivityControllerNormallyOpenCollectionWithIntent(
                 DeckPicker::class.java,
@@ -206,7 +254,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         // Yes enrolls this device; the prompt stays, so the player's other devices still ask.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         advanceRobolectricLooper()
-        assertEquals(Consent.Enrolled(AnkiquestDonationRule.DISCLOSURE), AnkiquestDonationPrompt.consent())
+        assertEquals(Consent(enrolled, enrolled), AnkiquestDonationPrompt.consent())
         assertEquals(Prompt.Unasked, AnkiquestDonationPrompt.prompt())
 
         // No asks again in 30 days, and leaves the consent as it is.
@@ -216,13 +264,13 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         val later = AnkiquestDonationPrompt.prompt() as Prompt.AskLater
         val days = fixture.getJSONObject("limits").getInt("ask_again_days").toLong() * dayMs
         assertTrue(later.untilMs in pressed + days..TimeManager.time.intTimeMS() + days, later.toString())
-        assertEquals(Consent.Enrolled(AnkiquestDonationRule.DISCLOSURE), AnkiquestDonationPrompt.consent())
+        assertEquals(Consent(enrolled, enrolled), AnkiquestDonationPrompt.consent())
 
         // Don't ask again never asks, and leaves the consent as it is.
         showPrompt(host).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
         advanceRobolectricLooper()
         assertEquals(Prompt.NeverAsk, AnkiquestDonationPrompt.prompt())
-        assertEquals(Consent.Enrolled(AnkiquestDonationRule.DISCLOSURE), AnkiquestDonationPrompt.consent())
+        assertEquals(Consent(enrolled, enrolled), AnkiquestDonationPrompt.consent())
         BackupManagerTestUtilities.reset()
     }
 
@@ -231,6 +279,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         setIntroductionSlidesShown(true)
         BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
         signIn("first-player")
+        AnkiquestDonationPrompt.exported = Export.AVAILABLE
         val host =
             startActivityControllerNormallyOpenCollectionWithIntent(
                 DeckPicker::class.java,
@@ -243,33 +292,40 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         advanceRobolectricLooper()
 
-        assertEquals(Consent.Undecided, AnkiquestDonationPrompt.consent())
+        assertEquals(Consent(), AnkiquestDonationPrompt.consent())
         assertEquals(Prompt.Unasked, AnkiquestDonationPrompt.prompt())
         signIn("first-player")
-        assertEquals(Consent.Undecided, AnkiquestDonationPrompt.consent())
+        assertEquals(Consent(), AnkiquestDonationPrompt.consent())
         BackupManagerTestUtilities.reset()
     }
 
     @Test
-    fun `the prompt asks once when the app opens, also without an account`() {
+    fun `the prompt asks once with a verified signed-in account epoch`() {
         setIntroductionSlidesShown(true)
         BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
         AnkiquestGreeting.remember(AnkiquestGreeting.State.SHOWN)
         AnkiquestOptimizeReminder.remember(AnkiquestOptimizeRule.State.Off)
         AnkiquestDonationPrompt.exported = Export.AVAILABLE
+        signIn("cerro")
 
         val host =
             startActivityControllerNormallyOpenCollectionWithIntent(
                 DeckPicker::class.java,
                 Intent().putExtra(AnkiquestHomeActivity.EXTRA_SKIP_HOME, true),
             ).get()
+        advanceRobolectricLooper()
+        assertNull(promptDialog(host), "no prompt without verified account epoch")
+
+        val decision = verifiedDecision()
+        AnkiquestDonationPrompt.forgetOffer()
+        AnkiquestDonationPrompt.offer(host, decision)
         advanceRobolectricLooperUntil { promptDialog(host) != null }
-        assertNotNull(promptDialog(host), "the prompt asks without an account")
+        assertNotNull(promptDialog(host), "the prompt needs a verified epoch")
 
         // However often the app looks again, one start offers one prompt.
         (promptDialog(host)!!.dialog as AlertDialog).dismiss()
         advanceRobolectricLooper()
-        AnkiquestDonationPrompt.offer(host)
+        AnkiquestDonationPrompt.offer(host, decision)
         advanceRobolectricLooper()
         assertNull(promptDialog(host), "not twice in one start")
         BackupManagerTestUtilities.reset()
@@ -282,14 +338,16 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         AnkiquestGreeting.remember(AnkiquestGreeting.State.SHOWN)
         AnkiquestOptimizeReminder.remember(AnkiquestOptimizeRule.State.Off)
 
-        // Everything else says ask; the missing export says no.
+        // A verified account could ask, but the missing export says no.
+        signIn("cerro")
         val host =
             startActivityControllerNormallyOpenCollectionWithIntent(
                 DeckPicker::class.java,
                 Intent().putExtra(AnkiquestHomeActivity.EXTRA_SKIP_HOME, true),
             ).get()
         advanceRobolectricLooper()
-        AnkiquestDonationPrompt.offer(host)
+        AnkiquestDonationPrompt.forgetOffer()
+        AnkiquestDonationPrompt.offer(host, verifiedDecision())
         advanceRobolectricLooper()
         assertNull(promptDialog(host), "the export is missing")
         BackupManagerTestUtilities.reset()
@@ -325,8 +383,10 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         AnkiquestSettingsSync.switchOwner(prefs)
     }
 
+    private fun verifiedDecision() = AnkiquestDonationPrompt.Decision(AnkiquestSettingsSync.ownerOf(), verifiedEpoch)
+
     private fun showPrompt(host: DeckPicker): AlertDialog {
-        AnkiquestDonationPromptDialog.forOwner(AnkiquestSettingsSync.ownerOf()).showNow(host.supportFragmentManager, "donation")
+        AnkiquestDonationPromptDialog.forDecision(verifiedDecision()).showNow(host.supportFragmentManager, "donation")
         return host.supportFragmentManager.fragments
             .filterIsInstance<AnkiquestDonationPromptDialog>()
             .single()
@@ -343,6 +403,8 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             when (val value = get(key)) {
                 JSONObject.NULL -> null
                 is JSONArray -> value.toString()
+                is JSONObject -> value.toMap()
+                is Int -> value.toLong()
                 else -> value
             }
         }

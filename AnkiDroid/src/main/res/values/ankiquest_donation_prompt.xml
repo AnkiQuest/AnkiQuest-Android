@@ -3,6 +3,7 @@
 <resources>
     <!-- AnkiQuest-Server tests/fixtures/donation_prompt.json "wording", in its order; the desktop add-on shows the same. -->
     <string name="ankiquest_donation_key" translatable="false">ankiquestDonationSwitch</string>
+    <string name="ankiquest_donation_campaign_key" translatable="false">ankiquestDonationCampaignSwitch</string>
     <string name="aq_donation_title">Donate your review data to improve scheduling?</string>
     <string name="aq_donation_yes">Yes</string>
     <string name="aq_donation_no">No</string>
@@ -12,4 +13,7 @@
     <string name="aq_donation_setting_unavailable">This version of Anki can\'t make the donation export</string>
     <!-- One string, so the owner can rewrite the disclosure; a change to it bumps AnkiquestDonationRule.DISCLOSURE. -->
     <string name="aq_donation_body">You can donate your review history and scheduling data to improve scheduling. No card text is sent. The data goes to the AnkiQuest server and Jonathan Schoreels\' RWKV donation campaign, and is published for anyone to use. You can stop donating in settings at any time; copies already published can\'t be recalled.</string>
+    <string name="aq_donation_server">Donate review data to AnkiQuest</string>
+    <string name="aq_donation_campaign">Donate review data to the RWKV campaign</string>
+    <string name="aq_donation_setting_no_epoch">Donation consent could not be verified</string>
 </resources>

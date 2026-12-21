@@ -669,27 +669,52 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
     }
 
-    /**
-     * The switch is this device's consent, which never leaves it. Until the app can make the
-     * donation export, it is off, disabled and says why; the prompt asks when the export arrives.
-     */
+    /** Separate, device-local choices. An unverified epoch cannot authorize enrollment. */
     private fun bindDonation() {
-        val donation = requirePreference<SwitchPreferenceCompat>(AnkiDroidR.string.ankiquest_donation_key)
+        val decision = AnkiquestDonationPrompt.decision()
+        val consent = AnkiquestDonationPrompt.consent()
+        bindRecipient(
+            AnkiDroidR.string.ankiquest_donation_key,
+            consent.server,
+            AnkiquestDonationRule.Event.TURN_ON_SERVER,
+            AnkiquestDonationRule.Event.TURN_OFF_SERVER,
+            decision,
+        )
+        bindRecipient(
+            AnkiDroidR.string.ankiquest_donation_campaign_key,
+            consent.campaign,
+            AnkiquestDonationRule.Event.TURN_ON_CAMPAIGN,
+            AnkiquestDonationRule.Event.TURN_OFF_CAMPAIGN,
+            decision,
+        )
+    }
+
+    private fun bindRecipient(
+        key: Int,
+        consent: AnkiquestDonationRule.RecipientConsent,
+        on: AnkiquestDonationRule.Event,
+        off: AnkiquestDonationRule.Event,
+        decision: AnkiquestDonationPrompt.Decision,
+    ) {
+        val donation = requirePreference<SwitchPreferenceCompat>(key)
         val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
-        donation.isChecked = available && AnkiquestDonationPrompt.enrolled()
-        donation.isEnabled = available
+        val verified = decision.accountEpoch() != null
+        val enrolled = consent is AnkiquestDonationRule.RecipientConsent.Enrolled
+
+        // This is the saved choice, not proof of permission to transfer. Turning it off works offline.
+        donation.isChecked = enrolled
+        donation.isEnabled = enrolled || (available && verified)
         donation.setSummary(
-            if (available) {
-                AnkiDroidR.string.aq_donation_setting_summary
-            } else {
-                AnkiDroidR.string.aq_donation_setting_unavailable
+            when {
+                !available -> AnkiDroidR.string.aq_donation_setting_unavailable
+                !verified -> AnkiDroidR.string.aq_donation_setting_no_epoch
+                else -> AnkiDroidR.string.aq_donation_setting_summary
             },
         )
-        val owner = AnkiquestSettingsSync.ownerOf()
         donation.setOnPreferenceChangeListener { _, enabled ->
-            val event = if (enabled == true) AnkiquestDonationRule.Event.TURN_ON else AnkiquestDonationRule.Event.TURN_OFF
-            AnkiquestDonationPrompt.record(event, owner = owner)
-            donation.isChecked = AnkiquestDonationPrompt.enrolled()
+            val event = if (enabled == true) on else off
+            AnkiquestDonationPrompt.record(event, decision = decision)
+            bindDonation()
             false
         }
     }

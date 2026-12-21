@@ -9,4 +9,7 @@
     <string name="aq_donation_setting_summary">Enviar el historial de repasos de este dispositivo para mejorar la planificación</string>
     <string name="aq_donation_setting_unavailable">Esta versión de Anki no puede crear la exportación de la donación</string>
     <string name="aq_donation_body">Puedes donar tu historial de repasos y tus datos de planificación para mejorar la planificación. No se envía texto de tarjetas. Los datos van al servidor de AnkiQuest y a la campaña de donaciones RWKV de Jonathan Schoreels, y se publican para que cualquiera pueda usarlos. Puedes dejar de donar cuando quieras en los ajustes; las copias ya publicadas no se pueden retirar.</string>
+    <string name="aq_donation_server">Donar datos de repasos a AnkiQuest</string>
+    <string name="aq_donation_campaign">Donar datos de repasos a la campaña RWKV</string>
+    <string name="aq_donation_setting_no_epoch">No se pudo verificar el consentimiento</string>
 </resources>

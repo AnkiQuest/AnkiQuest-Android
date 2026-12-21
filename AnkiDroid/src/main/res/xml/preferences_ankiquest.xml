@@ -145,7 +145,12 @@
             android:key="@string/ankiquest_donation_key"
             android:persistent="false"
             android:summary="@string/aq_donation_setting_summary"
-            android:title="@string/aq_donation_setting" />
+            android:title="@string/aq_donation_server" />
+        <SwitchPreferenceCompat
+            android:key="@string/ankiquest_donation_campaign_key"
+            android:persistent="false"
+            android:summary="@string/aq_donation_setting_summary"
+            android:title="@string/aq_donation_campaign" />
         <ListPreference
             android:defaultValue="stable"
             android:entries="@array/ankiquest_update_channel_entries"

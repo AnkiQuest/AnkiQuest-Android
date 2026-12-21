@@ -9,4 +9,7 @@
     <string name="aq_donation_setting_summary">Den Wiederholungsverlauf dieses Geräts senden, um die Planung zu verbessern</string>
     <string name="aq_donation_setting_unavailable">Diese Anki-Version kann den Spenden-Export nicht erstellen</string>
     <string name="aq_donation_body">Du kannst deinen Wiederholungsverlauf und deine Planungsdaten spenden, um die Planung zu verbessern. Es wird kein Kartentext gesendet. Die Daten gehen an den AnkiQuest-Server und Jonathan Schoreels\' RWKV-Spendenaktion und werden veröffentlicht, damit sie jeder nutzen kann. Du kannst das Spenden jederzeit in den Einstellungen beenden; bereits veröffentlichte Kopien lassen sich nicht zurückholen.</string>
+    <string name="aq_donation_server">Wiederholungsdaten an AnkiQuest spenden</string>
+    <string name="aq_donation_campaign">Wiederholungsdaten an die RWKV-Aktion spenden</string>
+    <string name="aq_donation_setting_no_epoch">Die Einwilligung konnte nicht überprüft werden</string>
 </resources>

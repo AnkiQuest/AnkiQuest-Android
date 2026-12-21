@@ -35,21 +35,30 @@ object AnkiquestDonationRule {
         data object NeverAsk : Prompt
     }
 
-    /** This device's choice. Never synced: each device uploads its own export. */
-    sealed interface Consent {
-        data object Undecided : Consent
+    enum class Recipient { SERVER, CAMPAIGN }
+
+    /** This device's choice for one recipient. Never synced. */
+    sealed interface RecipientConsent {
+        data object Undecided : RecipientConsent
 
         /** "Yes" or the settings switch, under the disclosure version shown then. */
         data class Enrolled(
             val disclosure: Int,
-        ) : Consent
+            val epoch: Long,
+        ) : RecipientConsent
 
         /** The settings switch turned off. */
-        data object OptedOut : Consent
+        data object OptedOut : RecipientConsent
     }
 
-    /** What the player does: an answer to the prompt or the settings switch. */
-    enum class Event { YES, NO, DONT_ASK_AGAIN, TURN_ON, TURN_OFF }
+    /** Separate choices for each recipient, scoped to the signed-in account on this device. */
+    data class Consent(
+        val server: RecipientConsent = RecipientConsent.Undecided,
+        val campaign: RecipientConsent = RecipientConsent.Undecided,
+    )
+
+    /** What the player does: an answer to the prompt or a recipient switch. */
+    enum class Event { YES, NO, DONT_ASK_AGAIN, TURN_ON_SERVER, TURN_OFF_SERVER, TURN_ON_CAMPAIGN, TURN_OFF_CAMPAIGN, WITHDRAW }
 
     /** What the app reads when it opens. */
     data class Inputs(
@@ -57,6 +66,8 @@ object AnkiquestDonationRule {
         val export: Export,
         /** The disclosure version this app shows, [DISCLOSURE]. */
         val disclosure: Int,
+        /** Authenticated account epoch, absent until verified. */
+        val epoch: Long?,
         val prompt: Prompt,
         val consent: Consent,
     )
@@ -68,5 +79,5 @@ object AnkiquestDonationRule {
     )
 
     /** Whether to show the prompt, and if not, why not: the first rule that holds. Only [ASK] shows it. */
-    enum class Verdict { NO_EXPORT, ENROLLED, OPTED_OUT, NEVER_ASK, ASK_LATER, ASK }
+    enum class Verdict { NO_EXPORT, NO_EPOCH, NO_DISCLOSURE, ENROLLED, OPTED_OUT, NEVER_ASK, ASK_LATER, ASK }
 }
