@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       iterations:
-        description: "Number of iterations to run. Default 1. Max 256."
+        description: "Number of iterations to run. Default 1. Max 51."
         required: true
         default: 1
         type: number
@@ -37,6 +37,7 @@ jobs:
   # AnkiDroid/src/main/assets/ankiquest/release-notes.md ships in the APK and a unit test reads it.
   # The same list is in every ankiquest_*.yml that skips documentation (.github/tests/docs-only.test.ts).
   changes:
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -62,13 +63,9 @@ jobs:
             LICENSES/**
             docs/**
 
-  # We want to generate our matrix dynamically
-  # Initial job generates the matrix as a JSON, and following job will use deserialize and use the result
-  # Skipped for documentation-only changes, which skips the emulator tests after it. A failed
-  # changes job leaves the output empty, so the tests still run.
+  # Only scheduled and manual runs need the full device matrix.
   matrix_prep:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.build-matrix.outputs.result }}
@@ -79,71 +76,42 @@ jobs:
           INPUTS: ${{ toJSON(inputs) }}
         with:
           script: |
-            // by default, we will run one iteration
-            let iterationArray = [0]
-
-            // workflow dispatch will be a drop-down of different options
-            if (context.eventName === "workflow_dispatch") {
-              const inputs = JSON.parse(process.env.INPUTS)
-              console.log('inputs is: ' + JSON.stringify(inputs))
-
-              const iterationInput = inputs.iterations
-              console.log('iterations input is: ' + iterationInput)
-              // this will expand for example with input 5 => [0, 1, 2, 3, 4]
-              iterationArray = []
-              for (let i = 0; i < iterationInput; i++) {
-                iterationArray.push(i);
-              }
-              console.log('iterationArray is: ' + iterationArray)
+            const count = context.eventName === "workflow_dispatch" ? Number(JSON.parse(process.env.INPUTS).iterations) : 1
+            // Four phones and a tablet per iteration, up to 256 jobs per matrix.
+            if (!Number.isInteger(count) || count < 1 || count > 51) {
+              throw new Error("iterations must be a whole number from 1 to 51")
             }
-
-            // TODO Refactor to make these dynamic with a minSdk/max bracket only on schedule, not push
-            let apiLevel = [36];
-
-            // These are used for performance tuning what emulator to use.
-            // try different architectures, targets, delays etc
-            let arch = ['x86_64'];
-            let target = ['google_apis', 'google_apis_ps16k'];
-            let include = [];
-            // Keep API 37, the 16 KB emulator and the tablet off the per-change CI path.
-            // Scheduled and manual runs exercise both API levels and targets, plus a tablet.
-            if (context.eventName !== 'schedule' && context.eventName !== 'workflow_dispatch') {
-              target = ['google_apis'];
-            } else {
-              // Keep the minor version: SDK 37 packages use android-37.0.
-              apiLevel.push('37.0');
-              include = iterationArray.map((iteration) => ({
-                "iteration": iteration,
-                "api-level": 36,
-                "arch": "x86_64",
-                "target": "google_apis",
-                "first-boot-delay": 600,
-                "device": "tablet",
-                "profile": "pixel_tablet"
-              }));
-            }
-            let firstBootDelay = [600];
-
+            const iterations = Array.from({ length: count }, (_, index) => index)
             return {
-              "iteration": iterationArray,
-              "api-level": apiLevel,
-              "arch": arch,
-              "target": target,
-              "first-boot-delay": firstBootDelay,
-              "device": ["phone"],
-              "include": include
+              iteration: iterations,
+              // Keep the minor version: SDK 37 packages use android-37.0.
+              "api-level": [36, "37.0"],
+              arch: ["x86_64"],
+              target: ["google_apis", "google_apis_ps16k"],
+              "first-boot-delay": [600],
+              device: ["phone"],
+              include: iterations.map(iteration => ({
+                iteration,
+                "api-level": 36,
+                arch: "x86_64",
+                target: "google_apis",
+                "first-boot-delay": 600,
+                device: "tablet",
+                profile: "pixel_tablet"
+              }))
             }
       - name: Debug Output
         env:
           MATRIX: ${{ steps.build-matrix.outputs.result }}
         run: echo "$MATRIX"
 
-  # This uses the matrix generated from the matrix-prep stage
-  # it will run unit tests on whatever OS combinations are desired
+  # A failed detector leaves the output empty, so the emulator still runs.
+  # Scheduled and manual runs must have a full matrix before they can start.
   emulator_test:
     name: Android Emulator Test (${{ matrix.api-level }}, ${{ matrix.arch }}, ${{ matrix.target }}, ${{ matrix.first-boot-delay }}, ${{ matrix.iteration }}${{ matrix.device == 'tablet' && ', tablet' || '' }})
     runs-on: ubuntu-latest
-    needs: matrix_prep
+    needs: [changes, matrix_prep]
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && ((github.event_name != 'workflow_dispatch' && github.event_name != 'schedule') || (needs.matrix_prep.result == 'success' && needs.matrix_prep.outputs.matrix != '')) }}
     timeout-minutes: 75
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -158,7 +126,8 @@ jobs:
         if [ '${{ matrix.api-level }}' = '37.0' ]; then sed -i 's/^target=.*/target=android-37/' "$ANDROID_AVD_HOME/test.ini" "$ANDROID_AVD_HOME/test.avd/config.ini"; fi
     strategy:
       fail-fast: false
-      matrix: ${{fromJson(needs.matrix_prep.outputs.matrix)}}
+      # Per-change runs use a single API 36 phone.
+      matrix: ${{ fromJSON(needs.matrix_prep.outputs.matrix || '{"iteration":[0],"api-level":[36],"arch":["x86_64"],"target":["google_apis"],"first-boot-delay":[600],"device":["phone"]}') }}
     steps:
       - name: Free Disk Space (Ubuntu)
         uses: insightsengineering/disk-space-reclaimer@dae9fabcb8febe09f6585471948acf9dc9a57489 # v1.1.2
