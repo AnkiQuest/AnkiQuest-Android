@@ -29,6 +29,7 @@ import com.ichi2.anki.SingleFragmentActivity
 import com.ichi2.anki.StoragePermissionSet
 import com.ichi2.anki.StudyOptionsActivity
 import com.ichi2.anki.account.AccountActivity
+import com.ichi2.anki.ankiquest.AnkiquestApkHandoffActivity
 import com.ichi2.anki.ankiquest.AnkiquestCalendarActivity
 import com.ichi2.anki.ankiquest.AnkiquestChallengesActivity
 import com.ichi2.anki.ankiquest.AnkiquestChangelogActivity
@@ -154,6 +155,7 @@ object ActivityList {
             get(AnkiquestChangelogActivity::class.java),
             get(AnkiquestCountdownsActivity::class.java),
             get(AnkiquestEcosystemActivity::class.java),
+            get(AnkiquestApkHandoffActivity::class.java),
         )
 
     private fun intentForCardTemplateBrowserAppearanceEditor(): Intent {

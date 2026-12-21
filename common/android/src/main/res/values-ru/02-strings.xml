@@ -84,12 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Строится список меток&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d отложен</item>
-        <item quantity="few">+%d отложено</item>
-        <item quantity="many">+%d отложено</item>
-        <item quantity="other">+%d отложено</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Всего новых карточек</string>
     <string name="studyoptions_total_label">Всего карточек</string>
     <!-- Card editor -->

@@ -84,11 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">בניית רשימת תגיות&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d קבור</item>
-        <item quantity="two">+%d קבורים</item>
-        <item quantity="other">+%d קבורים</item>
-    </plurals>
     <string name="studyoptions_total_new_label">סה\"כ קלפים חדשים</string>
     <string name="studyoptions_total_label">סה\"כ קלפים</string>
     <!-- Card editor -->

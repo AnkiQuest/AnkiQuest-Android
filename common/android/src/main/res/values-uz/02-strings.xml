@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Teglar röyxati qurilmoqda</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d kömildi</item>
-        <item quantity="other">+%d kömildi</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Jami yangi kartalar</string>
     <string name="studyoptions_total_label">Jami kartalar</string>
     <!-- Card editor -->

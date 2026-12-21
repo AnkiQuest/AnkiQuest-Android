@@ -3,12 +3,47 @@
 <resources>
     <string name="ankiquest_ecosystem_title" maxLength="41">Applications compagnes</string>
     <string name="ankiquest_ecosystem_summary">Installer et mettre \u00e0 jour les applications qui fonctionnent avec AnkiQuest, depuis leurs versions nightly</string>
+    <string name="ankiquest_ecosystem_refresh">Rechercher des mises \u00e0 jour</string>
+    <string name="ankiquest_ecosystem_intro">Ces applications sont des projets open source d\u2019autres personnes. AnkiQuest ne les cr\u00e9e pas.</string>
+    <string name="ankiquest_ecosystem_intro_forks">AnkiQuest en propose des versions modifi\u00e9es (forks). Si quelque chose ne fonctionne pas dans ces versions, signalez-le \u00e0 AnkiQuest, pas aux auteurs d\u2019origine.</string>
+    <plurals name="ankiquest_ecosystem_updates">
+        <item quantity="one">%d mise \u00e0 jour disponible</item>
+        <item quantity="other">%d mises \u00e0 jour disponibles</item>
+    </plurals>
     <string name="ankiquest_ecosystem_install">Installer</string>
     <string name="ankiquest_ecosystem_update">Mettre \u00e0 jour</string>
-    <string name="ankiquest_ecosystem_installed">Install\u00e9e</string>
-    <string name="ankiquest_ecosystem_not_installed">Non install\u00e9e</string>
-    <string name="ankiquest_ecosystem_nightly">Nightly la plus r\u00e9cente\u00a0: %1$s, compil\u00e9e %2$s</string>
-    <string name="ankiquest_ecosystem_downloading">T\u00e9l\u00e9chargement de %1$s\u2026</string>
-    <string name="ankiquest_ecosystem_failed">Impossible d\u2019installer %1$s.</string>
+    <string name="ankiquest_ecosystem_open">Ouvrir</string>
+    <string name="ankiquest_ecosystem_retry">V\u00e9rifier \u00e0 nouveau</string>
     <string name="ankiquest_ecosystem_open_releases">Ouvrir les releases</string>
+    <string name="ankiquest_ecosystem_not_installed">Non install\u00e9e</string>
+    <string name="ankiquest_ecosystem_checking">Recherche de mises \u00e0 jour\u2026</string>
+    <string name="ankiquest_ecosystem_up_to_date">\u00c0 jour</string>
+    <string name="ankiquest_ecosystem_update_available">Mise \u00e0 jour disponible</string>
+    <string name="ankiquest_ecosystem_latest_unknown">Impossible de v\u00e9rifier les mises \u00e0 jour</string>
+    <string name="ankiquest_ecosystem_installed_version">Version %1$s, install\u00e9e le %2$s</string>
+    <string name="ankiquest_ecosystem_nightly">Nightly la plus r\u00e9cente\u00a0: compil\u00e9e le %1$s, %2$s</string>
+    <string name="ankiquest_ecosystem_nightly_undated">Nightly la plus r\u00e9cente\u00a0: %1$s</string>
+    <string name="ankiquest_ecosystem_downloading">T\u00e9l\u00e9chargement de %1$s\u2026 %2$d%%</string>
+    <string name="ankiquest_ecosystem_failed">Impossible d\u2019installer %1$s.</string>
+    <string name="ankiquest_ecosystem_ready">%1$s est pr\u00eate \u00e0 \u00eatre install\u00e9e.</string>
+    <string name="ankiquest_ecosystem_upstream">Projet d\u2019origine\u00a0: %1$s</string>
+    <string name="ankiquest_ecosystem_fork">Notre version\u00a0: %1$s</string>
+    <string name="ankiquest_ecosystem_you_need">Il vous faut\u00a0: %1$s</string>
+    <string name="ankiquest_ecosystem_setup">R\u00e9glages\u00a0: %1$s</string>
+    <string name="ankiquest_ecosystem_about_hoshi">Un lecteur de livres num\u00e9riques (EPUB) pour apprendre des langues, avant tout le japonais. Cherchez des mots pendant la lecture avec les dictionnaires Yomitan et transformez-les en cartes\u00a0; il peut aussi vous lire le livre \u00e0 voix haute.</string>
+    <string name="ankiquest_ecosystem_setup_hoshi">Choisissez AnkiQuest dans ses r\u00e9glages Anki.</string>
+    <string name="ankiquest_ecosystem_about_microreview">R\u00e9visez des cartes quelques secondes \u00e0 la fois, depuis une notification, l\u2019\u00e9cran de verrouillage ou un widget, sans ouvrir AnkiQuest.</string>
+    <string name="ankiquest_ecosystem_setup_microreview">Choisissez AnkiQuest comme application de cartes.</string>
+    <string name="ankiquest_ecosystem_about_ankiblock">Bloque les applications et les sites qui distraient jusqu\u2019\u00e0 ce que vous ayez fini vos cartes.</string>
+    <string name="ankiquest_ecosystem_setup_ankiblock">Si AnkiDroid est aussi install\u00e9, choisissez laquelle des deux il lit.</string>
+    <string name="ankiquest_ecosystem_about_wear">R\u00e9visez des cartes sur une montre Wear OS. C\u2019est l\u2019application du t\u00e9l\u00e9phone.</string>
+    <string name="ankiquest_ecosystem_needs_wear">Une montre Wear OS</string>
+    <string name="ankiquest_ecosystem_setup_wear">Choisissez AnkiQuest dans \u00ab\u00a0Flashcard app\u00a0\u00bb.</string>
+    <string name="ankiquest_ecosystem_about_garmanki">R\u00e9visez des cartes sur une montre Garmin. C\u2019est l\u2019application du t\u00e9l\u00e9phone qui relie la montre \u00e0 vos cartes.</string>
+    <string name="ankiquest_ecosystem_needs_garmanki">Une montre Garmin avec l\u2019application GarmAnki.</string>
+    <string name="ankiquest_ecosystem_about_ankiconnect">Permet au dictionnaire Yomitan d\u2019un navigateur mobile comme Firefox d\u2019ajouter des cartes \u00e0 vos paquets.</string>
+    <string name="ankiquest_ecosystem_needs_ankiconnect">Un navigateur avec Yomitan.</string>
+    <string name="ankiquest_ecosystem_about_mcp">Permet aux assistants IA compatibles MCP, comme Claude, de travailler avec vos paquets\u00a0: cr\u00e9er, chercher et r\u00e9viser des cartes.</string>
+    <string name="ankiquest_ecosystem_needs_mcp">Un assistant IA compatible MCP.</string>
+    <string name="ankiquest_ecosystem_warn_mcp">L\u2019assistant que vous connectez peut lire et modifier vos cartes.</string>
 </resources>

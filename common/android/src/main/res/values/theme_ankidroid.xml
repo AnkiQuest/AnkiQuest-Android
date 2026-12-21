@@ -42,7 +42,6 @@
         <item name="newCountColor">@color/material_indigo_700</item>
         <item name="learnCountColor">@color/material_red_700</item>
         <item name="reviewCountColor">@color/material_green_800</item>
-        <item name="buryCountColor">@color/disabled_gray_light</item>
         <item name="zeroCountColor">@color/zero_count_color</item>
         <!-- Study Screen colors -->
         <item name="againButtonBackground">@color/material_red_700</item>

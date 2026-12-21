@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Siltide nimekirja loomine&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d buried</item>
-        <item quantity="other">+%d buried</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Kokku uusi kaarte</string>
     <string name="studyoptions_total_label">Kaarte kokku</string>
     <!-- Card editor -->

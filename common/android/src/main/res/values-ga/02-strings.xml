@@ -84,13 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Building list of tags&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d buried</item>
-        <item quantity="two">+%d buried</item>
-        <item quantity="few">+%d buried</item>
-        <item quantity="many">+%d buried</item>
-        <item quantity="other">+%d buried</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Total new cards</string>
     <string name="studyoptions_total_label">Total cards</string>
     <!-- Card editor -->

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- One companion app: what it is, what it needs, where it comes from, and its buttons.
+     Sizes and colours follow the home screen's cards (AnkiquestBoardViews). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/ankiquest_ecosystem_card"
+    android:paddingStart="16dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="12dp">
+    <TextView
+        android:id="@+id/aq_ecosystem_item_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:textColor="@color/aq_home_text" />
+    <!-- State and version first, directly under the name. -->
+    <TextView
+        android:id="@+id/aq_ecosystem_item_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textSize="14sp"
+        android:textColor="@color/aq_home_muted" />
+    <TextView
+        android:id="@+id/aq_ecosystem_item_about"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textSize="14sp"
+        android:textColor="@color/aq_home_muted" />
+    <TextView
+        android:id="@+id/aq_ecosystem_item_needs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textSize="14sp"
+        android:textColor="@color/aq_home_muted" />
+    <TextView
+        android:id="@+id/aq_ecosystem_item_warn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textSize="14sp"
+        android:textColor="@color/aq_home_text"
+        android:visibility="gone" />
+    <TextView
+        android:id="@+id/aq_ecosystem_item_nightly"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textSize="14sp"
+        android:textColor="@color/aq_home_muted" />
+    <TextView
+        android:id="@+id/aq_ecosystem_item_upstream"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:minHeight="48dp"
+        android:gravity="center_vertical"
+        android:textSize="14sp"
+        android:textColor="@color/aq_home_accent"
+        android:background="?attr/selectableItemBackground" />
+    <TextView
+        android:id="@+id/aq_ecosystem_item_fork"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:gravity="center_vertical"
+        android:textSize="14sp"
+        android:textColor="@color/aq_home_accent"
+        android:background="?attr/selectableItemBackground" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:orientation="horizontal">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/aq_ecosystem_item_action"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:minHeight="48dp"
+            android:textAllCaps="false"
+            android:textSize="16sp"
+            android:textColor="@color/aq_home_primary_text"
+            app:backgroundTint="@color/aq_home_primary"
+            app:cornerRadius="12dp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/aq_ecosystem_item_open"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:textAllCaps="false"
+            android:textSize="16sp"
+            android:textColor="@color/aq_home_text"
+            app:backgroundTint="@color/aq_home_surface"
+            app:strokeWidth="1dp"
+            app:strokeColor="@color/aq_home_outline"
+            app:cornerRadius="12dp" />
+    </LinearLayout>
+</LinearLayout>

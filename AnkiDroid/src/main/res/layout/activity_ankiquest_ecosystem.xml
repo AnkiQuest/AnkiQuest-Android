@@ -35,7 +35,26 @@
             android:textSize="20sp"
             android:textStyle="bold"
             android:textColor="@color/aq_home_text" />
+        <ImageButton
+            android:id="@+id/aq_ecosystem_refresh"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:padding="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_refresh_white"
+            app:tint="@color/aq_home_text"
+            android:contentDescription="@string/ankiquest_ecosystem_refresh" />
     </LinearLayout>
+    <TextView
+        android:id="@+id/aq_ecosystem_summary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="16dp"
+        android:textSize="14sp"
+        android:textColor="@color/aq_home_muted"
+        android:visibility="gone" />
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -48,6 +67,9 @@
             android:paddingStart="16dp"
             android:paddingTop="4dp"
             android:paddingEnd="16dp"
-            android:paddingBottom="8dp" />
+            android:paddingBottom="16dp">
+            <!-- Whose apps these are; always visible, above every row. -->
+            <include layout="@layout/item_ankiquest_ecosystem_intro" />
+        </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

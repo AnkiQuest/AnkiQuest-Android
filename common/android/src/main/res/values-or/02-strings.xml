@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Building list of tags&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%dଟିଏ ସ୍ଥଗିତ କରାଗଲା</item>
-        <item quantity="other">+%dଟି ସ୍ଥଗିତ କରାଗଲା</item>
-    </plurals>
     <string name="studyoptions_total_new_label">ମୋଟ ନୂଆ ପତ୍ର</string>
     <string name="studyoptions_total_label">ମୋଟ ପତ୍ର</string>
     <!-- Card editor -->

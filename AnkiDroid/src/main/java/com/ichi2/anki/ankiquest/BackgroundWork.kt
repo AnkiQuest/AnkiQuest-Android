@@ -32,7 +32,7 @@ import timber.log.Timber
  */
 object BackgroundWork {
     /** What can hold the app. */
-    enum class Work { RWKV, UPDATE, SYNC }
+    enum class Work { RWKV, UPDATE, SYNC, COMPANION }
 
     /** The notification's lines; no [percent] means the length isn't known. */
     data class Notice(
