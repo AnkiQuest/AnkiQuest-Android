@@ -25,7 +25,7 @@ function expected(os, iteration) {
     return { os, include: os.map(os => ({ os, name: os.split("-")[0] })), iteration };
 }
 
-const platforms = ["ubuntu-latest", "macos-latest", "windows-latest"];
+const platforms = ["ubuntu-latest", "windows-latest"];
 
 function context(event, matrixResult = "skipped", matrixOutput = "", cancelled = false, code = "true") {
     return {
@@ -49,7 +49,7 @@ function condition(job, context) {
 
 function expandedMatrix(context) {
     const yaml = unit.match(/^ {6}matrix: (.*)$/m)[1];
-    const value = yaml === ">-" 
+    const value = yaml === ">-"
         ? unit.match(/^ {6}matrix: >-\n((?: {8}.*\n)+)/m)[1].trim().replace(/\n +/g, " ")
         : yaml;
     return vm.runInNewContext(value.slice(3, -2).trim(), context);
@@ -75,12 +75,18 @@ for (const event of ["pull_request", "merge_group"]) {
 }
 
 for (const event of ["push", "schedule"]) {
-    test(`${event} keeps all three systems`, () => {
+    test(`${event} keeps Ubuntu and Windows`, () => {
         const values = context(event);
         assert.equal(condition(unit, values), true);
         assert.deepEqual(expandedMatrix(values), expected(platforms, [1]));
     });
 }
+
+test("manual choices match the supported runners", () => {
+    const choices = [...workflow.matchAll(/^          - '(\[".*"\])'$/gm)].map(match => JSON.parse(match[1]));
+    assert.deepEqual(choices, [platforms.slice().reverse(), ["windows-latest"], ["ubuntu-latest"]]);
+    assert.doesNotMatch(workflow, /macos-latest/);
+});
 
 test("manual dispatch keeps the selected systems and repeats", () => {
     for (const os of [platforms.slice().reverse(), ...platforms.map(os => [os])]) {

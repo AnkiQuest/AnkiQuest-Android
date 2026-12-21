@@ -43,7 +43,7 @@ class AnkiquestHttpException(
 class HomeAccountChanged : IOException("The AnkiQuest account changed")
 
 /**
- * Every request to an AnkiQuest server goes through here, so they share one redirect policy, one set
+ * Every request to an AnkiQuest server goes through here, so they share one transport policy, one set
  * of timeouts and one error type. Redirects are never followed: a bearer token or a private message
  * must not travel to a destination other than the one it was addressed to, and every caller treats a
  * redirect as a failure.
@@ -90,7 +90,14 @@ object AnkiquestApi {
             .newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
-            .build()
+            .addInterceptor { chain ->
+                // Apply the host policy before sending or resolving any request.
+                val request = chain.request()
+                if (!AnkiquestHosts.secure(request.url)) {
+                    throw AnkiquestAccount.InsecureServer()
+                }
+                chain.proceed(request)
+            }.build()
     private val quick = base.newBuilder().callTimeout(3, TimeUnit.SECONDS).build()
     private val picture = base.newBuilder().callTimeout(1, TimeUnit.SECONDS).build()
     private val standard = base.newBuilder().callTimeout(20, TimeUnit.SECONDS).build()
