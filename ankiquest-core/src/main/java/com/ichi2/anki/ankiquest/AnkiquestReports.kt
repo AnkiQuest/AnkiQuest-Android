@@ -72,11 +72,14 @@ object AnkiquestReports {
             val row = rows.getJSONObject(index)
             val receipt = row.opt("receipt") as? String
             check(receipt != null && valid(receipt) && seen.add(receipt))
+            val value = row.opt("submitted")
             val submitted =
-                when (val value = row.opt("submitted")) {
-                    is Long -> value
-                    is Int -> value.toLong()
-                    else -> error("Invalid report date")
+                if (value is Long) {
+                    value
+                } else if (value is Int) {
+                    value.toLong()
+                } else {
+                    error("Invalid report date")
                 }
             check(submitted in 1..LAST_MS)
             Report(receipt, submitted)

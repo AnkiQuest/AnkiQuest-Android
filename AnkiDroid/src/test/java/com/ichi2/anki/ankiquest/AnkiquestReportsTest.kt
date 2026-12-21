@@ -99,6 +99,17 @@ class AnkiquestReportsTest : RobolectricTest() {
             assertEquals(receipt, item.receipt)
             assertEquals(1780000000000L, item.submitted)
 
+            for (date in listOf(1L, Int.MAX_VALUE.toLong(), Int.MAX_VALUE.toLong() + 1, 253402300799999L)) {
+                reports = """{"reports":[${row.replace("1780000000000", date.toString())}]}"""
+                assertEquals(date, AnkiquestReports.history(account).single().submitted)
+            }
+            for (value in listOf("null", "\"1\"", "1.5", "1.0", "0", "-1", "253402300800000", Long.MAX_VALUE.toString())) {
+                reports = """{"reports":[${row.replace("1780000000000", value)}]}"""
+                assertFailsWith<IllegalStateException> { AnkiquestReports.history(account) }
+            }
+            reports = """{"reports":[{"receipt":"$receipt"}]}"""
+            assertFailsWith<IllegalStateException> { AnkiquestReports.history(account) }
+
             for (bad in listOf("$row,$row", row.replace(receipt, "../"), row.replace("1780000000000", "false"))) {
                 reports = """{"reports":[$bad]}"""
                 assertFailsWith<IllegalStateException> { AnkiquestReports.history(account) }

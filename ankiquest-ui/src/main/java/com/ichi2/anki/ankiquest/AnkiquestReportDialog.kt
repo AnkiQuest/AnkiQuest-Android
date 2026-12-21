@@ -128,32 +128,33 @@ class AnkiquestReportDialog(
         if (!current()) {
             return
         }
-        task = activity.lifecycleScope.launch {
-            val progress =
-                MaterialAlertDialogBuilder(activity)
-                    .setMessage(if (action == R.string.aq_reports_history) R.string.aq_reports_loading else R.string.aq_reports_saving)
-                    .setCancelable(false)
-                    .show()
-            val result =
-                try {
-                    work()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Neither server text nor the receipt belongs in diagnostics.
+        task =
+            activity.lifecycleScope.launch {
+                val progress =
                     MaterialAlertDialogBuilder(activity)
-                        .setMessage(R.string.aq_reports_error)
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(action) { _, _ -> request(action, work, done) }
-                        .present()
-                    return@launch
-                } finally {
-                    progress.dismiss()
+                        .setMessage(if (action == R.string.aq_reports_history) R.string.aq_reports_loading else R.string.aq_reports_saving)
+                        .setCancelable(false)
+                        .show()
+                val result =
+                    try {
+                        work()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Neither server text nor the receipt belongs in diagnostics.
+                        MaterialAlertDialogBuilder(activity)
+                            .setMessage(R.string.aq_reports_error)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(action) { _, _ -> request(action, work, done) }
+                            .present()
+                        return@launch
+                    } finally {
+                        progress.dismiss()
+                    }
+                if (current()) {
+                    done(result)
                 }
-            if (current()) {
-                done(result)
             }
-        }
     }
 
     private fun MaterialAlertDialogBuilder.present() {
