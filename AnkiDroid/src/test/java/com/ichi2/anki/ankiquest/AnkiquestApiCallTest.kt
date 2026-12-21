@@ -11,6 +11,8 @@ import com.ichi2.anki.common.preferences.SharedPreferencesTestHook
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.testutils.EmptyApplication
 import kotlinx.coroutines.runBlocking
+import okhttp3.Dns
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.After
@@ -21,6 +23,9 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import timber.log.Timber
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
+import java.net.InetAddress
+import java.net.Proxy
+import java.net.UnknownHostException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -68,6 +73,42 @@ class AnkiquestApiCallTest : RobolectricTest() {
             assertTrue(answer.getBoolean("ok"))
             assertEquals(listOf("PUT /api/goal/hill Bearer hill-token {\"mode\":\"cards\"}"), requests)
         }
+
+    @Test
+    fun `all API clients refuse public HTTP before resolving the host`() {
+        val request = AnkiquestApi.request("http://quest.example".toHttpUrl(), "private-token", "en").build()
+        for (timeout in AnkiquestApi.Timeout.entries) {
+            var resolved = false
+            val client =
+                AnkiquestApi
+                    .client(timeout)
+                    .newBuilder()
+                    .proxy(Proxy.NO_PROXY)
+                    .dns(
+                        object : Dns {
+                            override fun lookup(hostname: String): List<InetAddress> {
+                                resolved = true
+                                throw UnknownHostException(hostname)
+                            }
+                        },
+                    ).build()
+
+            assertFailsWith<AnkiquestAccount.InsecureServer> { client.newCall(request).execute().close() }
+            assertTrue(!resolved, "The disallowed host must not be resolved")
+        }
+    }
+
+    @Test
+    fun `every API client still accepts HTTP on loopback`() {
+        val request = AnkiquestApi.request(HomeAccount(url, "hill", "hill-token"), "api/goal/hill").build()
+        for (timeout in AnkiquestApi.Timeout.entries) {
+            AnkiquestApi.client(timeout).newCall(request).execute().use { assertTrue(it.isSuccessful) }
+        }
+        assertEquals(
+            List(AnkiquestApi.Timeout.entries.size) { "GET /api/goal/hill Bearer hill-token " },
+            requests,
+        )
+    }
 
     @Test
     fun `a JSON mismatch is logged without the response or credentials`() {
