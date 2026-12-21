@@ -7,6 +7,7 @@ import android.text.Spanned
 import android.text.style.UnderlineSpan
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ichi2.anki.R
 import com.ichi2.anki.databinding.ViewStudyCountsBinding
 import com.ichi2.anki.libanki.sched.Counts
 import com.ichi2.themes.Themes
@@ -45,6 +46,40 @@ class StudyCountsViewTest {
         assertEquals("10", binding.newCount.text.toString())
         assertEquals("5", binding.learnCount.text.toString())
         assertEquals("20", binding.reviewCount.text.toString())
+    }
+
+    @Test
+    fun `waiting reviews are separate from ready reviews`() {
+        val counts =
+            StudyCounts(
+                reviewCount = 8,
+                rwkvWaitingReviewCount = 3,
+                activeQueue = Counts.Queue.REV,
+            )
+
+        view.updateCounts(counts)
+
+        assertEquals("8", counts.review)
+        assertEquals(
+            view.context.getString(R.string.ankiquest_rwkv_review_waiting, 8, 3),
+            binding.reviewCount.text.toString(),
+        )
+        assertTrue(binding.reviewCount.text.hasUnderlineSpan())
+    }
+
+    @Test
+    fun `waiting reviews are shown with no ready reviews and cleared on update`() {
+        view.updateCounts(StudyCounts(reviewCount = 0, rwkvWaitingReviewCount = 5))
+
+        assertEquals(
+            view.context.getString(R.string.ankiquest_rwkv_review_waiting, 0, 5),
+            binding.reviewCount.text.toString(),
+        )
+        assertFalse(binding.reviewCount.text.hasUnderlineSpan())
+
+        view.updateCounts(StudyCounts(reviewCount = 2))
+
+        assertEquals("2", binding.reviewCount.text.toString())
     }
 
     @Test
