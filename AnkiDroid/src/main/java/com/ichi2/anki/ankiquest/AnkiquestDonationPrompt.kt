@@ -8,7 +8,6 @@ import android.os.Bundle
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
-import androidx.core.os.bundleOf
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -283,7 +282,7 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
         private const val OWNER = "owner"
 
         fun forOwner(owner: String) =
-            AnkiquestDonationPromptDialog().apply { arguments = bundleOf(OWNER to owner) }
+            AnkiquestDonationPromptDialog().apply { arguments = Bundle().apply { putString(OWNER, owner) } }
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
