@@ -300,6 +300,42 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
     }
 
     @Test
+    fun `rest days opened for a previous account cannot change the next account`() {
+        mockkObject(Ankiquest)
+        try {
+            val next = identity.copy(user = "ana", token = "new-token")
+            coEvery { Ankiquest.restDays() } returns setOf(6, 7)
+            coEvery { Ankiquest.setRestDays(any()) } returns setOf(6, 7)
+            coEvery { AnkiquestBoards.player(next, next.user) } returns
+                own.copy(profile = profile.copy(user = next.user, display = "Ana"))
+            val controller =
+                startActivityControllerNormallyOpenCollectionWithIntent(
+                    this,
+                    AnkiquestProfileActivity::class.java,
+                    AnkiquestProfileActivity.intent(targetContext, null),
+                )
+            val screen = controller.get()
+            advanceRobolectricLooperUntil { !screen.findViewById<View>(AnkiDroidR.id.aq_board_loading).isVisible }
+            screen.click(screen.getString(R.string.aq_profile_rest_days))
+            val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+            assertTrue(dialog.isShowing)
+
+            // A sign-in or rename can change the profile before its old dialog receives a callback.
+            controller.pause()
+            every { HomeAccount.current(any()) } returns next
+            controller.resume()
+            advanceRobolectricLooperUntil { !screen.findViewById<View>(AnkiDroidR.id.aq_board_loading).isVisible }
+            assertFalse(dialog.isShowing)
+
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+            advanceRobolectricLooper()
+            coVerify(exactly = 0) { Ankiquest.setRestDays(any()) }
+        } finally {
+            unmockkObject(Ankiquest)
+        }
+    }
+
+    @Test
     fun `another player can be muted and their deck alerts stopped from their profile`() {
         coEvery { AnkiquestBoards.player(identity, "cerro") } returns
             AnkiquestBoards.PlayerPage(profile.copy(user = "cerro", display = "Cerro"), own = false, wins = emptyList())
