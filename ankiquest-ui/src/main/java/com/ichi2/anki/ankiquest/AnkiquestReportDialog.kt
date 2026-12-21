@@ -2,6 +2,7 @@
 
 package com.ichi2.anki.ankiquest
 
+import android.content.DialogInterface
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -12,14 +13,26 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ichi2.anki.ankiquest.AnkiquestReports.Reason
 import com.ichi2.anki.ankiquest.ui.R
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 
-/** Each step binds to the account that opened the item. The receipt lives only in the success dialog. */
+/** Bind both submission and the settings list to the account that opened them. */
 class AnkiquestReportDialog(
     private val activity: AppCompatActivity,
     private val account: HomeAccount,
-    private val source: AnkiquestReports.Source,
+    private val source: AnkiquestReports.Source? = null,
 ) {
+    private var dialog: DialogInterface? = null
+    private var task: Job? = null
+
+    /** A settings screen can outlive the account, even while a request is in flight. */
+    fun close() {
+        task?.cancel()
+        dialog?.dismiss()
+    }
+
     private fun current(): Boolean =
         activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
             AnkiquestReports.available(account) &&
@@ -27,6 +40,10 @@ class AnkiquestReportDialog(
 
     fun show() {
         if (!current()) {
+            return
+        }
+        if (source == null) {
+            request(R.string.aq_reports_history, { AnkiquestReports.history(account) }, ::history)
             return
         }
         val labels =
@@ -41,12 +58,13 @@ class AnkiquestReportDialog(
             }
         MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.aq_reports_title)
-            .setItems(labels.toTypedArray()) { _, index -> confirm(Reason.entries[index], labels[index]) }
+            .setItems(labels.toTypedArray()) { _, index -> confirm(source, Reason.entries[index], labels[index]) }
             .setNegativeButton(android.R.string.cancel, null)
             .present()
     }
 
     private fun confirm(
+        selected: AnkiquestReports.Source,
         reason: Reason,
         label: String,
     ) {
@@ -55,7 +73,7 @@ class AnkiquestReportDialog(
             .setMessage(R.string.aq_reports_notice)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.aq_reports_send) { _, _ ->
-                request(R.string.aq_reports_send, { AnkiquestReports.send(account, source, reason) }, ::sent)
+                request(R.string.aq_reports_send, { AnkiquestReports.send(account, selected, reason) }, ::sent)
             }.present()
     }
 
@@ -63,14 +81,43 @@ class AnkiquestReportDialog(
         MaterialAlertDialogBuilder(activity)
             .setMessage(R.string.aq_reports_sent)
             .setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(R.string.aq_reports_withdraw) { _, _ ->
-                request(R.string.aq_reports_withdraw, { AnkiquestReports.withdraw(account, receipt) }) {
-                    MaterialAlertDialogBuilder(activity)
-                        .setMessage(R.string.aq_reports_withdrawn)
-                        .setPositiveButton(android.R.string.ok, null)
-                        .present()
-                }
+            .setNegativeButton(R.string.aq_reports_withdraw) { _, _ -> withdraw(receipt) }
+            .present()
+    }
+
+    private fun history(rows: List<AnkiquestReports.Report>) {
+        val list = MaterialAlertDialogBuilder(activity).setTitle(R.string.aq_reports_history)
+        if (rows.isEmpty()) {
+            list
+                .setMessage(R.string.aq_reports_empty)
+                .setPositiveButton(android.R.string.ok, null)
+                .present()
+            return
+        }
+
+        // Capture the exact row. A refresh on another device cannot change the selection.
+        val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
+        val dates = rows.map { format.format(Date(it.submitted)) }
+        list
+            .setNegativeButton(android.R.string.cancel, null)
+            .setItems(dates.toTypedArray()) { _, index ->
+                val selected = rows[index]
+                MaterialAlertDialogBuilder(activity)
+                    .setTitle(dates[index])
+                    .setMessage(R.string.aq_reports_confirm)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.aq_reports_withdraw) { _, _ -> withdraw(selected.receipt) }
+                    .present()
             }.present()
+    }
+
+    private fun withdraw(receipt: String) {
+        request(R.string.aq_reports_withdraw, { AnkiquestReports.withdraw(account, receipt) }) {
+            MaterialAlertDialogBuilder(activity)
+                .setMessage(R.string.aq_reports_withdrawn)
+                .setPositiveButton(android.R.string.ok, null)
+                .present()
+        }
     }
 
     private fun <T> request(
@@ -81,10 +128,10 @@ class AnkiquestReportDialog(
         if (!current()) {
             return
         }
-        activity.lifecycleScope.launch {
+        task = activity.lifecycleScope.launch {
             val progress =
                 MaterialAlertDialogBuilder(activity)
-                    .setMessage(R.string.aq_reports_saving)
+                    .setMessage(if (action == R.string.aq_reports_history) R.string.aq_reports_loading else R.string.aq_reports_saving)
                     .setCancelable(false)
                     .show()
             val result =
@@ -113,14 +160,20 @@ class AnkiquestReportDialog(
         if (!current()) {
             return
         }
-        val dialog = show()
+        val shown = show()
+        dialog = shown
         val observer =
             object : DefaultLifecycleObserver {
                 override fun onStop(owner: LifecycleOwner) {
-                    dialog.dismiss()
+                    shown.dismiss()
                 }
             }
-        dialog.setOnDismissListener { activity.lifecycle.removeObserver(observer) }
+        shown.setOnDismissListener {
+            if (dialog === shown) {
+                dialog = null
+            }
+            activity.lifecycle.removeObserver(observer)
+        }
         activity.lifecycle.addObserver(observer)
     }
 }

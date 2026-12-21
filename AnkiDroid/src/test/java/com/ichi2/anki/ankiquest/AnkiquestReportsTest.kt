@@ -38,12 +38,16 @@ class AnkiquestReportsTest : RobolectricTest() {
     private lateinit var server: AnkiquestTestServer
     private lateinit var account: HomeAccount
     private val receipt = "a".repeat(64)
+    private var reports = """{"reports":[]}"""
 
     @Before
     fun start() {
         SharedPreferencesTestHook.override = targetContext.sharedPrefs()
         server =
             AnkiquestTestServer { request ->
+                if (request.method == "GET" && request.path.startsWith("/api/reports/")) {
+                    return@AnkiquestTestServer TestResponse.json(reports)
+                }
                 when (request.method) {
                     "GET" -> TestResponse.json("""{"features":["reports"]}""")
                     "POST" -> TestResponse.json(JSONObject().put("receipt", receipt))
@@ -67,14 +71,39 @@ class AnkiquestReportsTest : RobolectricTest() {
     }
 
     @Test
-    fun `even a server advertising reports cannot enable either write`() =
+    fun `even a server advertising reports cannot enable the list or either write`() =
         runBlocking {
             assertTrue("reports" in AnkiquestCapabilities.refresh(account))
             assertFalse(AnkiquestReports.available(account))
             val source = assertNotNull(Source.profile(account, "other"))
+            assertFailsWith<IllegalStateException> { AnkiquestReports.history(account) }
             assertFailsWith<IllegalStateException> { AnkiquestReports.send(account, source, Reason.SPAM) }
             assertFailsWith<IllegalStateException> { AnkiquestReports.withdraw(account, receipt) }
             assertEquals(listOf("GET"), server.requests.map { it.method })
+        }
+
+    @Test
+    fun `the list uses the owner token and rejects ambiguous or invalid choices`() =
+        runBlocking {
+            mockkObject(AnkiquestReports)
+            every { AnkiquestReports.available(account) } returns true
+            assertTrue(AnkiquestReports.history(account).isEmpty())
+            val read = server.requests.single()
+            assertEquals("GET", read.method)
+            assertEquals("/api/reports/member%20name", read.uri.rawPath)
+            assertEquals("Bearer test-token", read.authorization)
+
+            val row = """{"receipt":"$receipt","submitted":1780000000000}"""
+            reports = """{"reports":[$row]}"""
+            val item = AnkiquestReports.history(account).single()
+            assertEquals(receipt, item.receipt)
+            assertEquals(1780000000000L, item.submitted)
+
+            for (bad in listOf("$row,$row", row.replace(receipt, "../"), row.replace("1780000000000", "false"))) {
+                reports = """{"reports":[$bad]}"""
+                assertFailsWith<IllegalStateException> { AnkiquestReports.history(account) }
+            }
+            assertTrue(server.requests.all { it.method == "GET" })
         }
 
     @Test

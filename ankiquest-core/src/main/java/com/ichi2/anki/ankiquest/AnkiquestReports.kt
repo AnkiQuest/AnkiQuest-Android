@@ -9,6 +9,7 @@ object AnkiquestReports {
     // A server advertising support cannot bypass the pending disclosure and operator review.
     private const val ENABLED = false
     private const val RECEIPT_LENGTH = 64
+    private const val LAST_MS = 253402300799999L // End of year 9999 in UTC.
 
     enum class Reason(
         val key: String,
@@ -55,6 +56,32 @@ object AnkiquestReports {
 
     private fun valid(receipt: String): Boolean =
         receipt.length == RECEIPT_LENGTH && receipt.all { it in '0'..'9' || it in 'a'..'f' }
+
+    /** No message, reason or status belongs on the account screen. */
+    class Report(
+        val receipt: String,
+        val submitted: Long,
+    )
+
+    suspend fun history(account: HomeAccount): List<Report> {
+        check(available(account))
+        val answer = AnkiquestApi.call(account, "GET", "api/reports/${account.encodedUser}", token = AnkiquestApi.Token.REQUIRED)
+        val rows = answer.getJSONArray("reports")
+        val seen = mutableSetOf<String>()
+        return List(rows.length()) { index ->
+            val row = rows.getJSONObject(index)
+            val receipt = row.opt("receipt") as? String
+            check(receipt != null && valid(receipt) && seen.add(receipt))
+            val submitted =
+                when (val value = row.opt("submitted")) {
+                    is Long -> value
+                    is Int -> value.toLong()
+                    else -> error("Invalid report date")
+                }
+            check(submitted in 1..LAST_MS)
+            Report(receipt, submitted)
+        }
+    }
 
     suspend fun send(
         account: HomeAccount,

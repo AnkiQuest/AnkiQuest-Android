@@ -53,6 +53,11 @@
             android:title="@string/ankiquest_export_title"
             android:summary="@string/ankiquest_export_summary" />
         <Preference
+            android:key="@string/aq_reports_key"
+            android:persistent="false"
+            android:title="@string/aq_reports_history"
+            app:isPreferenceVisible="false" />
+        <Preference
             android:key="@string/ankiquest_delete_account_key"
             android:persistent="false"
             android:title="@string/ankiquest_delete_title"

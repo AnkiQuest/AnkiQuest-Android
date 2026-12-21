@@ -12,4 +12,8 @@
     <string name="aq_reports_notice">El servidor guarda tu nombre de usuario. Los operadores ven el contenido seleccionado, su autor y el motivo. Denunciar no silencia a nadie. Las denuncias se eliminan 30 días después de su resolución o 90 días después del envío, lo que ocurra primero.</string>
     <string name="aq_reports_error">No se pudo completar la acción de la denuncia. Inténtalo de nuevo.</string>
     <string name="aq_reports_saving">Guardando…</string>
+    <string name="aq_reports_history">Tus denuncias</string>
+    <string name="aq_reports_empty">No hay denuncias que retirar.</string>
+    <string name="aq_reports_confirm">¿Retirar esta denuncia?</string>
+    <string name="aq_reports_loading">Cargando…</string>
 </resources>

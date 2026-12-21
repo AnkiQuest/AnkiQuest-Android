@@ -12,4 +12,9 @@
     <string name="aq_reports_notice">The server stores your username. Operators see the selected item, its author and your reason. Reporting does not mute anyone. Reports are deleted 30 days after resolution or 90 days after submission, whichever comes first.</string>
     <string name="aq_reports_error">Could not complete the report action. Try again.</string>
     <string name="aq_reports_saving">Saving…</string>
+    <string name="aq_reports_key" translatable="false">ankiquestReports</string>
+    <string name="aq_reports_history">Your reports</string>
+    <string name="aq_reports_empty">No reports to withdraw.</string>
+    <string name="aq_reports_confirm">Withdraw this report?</string>
+    <string name="aq_reports_loading">Loading…</string>
 </resources>

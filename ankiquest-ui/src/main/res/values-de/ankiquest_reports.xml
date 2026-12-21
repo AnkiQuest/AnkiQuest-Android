@@ -12,4 +12,8 @@
     <string name="aq_reports_notice">Der Server speichert deinen Benutzernamen. Die Betreiber sehen den ausgewählten Inhalt, dessen Verfasser und deinen Grund. Eine Meldung schaltet niemanden stumm. Sie wird 30 Tage nach Abschluss oder 90 Tage nach Eingang gelöscht, je nachdem, was zuerst eintritt.</string>
     <string name="aq_reports_error">Die Aktion für diese Meldung ist fehlgeschlagen. Versuche es erneut.</string>
     <string name="aq_reports_saving">Speichern…</string>
+    <string name="aq_reports_history">Deine Meldungen</string>
+    <string name="aq_reports_empty">Es gibt keine Meldungen zum Zurückziehen.</string>
+    <string name="aq_reports_confirm">Diese Meldung zurückziehen?</string>
+    <string name="aq_reports_loading">Wird geladen…</string>
 </resources>
