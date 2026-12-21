@@ -111,3 +111,12 @@ test("failed preparation cannot run a dispatch using the default matrix", () => 
     assert.equal(condition(unit, context("workflow_dispatch", "success", "{}", true)), false);
 });
 
+
+test("manual dispatch rejects unsupported repeats before allocating the matrix", () => {
+    for (const iterations of [0, -1, 1.5, 86]) {
+        assert.throws(() => matrix("workflow_dispatch", {
+            operatingSystems: JSON.stringify(["ubuntu-latest"]),
+            iterations,
+        }), /iterations/);
+    }
+});

@@ -88,10 +88,12 @@ jobs:
           script: |
             const inputs = JSON.parse(process.env.INPUTS)
             const osArray = JSON.parse(inputs.operatingSystems)
-            const iterationArray = []
-            for (let i = 1; i <= inputs.iterations; i++) {
-              iterationArray.push(i);
+            const maxIterations = 85
+            const iterations = Number(inputs.iterations)
+            if (!Number.isInteger(iterations) || iterations < 1 || iterations > maxIterations) {
+              throw new Error("iterations must be a whole number from 1 to " + maxIterations)
             }
+            const iterationArray = Array.from({ length: iterations }, (_, i) => i + 1)
 
             let includeArray = [];
             for(const os of osArray) {
