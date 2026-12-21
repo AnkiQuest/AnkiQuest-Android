@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
+import androidx.core.os.bundleOf
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -192,15 +193,14 @@ internal object AnkiquestDonationPrompt {
     }
 
     /**
-     * Applies [event] for the player who made it, at the time they made it. An answer changes only
-     * the prompt or only the consent. Nothing is written when another account signed in meanwhile,
-     * as the choice is not theirs.
+     * Applies [event] for the account [owner] shown the choice. An answer changes only the prompt
+     * or only the consent. Nothing is written when another account signed in meanwhile.
      */
     fun record(
         event: Event,
         prefs: SharedPreferences = AnkiDroidApp.sharedPrefs(),
+        owner: String = AnkiquestSettingsSync.ownerOf(prefs),
     ) {
-        val owner = AnkiquestSettingsSync.ownerOf(prefs)
         val now = TimeManager.time.intTimeMS()
         val written =
             AnkiquestSettingsSync.editAs(prefs, owner) {
@@ -236,6 +236,7 @@ internal object AnkiquestDonationPrompt {
             return
         }
         offer = Offer.MADE
+        val owner = AnkiquestSettingsSync.ownerOf()
         val verdict =
             try {
                 verdict(inputs())
@@ -248,11 +249,17 @@ internal object AnkiquestDonationPrompt {
             return
         }
         activity.lifecycleScope.launch {
-            activity.lifecycle.withResumed { show(activity) }
+            activity.lifecycle.withResumed { show(activity, owner) }
         }
     }
 
-    private fun show(activity: FragmentActivity) {
+    private fun show(
+        activity: FragmentActivity,
+        owner: String,
+    ) {
+        if (AnkiquestSettingsSync.ownerOf() != owner) {
+            return
+        }
         val manager = activity.supportFragmentManager
         if (manager.findFragmentByTag(TAG) != null || manager.isStateSaved) {
             return
@@ -263,7 +270,7 @@ internal object AnkiquestDonationPrompt {
         if (!AnkiquestPostStudyPrompts.ready(activity) || manager.fragments.any { it is DialogFragment && it.dialog?.isShowing == true }) {
             return
         }
-        AnkiquestDonationPromptDialog().showNow(manager, TAG)
+        AnkiquestDonationPromptDialog.forOwner(owner).showNow(manager, TAG)
     }
 }
 
@@ -272,15 +279,27 @@ internal object AnkiquestDonationPrompt {
  * puts that kind of answer.
  */
 internal class AnkiquestDonationPromptDialog : DialogFragment() {
+    companion object {
+        private const val OWNER = "owner"
+
+        fun forOwner(owner: String) =
+            AnkiquestDonationPromptDialog().apply { arguments = bundleOf(OWNER to owner) }
+    }
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
         AlertDialog
             .Builder(requireContext())
             .setTitle(R.string.aq_donation_title)
             .setMessage(R.string.aq_donation_body)
-            .setPositiveButton(R.string.aq_donation_yes) { _, _ -> AnkiquestDonationPrompt.record(Event.YES) }
-            .setNegativeButton(R.string.aq_donation_no) { _, _ -> AnkiquestDonationPrompt.record(Event.NO) }
-            .setNeutralButton(R.string.aq_donation_dont_ask_again) { _, _ -> AnkiquestDonationPrompt.record(Event.DONT_ASK_AGAIN) }
+            .setPositiveButton(R.string.aq_donation_yes) { _, _ -> record(Event.YES) }
+            .setNegativeButton(R.string.aq_donation_no) { _, _ -> record(Event.NO) }
+            .setNeutralButton(R.string.aq_donation_dont_ask_again) { _, _ -> record(Event.DONT_ASK_AGAIN) }
             .create()
+
+    private fun record(event: Event) {
+        val owner = arguments?.getString(OWNER) ?: return
+        AnkiquestDonationPrompt.record(event, owner = owner)
+    }
 
     override fun onStart() {
         super.onStart()
