@@ -113,8 +113,17 @@ jobs:
           quest=(-Pankiquest -PcustomName="AnkiQuest" -PankiquestRelease="$RELEASE"
             -PankiquestNightly="$NIGHTLY" -PupstreamCommit="$UPSTREAM_SHA")
           ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true --stacktrace -PankiquestUpdates=github "${quest[@]}"
-          ./gradlew :AnkiDroid:bundlePlayRelease --stacktrace -PankiquestUpdates=none "${quest[@]}"
           cp AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-universal-release.apk AnkiQuest.apk
+          # Each Gradle invocation would otherwise fetch the newest rules release independently.
+          # Reuse the full APK's rules for the Play and F-Droid builds, even if a new tag appears.
+          rules=$(unzip -p AnkiQuest.apk assets/ankiquest/rules-release.json | jq -er '.tag | strings')
+          if [[ ! "$rules" =~ ^rules-[1-9][0-9]*$ ]]; then
+            echo "::error::Full APK has no published rules release"
+            exit 1
+          fi
+          export ANKIQUEST_RULES_TAG="$rules"
+          echo "ANKIQUEST_RULES_TAG=$rules" >> "$GITHUB_ENV"
+          ./gradlew :AnkiDroid:bundlePlayRelease --stacktrace -PankiquestUpdates=none "${quest[@]}"
           for abi in $ABIS; do
             cp "AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-$abi-release.apk" "AnkiQuest-$abi.apk"
           done
@@ -135,6 +144,25 @@ jobs:
             -Pankiquest=true -PcustomName=AnkiQuest -PankiquestUpdates=none \
             -PankiquestRelease="$RELEASE" -PupstreamCommit="$UPSTREAM"
           cp AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-universal-release.apk fdroid.apk
+
+      # Check the tag and all asset hashes, not just the tag. A published release's rules must
+      # agree across all APKs and the Play bundle; fail before signing any divergent artifacts.
+      - name: Check shared rules release
+        run: |
+          full_record=$(unzip -p AnkiQuest.apk assets/ankiquest/rules-release.json)
+          for apk in AnkiQuest-*.apk fdroid.apk; do
+            [ -f "$apk" ] || continue
+            record=$(unzip -p "$apk" assets/ankiquest/rules-release.json)
+            if [ "$record" != "$full_record" ]; then
+              echo "::error::$apk has different shared rules from AnkiQuest.apk"
+              exit 1
+            fi
+          done
+          bundle_record=$(unzip -p AnkiQuest.aab base/assets/ankiquest/rules-release.json)
+          if [ "$bundle_record" != "$full_record" ]; then
+            echo "::error::AnkiQuest.aab has different shared rules from AnkiQuest.apk"
+            exit 1
+          fi
 
       # Packaging failed now and then with no cause printed; free disk and memory rule those out.
       - name: Disk and memory
