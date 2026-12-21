@@ -12,7 +12,6 @@ import anki.backend.backendError
 import anki.sync.SyncAuth
 import anki.sync.SyncCollectionResponse
 import com.ichi2.anki.CollectionManager.TR
-import com.ichi2.anki.ankiquest.BackgroundWorkService
 import com.ichi2.anki.common.time.MockTime
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.dialogs.SyncErrorDialog
@@ -24,6 +23,7 @@ import kotlinx.coroutines.runBlocking
 import net.ankiweb.rsdroid.Backend
 import net.ankiweb.rsdroid.BackendFactory
 import net.ankiweb.rsdroid.exceptions.BackendSyncException
+import org.ankiquest.BackgroundWorkService
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
