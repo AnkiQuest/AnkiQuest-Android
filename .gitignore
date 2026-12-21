@@ -72,3 +72,7 @@ hs_err_pid*
 
 # Claude Code related
 /.claude/worktrees/
+
+# Legacy locations for fetched AnkiQuest-Server test data (now in core).
+/AnkiDroid/src/test/resources/ankiquest/
+/AnkiDroid/src/test/resources/ankiquest-api/

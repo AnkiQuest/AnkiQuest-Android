@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Building list of tags&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d புதைக்கப்பட்டது</item>
-        <item quantity="other">+%d புதைக்கப்பட்டது</item>
-    </plurals>
     <string name="studyoptions_total_new_label">કુલ નવા પત્તા</string>
     <string name="studyoptions_total_label">તમામ પત્તા</string>
     <!-- Card editor -->

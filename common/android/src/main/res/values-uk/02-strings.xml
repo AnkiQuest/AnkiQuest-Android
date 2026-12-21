@@ -84,12 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Створюється список тегів&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d відкладено</item>
-        <item quantity="few">+%d відкладено</item>
-        <item quantity="many">+%d відкладено</item>
-        <item quantity="other">+%d відкладено</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Всього нових карток</string>
     <string name="studyoptions_total_label">Всього карток</string>
     <!-- Card editor -->

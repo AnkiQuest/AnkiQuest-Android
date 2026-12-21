@@ -84,11 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">Veido birku sarakstu&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="zero">+%d paslēptas</item>
-        <item quantity="one">+%d paslēpta</item>
-        <item quantity="other">+%d paslēptas</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Jauno kartīšu kopskaits</string>
     <string name="studyoptions_total_label">Kartīšu kopskaits</string>
     <!-- Card editor -->

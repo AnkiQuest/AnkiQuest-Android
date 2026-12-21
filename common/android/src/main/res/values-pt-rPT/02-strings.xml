@@ -84,10 +84,6 @@
     <!-- Custom study options -->
     <string name="custom_study_loading_tags">A construir lista de etiquetas&#8230;</string>
     <!-- Study options -->
-    <plurals name="studyoptions_buried_count">
-        <item quantity="one">+%d adiada</item>
-        <item quantity="other">+%d adiadas</item>
-    </plurals>
     <string name="studyoptions_total_new_label">Total de fichas novas</string>
     <string name="studyoptions_total_label">Total de fichas</string>
     <!-- Card editor -->
