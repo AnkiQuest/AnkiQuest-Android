@@ -279,10 +279,9 @@ internal object AnkiquestDonationPrompt {
  */
 internal class AnkiquestDonationPromptDialog : DialogFragment() {
     companion object {
-        private const val OWNER = "owner"
+        private const val ARG_OWNER = "owner"
 
-        fun forOwner(owner: String) =
-            AnkiquestDonationPromptDialog().apply { arguments = Bundle().apply { putString(OWNER, owner) } }
+        fun forOwner(owner: String) = AnkiquestDonationPromptDialog().apply { arguments = Bundle().apply { putString(ARG_OWNER, owner) } }
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
@@ -296,7 +295,7 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
             .create()
 
     private fun record(event: Event) {
-        val owner = arguments?.getString(OWNER) ?: return
+        val owner = arguments?.getString(ARG_OWNER) ?: return
         AnkiquestDonationPrompt.record(event, owner = owner)
     }
 
