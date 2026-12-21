@@ -127,6 +127,8 @@ jobs:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     strategy:
       fail-fast: false
+      # Upstream covers all three systems. Run Ubuntu on pull requests and
+      # merge groups, and keep all three on master and nightly runs.
       matrix: >-
         ${{ fromJSON(
           github.event_name == 'workflow_dispatch' && needs.matrix_prep.outputs.matrix
