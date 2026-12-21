@@ -140,7 +140,7 @@
             android:persistent="false"
             android:summary="@string/aq_optimize_setting_summary"
             android:title="@string/aq_optimize_setting" />
-        <!-- AnkiquestDonationPrompt keeps this device's consent per account, so it is not stored here. -->
+        <!-- Consent belongs to the collection on the server. Neither switch persists a local choice. -->
         <SwitchPreferenceCompat
             android:key="@string/ankiquest_donation_key"
             android:persistent="false"

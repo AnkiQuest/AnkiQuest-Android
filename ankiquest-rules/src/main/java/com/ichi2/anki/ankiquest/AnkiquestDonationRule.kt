@@ -8,8 +8,8 @@ package com.ichi2.anki.ankiquest
  * [AnkiquestSharedRules] computes it.
  *
  * Two states: the prompt, one for all the player's devices (the synced setting
- * `donation_prompt`), and the consent, one per device and account and never synced, since each
- * device uploads its own export. Times are epoch milliseconds.
+ * `donation_prompt`), and the server's current consent for the signed-in account and
+ * synced collection. A missing lookup leaves consent unknown. Times are epoch milliseconds.
  */
 object AnkiquestDonationRule {
     /**
@@ -37,28 +37,27 @@ object AnkiquestDonationRule {
 
     enum class Recipient { SERVER, CAMPAIGN }
 
-    /** This device's choice for one recipient. Never synced. */
+    /** The collection’s choice for one recipient. */
     sealed interface RecipientConsent {
         data object Undecided : RecipientConsent
 
         /** "Yes" or the settings switch, under the disclosure version shown then. */
         data class Enrolled(
             val disclosure: Int,
-            val epoch: Long,
         ) : RecipientConsent
 
         /** The settings switch turned off. */
         data object OptedOut : RecipientConsent
     }
 
-    /** Separate choices for each recipient, scoped to the signed-in account on this device. */
+    /** Separate choices for each recipient, bound to the signed-in account and collection ID. */
     data class Consent(
         val server: RecipientConsent = RecipientConsent.Undecided,
         val campaign: RecipientConsent = RecipientConsent.Undecided,
     )
 
     /** What the player does: an answer to the prompt or a recipient switch. */
-    enum class Event { YES, NO, DONT_ASK_AGAIN, TURN_ON_SERVER, TURN_OFF_SERVER, TURN_ON_CAMPAIGN, TURN_OFF_CAMPAIGN, WITHDRAW }
+    enum class Event { YES, NO, DONT_ASK_AGAIN, TURN_ON, TURN_OFF_SERVER, TURN_OFF_CAMPAIGN }
 
     /** What the app reads when it opens. */
     data class Inputs(
@@ -66,18 +65,16 @@ object AnkiquestDonationRule {
         val export: Export,
         /** The disclosure version this app shows, [DISCLOSURE]. */
         val disclosure: Int,
-        /** Authenticated account epoch, absent until verified. */
-        val epoch: Long?,
         val prompt: Prompt,
-        val consent: Consent,
+        val consent: Consent?,
     )
 
-    /** Both states, before and after an event. */
+    /** A transition is a proposal. It cannot authorize transfers. */
     data class Step(
         val prompt: Prompt,
-        val consent: Consent,
+        val consent: Consent?,
     )
 
     /** Whether to show the prompt, and if not, why not: the first rule that holds. Only [ASK] shows it. */
-    enum class Verdict { NO_EXPORT, NO_EPOCH, NO_DISCLOSURE, ENROLLED, OPTED_OUT, NEVER_ASK, ASK_LATER, ASK }
+    enum class Verdict { NO_EXPORT, UNVERIFIED, NO_DISCLOSURE, ENROLLED, OPTED_OUT, NEVER_ASK, ASK_LATER, ASK }
 }

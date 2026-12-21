@@ -78,14 +78,13 @@ object AnkiquestSharedRules {
                 inputs.nowMs,
                 shared(inputs.export),
                 inputs.disclosure.toUInt(),
-                inputs.epoch,
                 shared(inputs.prompt),
                 shared(inputs.consent),
             )
         // Fully qualified: the member of this name shadows the binding within this object.
         return when (org.ankiquest.rules.donationVerdict(input)) {
             DonationVerdict.NO_EXPORT -> AnkiquestDonationRule.Verdict.NO_EXPORT
-            DonationVerdict.NO_EPOCH -> AnkiquestDonationRule.Verdict.NO_EPOCH
+            DonationVerdict.UNVERIFIED -> AnkiquestDonationRule.Verdict.UNVERIFIED
             DonationVerdict.NO_DISCLOSURE -> AnkiquestDonationRule.Verdict.NO_DISCLOSURE
             DonationVerdict.ENROLLED -> AnkiquestDonationRule.Verdict.ENROLLED
             DonationVerdict.OPTED_OUT -> AnkiquestDonationRule.Verdict.OPTED_OUT
@@ -101,23 +100,21 @@ object AnkiquestSharedRules {
         event: AnkiquestDonationRule.Event,
         nowMs: Long,
         disclosure: Int,
-        epoch: Long?,
         export: AnkiquestDonationRule.Export,
     ): AnkiquestDonationRule.Step {
         val before = DonationStep(prompt = shared(step.prompt), consent = shared(step.consent))
         // Fully qualified: the member of this name shadows the binding within this object.
-        val after = org.ankiquest.rules.donationNext(before, shared(event), nowMs, disclosure.toUInt(), epoch, shared(export))
+        val after = org.ankiquest.rules.donationNext(before, shared(event), nowMs, disclosure.toUInt(), shared(export))
         return AnkiquestDonationRule.Step(prompt = prompt(after.prompt), consent = consent(after.consent))
     }
 
-    /** Gate each recipient by the authenticated epoch, export availability and shown disclosure. */
+    /** Use fresh server state for the collection before each transfer. */
     fun donationUploads(
-        consent: AnkiquestDonationRule.Consent,
+        consent: AnkiquestDonationRule.Consent?,
         recipient: AnkiquestDonationRule.Recipient,
         disclosure: Int,
-        epoch: Long?,
         export: AnkiquestDonationRule.Export,
-    ): Boolean = org.ankiquest.rules.donationUploads(shared(consent), shared(recipient), disclosure.toUInt(), epoch, shared(export))
+    ): Boolean = org.ankiquest.rules.donationUploads(shared(consent), shared(recipient), disclosure.toUInt(), shared(export))
 
     /** Whether to remind the player now, and if not, why not. */
     fun verdict(
@@ -243,23 +240,23 @@ object AnkiquestSharedRules {
             DonationPrompt.NeverAsk -> AnkiquestDonationRule.Prompt.NeverAsk
         }
 
-    private fun shared(consent: AnkiquestDonationRule.Consent): DonationConsent =
-        DonationConsent(server = shared(consent.server), campaign = shared(consent.campaign))
+    private fun shared(consent: AnkiquestDonationRule.Consent?): DonationConsent? =
+        consent?.let { DonationConsent(server = shared(it.server), campaign = shared(it.campaign)) }
 
-    private fun consent(shared: DonationConsent): AnkiquestDonationRule.Consent =
-        AnkiquestDonationRule.Consent(server = choice(shared.server), campaign = choice(shared.campaign))
+    private fun consent(shared: DonationConsent?): AnkiquestDonationRule.Consent? =
+        shared?.let { AnkiquestDonationRule.Consent(server = choice(it.server), campaign = choice(it.campaign)) }
 
     private fun shared(choice: AnkiquestDonationRule.RecipientConsent): RecipientConsent =
         when (choice) {
             AnkiquestDonationRule.RecipientConsent.Undecided -> RecipientConsent.Undecided
-            is AnkiquestDonationRule.RecipientConsent.Enrolled -> RecipientConsent.Enrolled(choice.disclosure.toUInt(), choice.epoch)
+            is AnkiquestDonationRule.RecipientConsent.Enrolled -> RecipientConsent.Enrolled(choice.disclosure.toUInt())
             AnkiquestDonationRule.RecipientConsent.OptedOut -> RecipientConsent.OptedOut
         }
 
     private fun choice(shared: RecipientConsent): AnkiquestDonationRule.RecipientConsent =
         when (shared) {
             RecipientConsent.Undecided -> AnkiquestDonationRule.RecipientConsent.Undecided
-            is RecipientConsent.Enrolled -> AnkiquestDonationRule.RecipientConsent.Enrolled(shared.disclosure.toInt(), shared.epoch)
+            is RecipientConsent.Enrolled -> AnkiquestDonationRule.RecipientConsent.Enrolled(shared.disclosure.toInt())
             RecipientConsent.OptedOut -> AnkiquestDonationRule.RecipientConsent.OptedOut
         }
 
@@ -274,10 +271,8 @@ object AnkiquestSharedRules {
             AnkiquestDonationRule.Event.YES -> DonationEvent.YES
             AnkiquestDonationRule.Event.NO -> DonationEvent.NO
             AnkiquestDonationRule.Event.DONT_ASK_AGAIN -> DonationEvent.DONT_ASK_AGAIN
-            AnkiquestDonationRule.Event.TURN_ON_SERVER -> DonationEvent.TURN_ON_SERVER
+            AnkiquestDonationRule.Event.TURN_ON -> DonationEvent.TURN_ON
             AnkiquestDonationRule.Event.TURN_OFF_SERVER -> DonationEvent.TURN_OFF_SERVER
-            AnkiquestDonationRule.Event.TURN_ON_CAMPAIGN -> DonationEvent.TURN_ON_CAMPAIGN
             AnkiquestDonationRule.Event.TURN_OFF_CAMPAIGN -> DonationEvent.TURN_OFF_CAMPAIGN
-            AnkiquestDonationRule.Event.WITHDRAW -> DonationEvent.WITHDRAW
         }
 }

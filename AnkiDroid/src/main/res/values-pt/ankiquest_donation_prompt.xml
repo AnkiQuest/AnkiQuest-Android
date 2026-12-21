@@ -6,10 +6,10 @@
     <string name="aq_donation_no">Não</string>
     <string name="aq_donation_dont_ask_again">Não voltar a perguntar</string>
     <string name="aq_donation_setting">Doar dados de revisões</string>
-    <string name="aq_donation_setting_summary">Enviar o histórico de revisões deste dispositivo para melhorar o agendamento</string>
+    <string name="aq_donation_setting_summary">Doar o histórico de revisões desta coleção a partir de todos os dispositivos sincronizados ao AnkiQuest e à campanha de doações RWKV de Jonathan Schoreels</string>
     <string name="aq_donation_setting_unavailable">Esta versão do Anki não consegue criar a exportação da doação</string>
-    <string name="aq_donation_body">Podes doar o teu histórico de revisões e os teus dados de agendamento para melhorar o agendamento. Não é enviado texto de cards. Os dados vão para o servidor do AnkiQuest e para a campanha de doações RWKV de Jonathan Schoreels, e são publicados para que qualquer pessoa os possa usar. Podes parar de doar em qualquer momento nas configurações; cópias já publicadas não podem ser retiradas.</string>
+    <string name="aq_donation_body">O teu consentimento aplica-se a esta coleção em todos os dispositivos sincronizados. Doas o teu histórico de revisões e os dados de agendamento ao AnkiQuest e à campanha de doações RWKV de Jonathan Schoreels. A campanha publica os dados para que qualquer pessoa os possa usar. Podes retirar o consentimento separadamente para cada destinatário. As cópias já publicadas não podem ser retiradas.</string>
     <string name="aq_donation_server">Doar dados de revisões ao AnkiQuest</string>
-    <string name="aq_donation_campaign">Doar dados de revisões à campanha RWKV</string>
-    <string name="aq_donation_setting_no_epoch">Não foi possível verificar o consentimento</string>
+    <string name="aq_donation_campaign">Doar dados de revisões à campanha de doações RWKV de Jonathan Schoreels</string>
+    <string name="aq_donation_setting_unverified">Não foi possível verificar o consentimento</string>
 </resources>
