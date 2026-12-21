@@ -102,7 +102,11 @@ class AnkiquestApiCallTest : RobolectricTest() {
     fun `every API client still accepts HTTP on loopback`() {
         val request = AnkiquestApi.request(HomeAccount(url, "hill", "hill-token"), "api/goal/hill").build()
         for (timeout in AnkiquestApi.Timeout.entries) {
-            AnkiquestApi.client(timeout).newCall(request).execute().use { assertTrue(it.isSuccessful) }
+            AnkiquestApi
+                .client(timeout)
+                .newCall(request)
+                .execute()
+                .use { assertTrue(it.isSuccessful) }
         }
         assertEquals(
             List(AnkiquestApi.Timeout.entries.size) { "GET /api/goal/hill Bearer hill-token " },
