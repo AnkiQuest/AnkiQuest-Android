@@ -6,14 +6,12 @@ import android.content.Context
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import com.ichi2.anki.CollectionManager.TR
-import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.CommonString
 import com.ichi2.anki.R
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.time.TIME_HOUR
 import com.ichi2.anki.common.time.TIME_MINUTE
 import com.ichi2.anki.common.utils.android.showThemedToast
-import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.pages.CongratsPage
 import com.ichi2.anki.snackbar.showSnackbar
 import com.ichi2.utils.negativeButton
@@ -27,15 +25,18 @@ object StudyCompletionUi {
         activity.startActivity(CongratsPage.getIntent(activity))
     }
 
-    fun displayFromShortcut(activity: FragmentActivity) {
-        activity.launchCatchingTask {
-            val state = withCol { currentDeckStudyState() }
-            if (showWaitingReviews(activity, state)) return@launchCatchingTask
-            if (displayNewCongratsScreen(activity)) {
-                openCongratsPage(activity)
-            } else {
-                showThemedToast(activity, finishedMessage(activity, state), false)
-            }
+    fun displayFromShortcut(
+        activity: FragmentActivity,
+        state: DeckStudyState,
+    ) {
+        val showPage = displayNewCongratsScreen(activity)
+        if (showPage) openCongratsPage(activity)
+        // The reviewer is about to finish. A toast survives it, a dialog cannot.
+        if (state.waitingForSpacing) {
+            val message = activity.getString(R.string.ankiquest_rwkv_spacing_explanation)
+            showThemedToast(activity, message, false)
+        } else if (!showPage) {
+            showThemedToast(activity, finishedMessage(activity, state), false)
         }
     }
 
