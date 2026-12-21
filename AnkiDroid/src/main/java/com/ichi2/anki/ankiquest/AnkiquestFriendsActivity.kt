@@ -490,6 +490,14 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
             val panel = views.card(content)
             views.text(panel, group.name, heading = true)
             views.text(panel, members(group.members.size), small = true)
+            val current = account
+            if (current != null && AnkiquestReports.available(current)) {
+                AnkiquestReports.Source.group(group)?.let { source ->
+                    views.button(panel, getString(R.string.aq_reports_title), enabled = !busy) {
+                        AnkiquestReportDialog(this, current, source).show()
+                    }
+                }
+            }
             val code = group.invite
             if (group.owner && code != null) {
                 val link = AnkiquestSocial.inviteLink(checkNotNull(account), code)
@@ -557,6 +565,14 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         shown: AnkiquestSocial.Overview,
         person: AnkiquestSocial.Person,
     ) {
+        val reporter = account
+        if (reporter != null && AnkiquestReports.available(reporter)) {
+            AnkiquestReports.Source.profile(reporter, person.user)?.let { source ->
+                views.chip(parent, getString(R.string.aq_reports_title), enabled = !busy) {
+                    AnkiquestReportDialog(this, reporter, source).show()
+                }
+            }
+        }
         if (shown.isMuted(person.user)) {
             views.chip(parent, getString(R.string.aq_friends_unmute), enabled = !busy) { unmute(person) }
         } else {

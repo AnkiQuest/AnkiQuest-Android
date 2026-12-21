@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_reports_title">Signaler</string>
+    <string name="aq_reports_spam">Spam</string>
+    <string name="aq_reports_harassment">Harcèlement</string>
+    <string name="aq_reports_other">Autre</string>
+    <string name="aq_reports_send">Envoyer le signalement</string>
+    <string name="aq_reports_sent">Signalement envoyé</string>
+    <string name="aq_reports_withdraw">Retirer le signalement</string>
+    <string name="aq_reports_withdrawn">Signalement retiré</string>
+    <string name="aq_reports_notice">Le serveur enregistre ton nom d’utilisateur. Les opérateurs voient le contenu sélectionné, son auteur et ton motif. Un signalement ne met personne en sourdine. Il est supprimé 30 jours après sa résolution ou 90 jours après son envoi, selon la première de ces échéances.</string>
+    <string name="aq_reports_error">Impossible de terminer cette action sur le signalement. Réessaie.</string>
+    <string name="aq_reports_saving">Enregistrement…</string>
+</resources>
