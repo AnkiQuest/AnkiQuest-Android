@@ -263,7 +263,7 @@ internal object AnkiquestDeckShare {
                     val now = TimeManager.time.intTimeMS()
                     val deck = decks.selected()
                     val state = AnkiquestDecks.dailyStates(this, now)[deck]
-                    if (state?.status != DailyDeckStatus.DONE) {
+                    if (state?.status != DailyDeckStatus.DONE || sched.studyQueueCounts().waiting > 0) {
                         null
                     } else {
                         Triple(deck, decks.name(deck), AnkiquestDecks.studyDay(this, now))

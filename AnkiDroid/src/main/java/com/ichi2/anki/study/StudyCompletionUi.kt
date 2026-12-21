@@ -3,10 +3,12 @@
 package com.ichi2.anki.study
 
 import android.content.Context
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.FragmentActivity
 import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.CommonString
+import com.ichi2.anki.R
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.time.TIME_HOUR
 import com.ichi2.anki.common.time.TIME_MINUTE
@@ -14,6 +16,9 @@ import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.pages.CongratsPage
 import com.ichi2.anki.snackbar.showSnackbar
+import com.ichi2.utils.negativeButton
+import com.ichi2.utils.positiveButton
+import com.ichi2.utils.show
 import kotlin.math.round
 
 /** Presents the end of a review session in the activity that owns its result. */
@@ -23,20 +28,44 @@ object StudyCompletionUi {
     }
 
     fun displayFromShortcut(activity: FragmentActivity) {
-        if (displayNewCongratsScreen(activity)) {
-            openCongratsPage(activity)
-        } else {
-            activity.launchCatchingTask {
-                val state = withCol { currentDeckStudyState() }
+        activity.launchCatchingTask {
+            val state = withCol { currentDeckStudyState() }
+            if (showWaitingReviews(activity, state)) return@launchCatchingTask
+            if (displayNewCongratsScreen(activity)) {
+                openCongratsPage(activity)
+            } else {
                 showThemedToast(activity, finishedMessage(activity, state), false)
             }
         }
+    }
+
+    /** Keep the ordinary completion page accessible for custom study and unburying. */
+    fun showWaitingReviews(
+        activity: FragmentActivity,
+        state: DeckStudyState,
+    ): Boolean {
+        if (!state.waitingForSpacing) return false
+        val explanation = activity.getString(R.string.ankiquest_rwkv_spacing_explanation)
+        val message =
+            if (state.nextLearningIn == null) {
+                explanation
+            } else {
+                explanation + "\n\n" + finishedMessage(activity, state)
+            }
+        AlertDialog.Builder(activity).show {
+            setTitle(activity.getString(R.string.ankiquest_rwkv_spacing_title, state.rwkvWaitingReviewCount))
+            setMessage(message)
+            positiveButton(android.R.string.ok)
+            negativeButton(R.string.ankiquest_rwkv_spacing_options) { openCongratsPage(activity) }
+        }
+        return true
     }
 
     fun onReviewsCompleted(
         activity: FragmentActivity,
         state: DeckStudyState,
     ) {
+        if (showWaitingReviews(activity, state)) return
         if (displayNewCongratsScreen(activity)) {
             openCongratsPage(activity)
             return

@@ -183,10 +183,20 @@ open class Scheduler(
      */
     fun totalCount(): Int = counts().count()
 
-    fun counts(): Counts =
-        queuedCards.let {
-            Counts(it.newCount, it.learningCount, it.reviewCount)
-        }
+    fun counts(): Counts = readyCounts(queuedCards)
+
+    private fun readyCounts(queue: QueuedCards) = Counts(queue.newCount, queue.learningCount, queue.reviewCount)
+
+    /** One backend read, including spaced reviews even when there is no top card. */
+    data class StudyQueueCounts(
+        val ready: Counts,
+        val waiting: Int,
+    )
+
+    fun studyQueueCounts(): StudyQueueCounts = studyQueueCounts(queuedCards)
+
+    internal fun studyQueueCounts(queue: QueuedCards) =
+        StudyQueueCounts(readyCounts(queue), queue.rwkvWaitingReviewCount)
 
     // only used by tests
     fun newCount(): Int = counts().new
