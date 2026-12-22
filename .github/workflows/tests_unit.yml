@@ -48,6 +48,7 @@ jobs:
   # AnkiDroid/src/main/assets/ankiquest/release-notes.md ships in the APK and a unit test reads it.
   # The same list is in every ankiquest_*.yml that skips documentation (.github/tests/docs-only.test.ts).
   changes:
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
