@@ -126,7 +126,8 @@ jobs:
     strategy:
       fail-fast: false
       # Upstream already tests each platform. Keep Ubuntu on PRs and merge
-      # groups, and cover Windows too on master and in nightly runs.
+      # groups, and cover Windows too on master and in nightly runs. No macOS:
+      # nobody develops on it and the backend has no macOS library.
       matrix: >-
         ${{ fromJSON(
           github.event_name == 'workflow_dispatch' && needs.matrix_prep.outputs.matrix
