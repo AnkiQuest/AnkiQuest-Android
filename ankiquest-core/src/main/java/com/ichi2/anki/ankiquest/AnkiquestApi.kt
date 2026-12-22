@@ -13,6 +13,7 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.Route
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -103,8 +104,7 @@ object AnkiquestApi {
                 // A loopback URL must not send cleartext credentials through an HTTP proxy.
                 val request = chain.request()
                 if (BuildConfig.STORE_TRANSPORT && !request.url.isHttps) {
-                    val route = chain.connection()?.route() ?: throw AnkiquestAccount.InsecureServer()
-                    if (route.proxy.type() != Proxy.Type.DIRECT || route.socketAddress.address?.isLoopbackAddress != true) {
+                    if (!AnkiquestHosts.staysOnDevice(chain.connection()?.route())) {
                         throw AnkiquestAccount.InsecureServer()
                     }
                 }
@@ -281,6 +281,10 @@ object AnkiquestApi {
 
 /** Which servers credentials may be sent to. Kept apart from [AnkiquestApi] so checking an address builds no HTTP client. */
 object AnkiquestHosts {
+    /**
+     * Whether a token or password may be sent to [url]: over https, or over plain http only to this
+     * device, and in builds from GitHub also to the local network or the emulator's host.
+     */
     fun secure(url: HttpUrl): Boolean = secure(url, BuildConfig.STORE_TRANSPORT)
 
     /** Store builds allow cleartext only to a literal loopback address, without relying on DNS. */
@@ -294,6 +298,10 @@ object AnkiquestHosts {
         if (host == "::1") return true
         return ipv4(host)?.first == 127 && host.split('.').none { it.length > 1 && it.startsWith('0') }
     }
+
+    /** Whether [route] goes directly to this device: neither through a proxy nor to another host. */
+    internal fun staysOnDevice(route: Route?): Boolean =
+        route != null && route.proxy.type() == Proxy.Type.DIRECT && route.socketAddress.address?.isLoopbackAddress == true
 
     /** Whether [server], a typed server address, is a valid address that [secure] refuses. */
     fun insecure(server: String): Boolean {

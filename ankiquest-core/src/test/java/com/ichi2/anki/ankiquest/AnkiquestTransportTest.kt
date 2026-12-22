@@ -3,8 +3,13 @@
 package com.ichi2.anki.ankiquest
 
 import com.ichi2.anki.ankiquest.core.BuildConfig
+import io.mockk.mockk
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Route
 import org.junit.Test
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -25,5 +30,26 @@ class AnkiquestTransportTest {
         for (host in listOf("127.0.0.1.example.org", "127.0.0.1.", "127.00.0.1", "0.0.0.0", "example.org", "[::]")) {
             assertFalse(AnkiquestHosts.secure("http://$host".toHttpUrl(), storeBuild = true))
         }
+    }
+
+    @Test
+    fun `cleartext needs a direct connection to this device`() {
+        val device = InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), PORT)
+        val network = InetSocketAddress(InetAddress.getByAddress(byteArrayOf(192.toByte(), 168.toByte(), 1, 1)), PORT)
+        val unresolved = InetSocketAddress.createUnresolved("localhost", PORT)
+
+        assertTrue(AnkiquestHosts.staysOnDevice(Route(mockk(), Proxy.NO_PROXY, device)))
+        assertFalse(AnkiquestHosts.staysOnDevice(Route(mockk(), Proxy.NO_PROXY, network)))
+        assertFalse(AnkiquestHosts.staysOnDevice(Route(mockk(), Proxy.NO_PROXY, unresolved)))
+        assertFalse(AnkiquestHosts.staysOnDevice(null))
+
+        // A proxy on this device can still forward the request elsewhere.
+        for (type in listOf(Proxy.Type.HTTP, Proxy.Type.SOCKS)) {
+            assertFalse(AnkiquestHosts.staysOnDevice(Route(mockk(), Proxy(type, device), device)))
+        }
+    }
+
+    private companion object {
+        const val PORT = 8080
     }
 }
