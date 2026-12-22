@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AnkiQuest: only the backend is pinned. AnkiQuest/Infra's backend bump updates it with ankiBackend. -->
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <trust group="^(?!org[.]ankiquest$).*$" regex="true"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <component group="org.ankiquest" name="ankiquest-android-backend-testing" version="0.1.77-anki26.11-ankiquest.13">
+         <artifact name="ankiquest-android-backend-testing-0.1.77-anki26.11-ankiquest.13-javadoc.jar">
+            <sha256 value="c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3"/>
+         </artifact>
+         <artifact name="ankiquest-android-backend-testing-0.1.77-anki26.11-ankiquest.13-sources.jar">
+            <sha256 value="a1d05502f0ffaae32c39f0f89cc98b6b6539928195a1555ce3a0bef71aedd71f"/>
+         </artifact>
+         <artifact name="ankiquest-android-backend-testing-0.1.77-anki26.11-ankiquest.13.jar">
+            <sha256 value="7d03d0204da5a78bd18e5ac5b6291b0e13a1f2f7113775300f5b379037de2335"/>
+         </artifact>
+         <artifact name="ankiquest-android-backend-testing-0.1.77-anki26.11-ankiquest.13.module">
+            <sha256 value="508984ab8ee0042279c66f602bc0afa3324016081a570f4a3ad46a360851bee9"/>
+         </artifact>
+      </component>
+      <component group="org.ankiquest" name="ankiquest-backend-android" version="0.1.77-anki26.11-ankiquest.13">
+         <artifact name="ankiquest-backend-android-0.1.77-anki26.11-ankiquest.13-javadoc.jar">
+            <sha256 value="e0c91b6b971da475d65bd8f57faf27522e663d3c98107b65d680f211dcd9781d"/>
+         </artifact>
+         <artifact name="ankiquest-backend-android-0.1.77-anki26.11-ankiquest.13-sources.jar">
+            <sha256 value="82ec501c4ac1d989ac3bc95931c32b87c8b794b84c26288c053f1796db7b2dac"/>
+         </artifact>
+         <artifact name="ankiquest-backend-android-0.1.77-anki26.11-ankiquest.13.aar">
+            <sha256 value="80732361a3104e642bd5c5a9b8e566d67a4a1d08ac725c2f21584cdcf7183b36"/>
+         </artifact>
+         <artifact name="ankiquest-backend-android-0.1.77-anki26.11-ankiquest.13.module">
+            <sha256 value="c83b45d635c34acc37ebbed24fb266efd1d64df3446c1aa592d4a06d184f35f0"/>
+         </artifact>
+      </component>
+      <component group="org.ankiquest" name="ankiquest-backend-core" version="0.1.77-anki26.11-ankiquest.13">
+         <artifact name="ankiquest-backend-core-0.1.77-anki26.11-ankiquest.13-javadoc.jar">
+            <sha256 value="c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3"/>
+         </artifact>
+         <artifact name="ankiquest-backend-core-0.1.77-anki26.11-ankiquest.13-sources.jar">
+            <sha256 value="8855b1ffdd56ef38779125d3754b88d843e91fd74bf280f6dd5b8593a266344f"/>
+         </artifact>
+         <artifact name="ankiquest-backend-core-0.1.77-anki26.11-ankiquest.13.jar">
+            <sha256 value="7bed352095fbb6abf8c7e197f8bdbebdc63cd2a847df107d5c9b0b1415d7b878"/>
+         </artifact>
+         <artifact name="ankiquest-backend-core-0.1.77-anki26.11-ankiquest.13.module">
+            <sha256 value="634da730dbb198bdc77e783331bc827d88d5d8802efbbf9621df68c024ae91f2"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>
