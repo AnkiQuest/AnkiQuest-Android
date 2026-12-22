@@ -490,6 +490,21 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     }
 
     @Test
+    fun `the previous account's donation switch cannot enroll the next account`() {
+        AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.AVAILABLE
+        val donation = open().switch(AnkiDroidR.string.ankiquest_donation_key)
+        val change = assertNotNull(donation.onPreferenceChangeListener)
+        AnkiDroidApp.sharedPrefs().edit {
+            putString(AnkiquestPreferences.PREF_USER, "another")
+            putString(AnkiquestPreferences.PREF_TOKEN, "another-token")
+        }
+
+        change.onPreferenceChange(donation, true)
+
+        assertEquals(AnkiquestDonationRule.Consent.Undecided, AnkiquestDonationPrompt.consent())
+    }
+
+    @Test
     fun `a saved RWKV switch that is now blocked opens off`() {
         AnkiDroidApp.sharedPrefs().edit { putBoolean(AnkiquestRwkv.PREF_ENABLED, true) }
 

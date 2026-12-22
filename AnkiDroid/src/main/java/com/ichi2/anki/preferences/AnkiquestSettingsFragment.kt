@@ -685,9 +685,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 AnkiDroidR.string.aq_donation_setting_unavailable
             },
         )
+        val owner = AnkiquestSettingsSync.ownerOf()
         donation.setOnPreferenceChangeListener { _, enabled ->
             val event = if (enabled == true) AnkiquestDonationRule.Event.TURN_ON else AnkiquestDonationRule.Event.TURN_OFF
-            AnkiquestDonationPrompt.record(event)
+            AnkiquestDonationPrompt.record(event, owner = owner)
             donation.isChecked = AnkiquestDonationPrompt.enrolled()
             false
         }

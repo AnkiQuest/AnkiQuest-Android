@@ -7,10 +7,13 @@ import com.ichi2.anki.AnkiDroidApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.IOException
 import java.io.OutputStream
+import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
 /**
  * How the player signs in, their devices, their data and deleting their account, as the server keeps
@@ -201,9 +204,22 @@ internal object AnkiquestAccountSettings {
         io {
             val body = JSONObject().put("user", value)
             if (password != null) body.put("password", password)
-            val confirmed = post(account, "api/username/${account.encodedUser}", body).getString("user")
-            if (confirmed != value || !usernamePattern.matches(confirmed)) throw IOException("Invalid username response")
-            confirmed
+            try {
+                val confirmed = post(account, "api/username/${account.encodedUser}", body).opt("user") as? String
+                if (confirmed == null || confirmed != value || !usernamePattern.matches(confirmed)) {
+                    throw IOException("Invalid username response")
+                }
+                confirmed
+            } catch (e: HomeAccountChanged) {
+                throw e
+            } catch (e: AnkiquestHttpException) {
+                if (e.code != HTTP_UNAUTHORIZED && e.code < HTTP_INTERNAL_ERROR) throw e
+                ownerAfterAmbiguousRename(account, e)
+            } catch (e: IOException) {
+                ownerAfterAmbiguousRename(account, e)
+            } catch (e: JSONException) {
+                ownerAfterAmbiguousRename(account, e)
+            }
         }
 
     /** The token and server stay fixed. Home, boards, widgets and avatars use the new account scope. */
@@ -217,10 +233,31 @@ internal object AnkiquestAccountSettings {
         }
     }
 
+    private fun tokenUsername(account: HomeAccount): String? =
+        (get(account, "auth/status").optJSONObject("member")?.opt("user") as? String)?.takeIf(usernamePattern::matches)
+
+    /** The write may already have committed; check the same token, never send a second write. */
+    private fun ownerAfterAmbiguousRename(
+        account: HomeAccount,
+        original: Exception,
+    ): String {
+        val owner =
+            try {
+                tokenUsername(account)
+            } catch (e: HomeAccountChanged) {
+                throw e
+            } catch (_: IOException) {
+                null
+            } catch (_: JSONException) {
+                null
+            }
+        return owner?.takeIf { it != account.user } ?: throw original
+    }
+
     /** Recover the owner from the token before using a path saved by another device. */
     suspend fun recoverUsername(account: HomeAccount): Boolean {
-        val member = io { get(account, "auth/status").optJSONObject("member") } ?: return false
-        return adoptUsername(account, member.optString("user"))
+        val owner = io { tokenUsername(account) } ?: return false
+        return adoptUsername(account, owner)
     }
 
     /** A blank display name restores the username. Keep the server's normalized answer. */

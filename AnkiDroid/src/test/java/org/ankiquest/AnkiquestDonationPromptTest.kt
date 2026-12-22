@@ -227,6 +227,30 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
     }
 
     @Test
+    fun `an answer from the previous account's open prompt does not enroll the new account`() {
+        setIntroductionSlidesShown(true)
+        BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
+        signIn("first-player")
+        val host =
+            startActivityControllerNormallyOpenCollectionWithIntent(
+                DeckPicker::class.java,
+                Intent().putExtra(AnkiquestHomeActivity.EXTRA_SKIP_HOME, true),
+            ).get()
+        advanceRobolectricLooper()
+
+        val dialog = showPrompt(host)
+        signIn("second-player")
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        advanceRobolectricLooper()
+
+        assertEquals(Consent.Undecided, AnkiquestDonationPrompt.consent())
+        assertEquals(Prompt.Unasked, AnkiquestDonationPrompt.prompt())
+        signIn("first-player")
+        assertEquals(Consent.Undecided, AnkiquestDonationPrompt.consent())
+        BackupManagerTestUtilities.reset()
+    }
+
+    @Test
     fun `the prompt asks once when the app opens, also without an account`() {
         setIntroductionSlidesShown(true)
         BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
@@ -302,7 +326,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
     }
 
     private fun showPrompt(host: DeckPicker): AlertDialog {
-        AnkiquestDonationPromptDialog().showNow(host.supportFragmentManager, "donation")
+        AnkiquestDonationPromptDialog.forOwner(AnkiquestSettingsSync.ownerOf()).showNow(host.supportFragmentManager, "donation")
         return host.supportFragmentManager.fragments
             .filterIsInstance<AnkiquestDonationPromptDialog>()
             .single()

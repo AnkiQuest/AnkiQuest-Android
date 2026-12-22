@@ -52,6 +52,82 @@ class AnkiquestDisplayNameTest : RobolectricTest() {
         }
 
     @Test
+    fun `an ambiguous rename reads the token owner without replaying the write`() =
+        runBlocking {
+            val replies =
+                listOf(
+                    TestResponse.json("""{"error":"Sign in first."}""", 401),
+                    TestResponse.json("""{"error":"Internal server error"}""", 500),
+                    TestResponse.json("""{"display":"Ana"}"""),
+                    TestResponse.json("not JSON"),
+                )
+            for (reply in replies) {
+                val server =
+                    AnkiquestTestServer { request ->
+                        when (request.path) {
+                            "/api/username/ana" -> reply
+                            "/auth/status" -> TestResponse.json("""{"member":{"user":"zoe"}}""")
+                            else -> null
+                        }
+                    }
+                server.use {
+                    AnkiquestProfileChoice.signIn(
+                        AnkiquestAccount.Signed(server.url, "ana", "device-token", AnkiquestAccount.Profile.PRIVATE),
+                    )
+                    val account = checkNotNull(HomeAccount.current())
+                    val owner = AnkiquestAccountSettings.setUsername(account, "mia", "test password")
+                    assertEquals("zoe", owner)
+                    assertEquals(account, HomeAccount.current())
+                    assertEquals(listOf("POST", "GET"), server.requests.map { it.method })
+                    assertEquals(listOf("/api/username/ana", "/auth/status"), server.requests.map { it.path })
+                    assertEquals(setOf("Bearer device-token"), server.requests.map { it.authorization }.toSet())
+                    assertEquals("test password", JSONObject(server.requests.first().body).getString("password"))
+                    assertEquals(true, AnkiquestAccountSettings.adoptUsername(account, owner))
+                    assertEquals(false, AnkiquestAccountSettings.adoptUsername(account, "stale"))
+                    assertEquals("zoe", AnkiquestAccountSettings.signInUsername(server.url))
+                }
+            }
+        }
+
+    @Test
+    fun `an explicit refusal or unverified owner cannot rename the saved account`() =
+        runBlocking {
+            val failures =
+                listOf(
+                    Triple(409, """{"member":{"user":"zoe"}}""", 1),
+                    Triple(403, """{"member":{"user":"zoe"}}""", 1),
+                    Triple(429, """{"member":{"user":"zoe"}}""", 1),
+                    Triple(401, """{"member":{"user":"ana"}}""", 2),
+                    Triple(401, """{"member":{"user":123}}""", 2),
+                    Triple(401, """{"member":{"user":"invalid/name"}}""", 2),
+                )
+            for ((status, owner, requestCount) in failures) {
+                val server =
+                    AnkiquestTestServer { request ->
+                        when (request.path) {
+                            "/api/username/ana" -> TestResponse.json("""{"error":"Rename refused."}""", status)
+                            "/auth/status" -> TestResponse.json(owner)
+                            else -> null
+                        }
+                    }
+                server.use {
+                    AnkiquestProfileChoice.signIn(
+                        AnkiquestAccount.Signed(server.url, "ana", "device-token", AnkiquestAccount.Profile.PRIVATE),
+                    )
+                    val account = checkNotNull(HomeAccount.current())
+                    val refusal =
+                        assertFailsWith<AnkiquestHttpException> {
+                            AnkiquestAccountSettings.setUsername(account, "mia", "test password")
+                        }
+                    assertEquals(status, refusal.code)
+                    assertEquals("Rename refused.", refusal.explanation)
+                    assertEquals(requestCount, server.requests.size)
+                    assertEquals(account, HomeAccount.current())
+                }
+            }
+        }
+
+    @Test
     fun `the label changes under the same username and session`() =
         runBlocking {
             val server =

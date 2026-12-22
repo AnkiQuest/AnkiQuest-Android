@@ -94,6 +94,20 @@ class AnkiquestStreakProtectionTest : RobolectricTest() {
         }
 
     @Test
+    fun `captured streak settings never use the next account`() =
+        runBlocking {
+            val previous = checkNotNull(HomeAccount.current())
+            AnkiDroidApp.sharedPrefs().edit {
+                putString(AnkiquestPreferences.PREF_USER, "other")
+                putString(AnkiquestPreferences.PREF_TOKEN, "new-token")
+            }
+            assertFailsWith<HomeAccountChanged> { Ankiquest.restDays(previous) }
+            assertFailsWith<HomeAccountChanged> { Ankiquest.setRestDays(setOf(6), previous) }
+            assertFailsWith<HomeAccountChanged> { Ankiquest.setStreakProtection(false, previous) }
+            assertTrue(requests.isEmpty())
+        }
+
+    @Test
     fun `missing token does not send a request`() =
         runBlocking {
             AnkiDroidApp.sharedPrefs().edit { remove(AnkiquestPreferences.PREF_TOKEN) }

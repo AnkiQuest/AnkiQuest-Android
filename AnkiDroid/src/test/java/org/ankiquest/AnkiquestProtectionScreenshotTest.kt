@@ -51,7 +51,7 @@ class AnkiquestProtectionScreenshotTest : ScreenshotTest() {
             AnkiquestBoards.PlayerPage(profile.copy(freezesEnabled = enabled), own = true, wins = emptyList())
         }
         coEvery { AnkiquestAvatars.refresh(any()) } returns Unit
-        coEvery { Ankiquest.setStreakProtection(any()) } answers {
+        coEvery { Ankiquest.setStreakProtection(any(), any()) } answers {
             enabled = firstArg()
             enabled
         }
