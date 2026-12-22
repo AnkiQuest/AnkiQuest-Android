@@ -23,7 +23,6 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ProcessLifecycleOwner
 import anki.collection.OpChanges
-import com.ichi2.anki.analytics.initializeAnalytics
 import com.ichi2.anki.analytics.launchPreviousAnrReporting
 import com.ichi2.anki.browser.IdsFile
 import com.ichi2.anki.browser.SharedPreferencesLastDeckIdRepository
@@ -211,11 +210,11 @@ open class AnkiDroidApp :
         setupApplicationDependencies()
         with(crashReporting) {
             setupLogging()
-            setupUsageAnalytics()
+            setupThrowableFilter()
             launchStartupLogging()
         }
 
-        // Stop after analytics and logging are initialised.
+        // Stop after crash reporting and logging are initialised.
         if (isAcraSenderProcess()) {
             Timber.d("Skipping AnkiDroidApp.onCreate from ACRA sender process")
             return
@@ -378,11 +377,9 @@ open class AnkiDroidApp :
     }
 
     context(_: CrashReportingContext)
-    private fun setupUsageAnalytics() {
-        setup("setupUsageAnalytics") {
-            // Analytics chains UncaughtExceptionHandlers, while ACRA does not, so initialize ACRA first.
-            initializeAnalytics()
-            // Install the filter last so it sanitizes exceptions before either reporting handler sees them.
+    private fun setupThrowableFilter() {
+        setup("setupThrowableFilter") {
+            // Install the filter after ACRA so it sanitizes exceptions before ACRA sees them.
             ThrowableFilterService.initialize()
         }
     }

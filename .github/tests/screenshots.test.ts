@@ -23,3 +23,11 @@ test('a missing baseline cannot produce a successful comparison', () => {
   assert.doesNotMatch(download, /(?:branch|workflow|search_artifacts):/);
   assert.ok(compare.indexOf('Download base branch screenshots') < compare.indexOf('Compare screenshots'));
 });
+
+test('compare changes automatically and check master rendering on demand', () => {
+  assert.match(compare, /^  pull_request:$/m);
+  assert.match(compare, /^  merge_group:\n    types: \[checks_requested\]$/m);
+  assert.doesNotMatch(compare, /^  push:/m);
+  assert.match(compare, /^  workflow_dispatch:$/m);
+  assert.match(compare, /^    if: github\.event_name != 'workflow_dispatch' \|\| github\.ref == 'refs\/heads\/master'$/m);
+});

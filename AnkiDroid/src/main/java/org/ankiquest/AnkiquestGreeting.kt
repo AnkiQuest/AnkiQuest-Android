@@ -56,7 +56,7 @@ internal object AnkiquestGreeting {
             return
         }
 
-        // Upstream's dialogs (the analytics question, a load failure) and AnkiQuest's moments go first;
+        // Upstream's dialogs (a load failure) and AnkiQuest's moments go first;
         // the greeting stays pending for the next start rather than covering them.
         if (!AnkiquestPostStudyPrompts.ready(activity) || manager.fragments.any { it is DialogFragment && it.dialog?.isShowing == true }) {
             return

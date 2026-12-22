@@ -12,6 +12,14 @@ configure<LibraryExtension> {
     namespace = "org.ankiquest.core"
     testFixtures.enable = true
 
+    // Both store artifacts disable the GitHub updater. Local builds without
+    // AnkiQuest branding retain the development server policy.
+    val storeTransport =
+        providers.gradleProperty("ankiquest").isPresent &&
+            providers.gradleProperty("ankiquestUpdates").getOrElse("none") == "none"
+    buildFeatures.buildConfig = true
+    defaultConfig.buildConfigField("boolean", "STORE_TRANSPORT", storeTransport.toString())
+
     // java.time below API 26 comes from desugaring, as in the app.
     compileOptions.isCoreLibraryDesugaringEnabled = true
 }

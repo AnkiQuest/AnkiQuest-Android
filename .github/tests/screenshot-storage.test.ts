@@ -21,3 +21,8 @@ test('failed, empty, or PR recordings cannot be published as branch baselines', 
   assert.match(upload, /github\.event_name != 'pull_request'/);
   assert.match(upload, /if-no-files-found:\s*error/);
 });
+
+test('every master push records its own baseline', () => {
+  assert.match(store, /^  push:\n    branches:\n      - master$/m);
+  assert.doesNotMatch(store.split('\n  push:\n')[1].split(/\n  \w+:/)[0], /^    paths(-ignore)?:/m);
+});

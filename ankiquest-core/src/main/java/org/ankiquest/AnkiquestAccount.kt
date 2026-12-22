@@ -93,7 +93,7 @@ object AnkiquestAccount {
     ) : IOException("The server asks for a two-factor code")
 
     /**
-     * @throws InsecureServer when [Credentials.url] is plain http to a host outside the local network
+     * @throws InsecureServer when [Credentials.url] is refused by [AnkiquestHosts.secure]
      * @throws SecondFactorNeeded when the password is right and the account wants its two-factor code
      * @throws AnkiquestHttpException when the server turns the request down otherwise
      */
