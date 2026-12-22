@@ -58,6 +58,7 @@ object AnkiquestPoll {
             false
         }
     }
+
     private const val NOW_NAME = "ankiquestPollNow"
     private const val DAY_END_NAME = "ankiquestPollDayEnd"
 
