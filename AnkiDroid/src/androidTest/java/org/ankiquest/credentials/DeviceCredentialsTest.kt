@@ -11,12 +11,12 @@ import com.ichi2.anki.multiprofile.ProfileId
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlin.test.assertNull
 
 /** Use disposable preference files, even when running against an existing debug installation. */
 class DeviceCredentialsTest {
@@ -53,15 +53,14 @@ class DeviceCredentialsTest {
 
     private fun seedLegacyBackup() {
         for (id in profiles) {
-            val editor =
-                prefs(id)
-                    .edit()
-                    .putString("ankiquestUrl", SERVER)
-                    .putString("ankiquestUser", id.value)
-                    .putString("ankiquestToken", "legacy-$id")
-                    .putBoolean("ankiquestSessionSummary", true)
-                    .putInt("otherSetting", id.value.length)
-            check(editor.commit())
+            val editor = prefs(id).edit()
+            editor
+                .putString("ankiquestUrl", SERVER)
+                .putString("ankiquestUser", id.value)
+                .putString("ankiquestToken", "legacy-$id")
+                .putBoolean("ankiquestSessionSummary", true)
+                .putInt("otherSetting", id.value.length)
+            if (!editor.commit()) error("Unable to commit credential test preferences")
         }
     }
 
@@ -100,6 +99,35 @@ class DeviceCredentialsTest {
         seedLegacyBackup()
         store.discardLegacy(profiles, ::prefs)
         assertEquals("new", store.read(first)?.token)
+        assertTrue(profiles.none { prefs(it).contains("ankiquestToken") })
+    }
+
+    @Test
+    fun failedLegacyCommitStopsCleanupAndCanRetry() {
+        seedLegacyBackup()
+        val firstPreferences = prefs(first)
+        val failingPreferences =
+            object : SharedPreferences by firstPreferences {
+                override fun edit(): SharedPreferences.Editor {
+                    val editor = firstPreferences.edit()
+                    return object : SharedPreferences.Editor by editor {
+                        override fun commit(): Boolean = false
+                    }
+                }
+            }
+        val failure =
+            runCatching {
+                store.discardLegacy(profiles) { id ->
+                    if (id == first) failingPreferences else prefs(id)
+                }
+            }
+        assertTrue(failure.exceptionOrNull() is IllegalStateException)
+        assertFalse(prefs(ProfileId.DEFAULT).contains("ankiquestToken"))
+        assertTrue(prefs(first).contains("ankiquestToken"))
+        assertTrue(prefs(second).contains("ankiquestToken"))
+        assertNull(store.read(first))
+
+        store.discardLegacy(profiles, ::prefs)
         assertTrue(profiles.none { prefs(it).contains("ankiquestToken") })
     }
 

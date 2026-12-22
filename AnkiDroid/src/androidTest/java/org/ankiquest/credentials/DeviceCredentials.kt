@@ -51,7 +51,9 @@ internal class DeviceCredentials(
 
         // Repeating the entire pass after interruption also handles older backups.
         for (id in profiles) {
-            check(preferences(id).edit().remove(LEGACY_TOKEN).commit())
+            val editor = preferences(id).edit()
+            editor.remove(PREF_LEGACY_TOKEN)
+            if (!editor.commit()) error("Unable to commit credential test preferences")
         }
     }
 
@@ -104,7 +106,7 @@ internal class DeviceCredentials(
 
     private companion object {
         const val VERSION = 1
-        const val LEGACY_TOKEN = "ankiquestToken"
+        const val PREF_LEGACY_TOKEN = "ankiquestToken"
         val PROFILE = Regex("p_[0-9a-f]{8}")
         val lock = Any()
     }
