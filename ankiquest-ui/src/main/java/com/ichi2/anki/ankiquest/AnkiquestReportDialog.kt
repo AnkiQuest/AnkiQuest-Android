@@ -128,11 +128,12 @@ class AnkiquestReportDialog(
         if (!current()) {
             return
         }
+        val waiting = if (action == R.string.aq_reports_history) R.string.aq_reports_loading else R.string.ankiquest_goal_saving
         task =
             activity.lifecycleScope.launch {
                 val progress =
                     MaterialAlertDialogBuilder(activity)
-                        .setMessage(if (action == R.string.aq_reports_history) R.string.aq_reports_loading else R.string.aq_reports_saving)
+                        .setMessage(waiting)
                         .setCancelable(false)
                         .show()
                 val result =

@@ -164,7 +164,12 @@ class AnkiquestReportsTest : RobolectricTest() {
             assertFailsWith<IllegalArgumentException> { AnkiquestReports.withdraw(account, "g".repeat(64)) }
             AnkiquestReports.withdraw(account, received)
             assertEquals(listOf("POST", "DELETE"), server.requests.map { it.method })
-            assertEquals("/api/reports/member%20name/$received", server.requests.last().uri.rawPath)
+            assertEquals(
+                "/api/reports/member%20name/$received",
+                server.requests
+                    .last()
+                    .uri.rawPath,
+            )
             assertTrue(server.requests.all { it.authorization == "Bearer test-token" })
         }
 }

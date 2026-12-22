@@ -51,11 +51,9 @@ object AnkiquestReports {
         }
     }
 
-    fun available(account: HomeAccount): Boolean =
-        ENABLED && account.token.isNotBlank() && AnkiquestCapabilities.has(account, "reports")
+    fun available(account: HomeAccount): Boolean = ENABLED && account.token.isNotBlank() && AnkiquestCapabilities.has(account, "reports")
 
-    private fun valid(receipt: String): Boolean =
-        receipt.length == RECEIPT_LENGTH && receipt.all { it in '0'..'9' || it in 'a'..'f' }
+    private fun valid(receipt: String): Boolean = receipt.length == RECEIPT_LENGTH && receipt.all { it in '0'..'9' || it in 'a'..'f' }
 
     /** No message, reason or status belongs on the account screen. */
     class Report(
