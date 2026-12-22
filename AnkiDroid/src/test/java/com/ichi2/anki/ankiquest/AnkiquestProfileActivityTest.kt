@@ -300,6 +300,42 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
     }
 
     @Test
+    fun `rest days opened for a previous account cannot change the next account`() {
+        mockkObject(Ankiquest)
+        try {
+            val next = identity.copy(user = "ana", token = "new-token")
+            coEvery { Ankiquest.restDays(identity) } returns setOf(6, 7)
+            coEvery { Ankiquest.setRestDays(any(), any()) } returns setOf(6, 7)
+            coEvery { AnkiquestBoards.player(next, next.user) } returns
+                own.copy(profile = profile.copy(user = next.user, display = "Ana"))
+            val controller =
+                startActivityControllerNormallyOpenCollectionWithIntent(
+                    this,
+                    AnkiquestProfileActivity::class.java,
+                    AnkiquestProfileActivity.intent(targetContext, null),
+                )
+            val screen = controller.get()
+            advanceRobolectricLooperUntil { !screen.findViewById<View>(AnkiDroidR.id.aq_board_loading).isVisible }
+            screen.click(screen.getString(R.string.aq_profile_rest_days))
+            val dialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+            assertTrue(dialog.isShowing)
+
+            // A sign-in or rename can change the profile before its old dialog receives a callback.
+            controller.pause()
+            every { HomeAccount.current(any()) } returns next
+            controller.resume()
+            advanceRobolectricLooperUntil { !screen.findViewById<View>(AnkiDroidR.id.aq_board_loading).isVisible }
+            assertFalse(dialog.isShowing)
+
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick()
+            advanceRobolectricLooper()
+            coVerify(exactly = 0) { Ankiquest.setRestDays(any(), any()) }
+        } finally {
+            unmockkObject(Ankiquest)
+        }
+    }
+
+    @Test
     fun `another player can be muted and their deck alerts stopped from their profile`() {
         coEvery { AnkiquestBoards.player(identity, "cerro") } returns
             AnkiquestBoards.PlayerPage(profile.copy(user = "cerro", display = "Cerro"), own = false, wins = emptyList())
@@ -435,7 +471,7 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
                 coEvery { AnkiquestBoards.player(identity, "hill") } answers {
                     own.copy(profile = profile.copy(freezesEnabled = enabled))
                 }
-                coEvery { Ankiquest.setStreakProtection(any()) } answers {
+                coEvery { Ankiquest.setStreakProtection(any(), identity) } answers {
                     enabled = firstArg()
                     changes.add(enabled)
                     enabled
@@ -463,12 +499,12 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
     fun `a failed protection change keeps the setting and offers no Undo`() {
         mockkObject(Ankiquest)
         try {
-            coEvery { Ankiquest.setStreakProtection(false) } throws IOException("offline")
+            coEvery { Ankiquest.setStreakProtection(false, identity) } throws IOException("offline")
             val screen = launch()
             advanceRobolectricLooper()
             screen.views<TextView>().first { it.text == screen.getString(R.string.aq_profile_freezes_pause) }.performClick()
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
-            coVerify(exactly = 1) { Ankiquest.setStreakProtection(false) }
+            coVerify(exactly = 1) { Ankiquest.setStreakProtection(false, identity) }
             assertNull(screen.findViewById<View>(com.google.android.material.R.id.snackbar_action))
             assertTrue(screen.hasText(screen.getString(R.string.aq_profile_freezes_ready)))
             assertFalse(ShadowDialog.getLatestDialog()?.isShowing == true)

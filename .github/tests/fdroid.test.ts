@@ -91,3 +91,27 @@ test("Binaries names the file the step uploads", () => {
 test("the fdroid release never becomes the latest release the updater reads", () => {
     assert.ok(step("Publish F-Droid APK").includes("--latest=false"));
 });
+
+test("the release uses the full APK's rules release for Play and F-Droid", () => {
+    const assemble = step("Assemble");
+    const full = assemble.indexOf(":AnkiDroid:assembleFullRelease");
+    const record = assemble.indexOf("unzip -p AnkiQuest.apk assets/ankiquest/rules-release.json");
+    const pin = assemble.indexOf('export ANKIQUEST_RULES_TAG="$rules"');
+    const persist = assemble.indexOf('echo "ANKIQUEST_RULES_TAG=$rules" >> "$GITHUB_ENV"');
+    const play = assemble.indexOf(":AnkiDroid:bundlePlayRelease");
+    assert.ok(full >= 0 && record > full, "read the rules release from the built full APK");
+    assert.ok(pin > record && persist > pin && play > persist, "pin before Play and persist for F-Droid");
+    assert.match(assemble, /\^rules-\[1-9\]\[0-9\]\*\$/);
+    assert.ok(workflow.indexOf("- name: F-Droid APK") > workflow.indexOf("- name: Assemble"));
+});
+
+test("every published artifact's rules record is checked before signing", () => {
+    const check = step("Check shared rules release");
+    assert.match(check, /for apk in AnkiQuest-\*\.apk fdroid\.apk; do/);
+    assert.ok(check.includes('unzip -p "$apk" assets/ankiquest/rules-release.json'));
+    assert.ok(check.includes("unzip -p AnkiQuest.aab base/assets/ankiquest/rules-release.json"));
+    assert.ok(check.includes('if [ "$record" != "$full_record" ]'));
+    assert.ok(check.includes('if [ "$bundle_record" != "$full_record" ]'));
+    assert.ok(workflow.indexOf("- name: F-Droid APK") < workflow.indexOf("- name: Check shared rules release"));
+    assert.ok(workflow.indexOf("- name: Check shared rules release") < workflow.indexOf("- name: Sign with the AnkiQuest release key"));
+});

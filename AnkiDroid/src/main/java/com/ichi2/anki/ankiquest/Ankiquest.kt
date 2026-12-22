@@ -200,27 +200,45 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
         )
     }
 
-    suspend fun setStreakProtection(enabled: Boolean): Boolean {
-        val account = authenticated()
-        return AnkiquestApi
+    /** Captured [account] keeps a queued setting change from using another sign-in. */
+    suspend fun setStreakProtection(
+        enabled: Boolean,
+        account: HomeAccount = authenticated(),
+    ): Boolean =
+        AnkiquestApi
             .call(
                 account,
                 "POST",
                 "api/streak-freezes/${account.encodedUser}",
                 JSONObject().put("enabled", enabled),
+                token = AnkiquestApi.Token.REQUIRED,
             ).getBoolean("enabled")
-    }
 
     /** The player's rest days, from 1 for Monday to 7 for Sunday. Missing one keeps the streak. */
-    suspend fun restDays(): Set<Int> {
-        val account = authenticated()
-        return restDaysOf(AnkiquestApi.call(account, "GET", "api/streak-freezes/${account.encodedUser}"))
-    }
+    suspend fun restDays(account: HomeAccount = authenticated()): Set<Int> =
+        restDaysOf(
+            AnkiquestApi.call(
+                account,
+                "GET",
+                "api/streak-freezes/${account.encodedUser}",
+                token = AnkiquestApi.Token.REQUIRED,
+            ),
+        )
 
-    suspend fun setRestDays(days: Set<Int>): Set<Int> {
-        val account = authenticated()
+    suspend fun setRestDays(
+        days: Set<Int>,
+        account: HomeAccount = authenticated(),
+    ): Set<Int> {
         val body = JSONObject().put("rest_days", JSONArray(days.sorted()))
-        return restDaysOf(AnkiquestApi.call(account, "POST", "api/streak-freezes/${account.encodedUser}", body))
+        return restDaysOf(
+            AnkiquestApi.call(
+                account,
+                "POST",
+                "api/streak-freezes/${account.encodedUser}",
+                body,
+                token = AnkiquestApi.Token.REQUIRED,
+            ),
+        )
     }
 
     private fun restDaysOf(settings: JSONObject): Set<Int> {

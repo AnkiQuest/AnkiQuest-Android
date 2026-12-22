@@ -125,6 +125,8 @@ SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" ./gradlew :AnkiDroid:assembleFull
 
 AnkiQuest code is in `AnkiDroid/src/main/java/com/ichi2/anki/ankiquest/` and the `ankiquest-core`, `ankiquest-rules` and `ankiquest-ui` modules; [AGENTS.md](AGENTS.md) has the rules. Pull requests are welcome [here](https://github.com/AnkiQuest/AnkiQuest-Android/pulls). Changes that are not about AnkiQuest belong [upstream](https://github.com/ankidroid/Anki-Android); see AnkiDroid's [contribution guide](https://github.com/ankidroid/Anki-Android/wiki/Contributing).
 
+The [Lite migration guide and test plan](docs/ankiquest-lite-migration.md) cover the move to the full app while Lite is in development.
+
 ## Credits
 <!--- Do not rename this section. AnkiDroid contains a deep link to the section
 header - see https://github.com/ankidroid/Anki-Android/pull/11803 --->
