@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/ankiquest_*.yml"
       - ".github/tests/*.test.ts"
+      - ".github/actions/gradle-cache/action.yml"
+      - ".github/workflows/codeql.yml"
       - ".github/workflows/lint.yml"
       - ".github/workflows/screenshot_*.yml"
       - ".github/workflows/tests_*.yml"
@@ -26,6 +28,8 @@ on:
     paths:
       - ".github/workflows/ankiquest_*.yml"
       - ".github/tests/*.test.ts"
+      - ".github/actions/gradle-cache/action.yml"
+      - ".github/workflows/codeql.yml"
       - ".github/workflows/lint.yml"
       - ".github/workflows/screenshot_*.yml"
       - ".github/workflows/tests_*.yml"

@@ -60,13 +60,17 @@ function fallbackKey(values) {
 }
 
 test("a screenshot miss can reuse only the current unit dependency cache", () => {
-    for (const ref of ["refs/pull/42/merge", "refs/heads/master"]) {
+    for (const ref of ["refs/pull/42/merge", "refs/heads/gh-readonly-queue/master/pr-42"]) {
         assert.equal(fallbackKey(context("screenshot", ref)), unitKey);
         for (const match of ["gradle-v1-Linux-screenshot-" + hash, "gradle-v1-Linux-screenshot-older"]) {
             assert.equal(fallbackKey(context("screenshot", ref, match)), null);
         }
         assert.equal(fallbackKey(context("screenshot", ref, "", "save")), null);
     }
+});
+
+test("master never saves the unit dependencies in the screenshot cache", () => {
+    assert.equal(fallbackKey(context("screenshot", "refs/heads/master")), null);
 });
 
 test("all groups retain their original primary and prefix lookup policy", () => {
