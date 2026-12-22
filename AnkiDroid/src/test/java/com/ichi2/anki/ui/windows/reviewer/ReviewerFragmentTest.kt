@@ -122,13 +122,12 @@ class ReviewerFragmentTest : RobolectricTest() {
             fun score(
                 cardId: CardId,
                 intervening: Int,
-            ) =
-                ReviewScore
-                    .newBuilder()
-                    .setCardId(cardId)
-                    .setRetrievability(0.2f)
-                    .setInterveningReviews(intervening)
-                    .build()
+            ) = ReviewScore
+                .newBuilder()
+                .setCardId(cardId)
+                .setRetrievability(0.2f)
+                .setInterveningReviews(intervening)
+                .build()
 
             val held = score(first, 1)
             col.backend.setRwkvReviewQueueScores(deckId, listOf(held, score(second, 1)))
