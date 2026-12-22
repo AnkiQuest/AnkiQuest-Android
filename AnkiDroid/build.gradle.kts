@@ -31,6 +31,8 @@ plugins {
 }
 
 keeper {
+    // Its own repository would hide the ones in settings.gradle.kts, which lists it instead
+    automaticR8RepoManagement.set(false)
     traceReferences {
         // Silence missing definitions
         arguments.set(listOf("--map-diagnostics:MissingDefinitionsDiagnostic", "error", "none"))

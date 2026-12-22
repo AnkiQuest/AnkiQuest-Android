@@ -38,6 +38,10 @@ dependencyResolutionManagement {
         }
         google()
         mavenCentral()
+        // Keeper's default R8, which google() does not have
+        maven(url = "https://storage.googleapis.com/r8-releases/raw") {
+            content { includeVersion("com.android.tools", "r8", "8.2.38") }
+        }
         maven(url = "https://jitpack.io")
     }
 }
