@@ -3,7 +3,8 @@ name: ankiquest API contract
 
 on:
   pull_request:
-  # Not a required check: a server change must not block unrelated pull requests.
+  # Not a required check: it is red whenever the server changed. The required unit test job
+  # runs the same test and fails on what a pull request breaks (.github/test_api_contract.sh).
   merge_group:
     types: [checks_requested]
   push:

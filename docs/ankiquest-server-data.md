@@ -52,16 +52,22 @@ of those examples, a key path in it or a JSON type at that path.
 
 ## When the server changes
 
-`AnkiquestApiContractTest` runs only in the API contract check, not in the
-unit tests, and that check isn't required to merge. A server change it
-doesn't know turns that check red, without blocking unrelated pull requests.
+The required unit test job runs `AnkiquestApiContractTest` in a step of its
+own, `.github/test_api_contract.sh`. When it fails on a pull request or in the
+merge queue, the step runs it again on the base commit with the same server
+data. A test that fails on both is a server change and only warns. A test that
+passes on the base fails the job. While a test fails on `master`, a pull
+request that breaks the same test further isn't caught.
+
+The API contract check, which isn't required to merge, stays red until Android
+is updated.
 
 A server change that breaks these tests is fixed in the same change, or
 Android is updated right after. CI on every pull request and on `master`
-fetches `master` again, so a breaking server merge turns them red until
-then. The screenshot tests and the README banner draw screens from the
-examples: a server change to those values changes the pictures, and the
-screenshot baseline is stored again.
+fetches `master` again, so a server merge that breaks any other test turns
+them red until then. The screenshot tests and the README banner draw
+screens from the examples: a server change to those values changes the
+pictures, and the screenshot baseline is stored again.
 
 Run the workflow helper tests with `node --experimental-strip-types --test .github/tests/*.test.ts`.
 

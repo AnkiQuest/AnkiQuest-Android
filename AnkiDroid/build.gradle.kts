@@ -433,7 +433,8 @@ android {
                     if (project.hasProperty("emptyApplication")) {
                         includeTags("com.ichi2.anki.EmptyApplicationCategory")
                     }
-                    // AnkiQuest: the API contract check runs it, so a server change fails that check only
+                    // AnkiQuest: CI runs it on its own, to tell a server change from a regression
+                    // (.github/test_api_contract.sh)
                     if (project.hasProperty("skipApiContract")) {
                         test.filter.excludeTestsMatching("com.ichi2.anki.ankiquest.AnkiquestApiContractTest")
                     }
