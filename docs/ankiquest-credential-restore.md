@@ -1,7 +1,8 @@
 # Restoring settings without restoring a sign-in
 
-The [credential migration proposal](https://github.com/AnkiQuest/AnkiQuest-Android/issues/545#issuecomment-7908488789)
-is under review. This prototype lives only in the instrumentation APK.
+The [credential migration](https://github.com/AnkiQuest/AnkiQuest-Android/issues/545#issuecomment-7908488789)
+requires one fresh sign-in per existing profile. This prototype lives
+only in the instrumentation APK.
 The installed app still reads tokens from preferences. Keep
 [the Play checklist](https://github.com/AnkiQuest/AnkiQuest-Android/issues/554) open.
 
@@ -31,8 +32,8 @@ transport.
 
 ## Before integration
 
-- Resolve the sign-in policy in #545. Keep all legacy tokens unusable
-  during startup and after restoring an older snapshot.
+- Keep all legacy tokens unusable during startup and after restoring an
+  older snapshot.
 - Inventory every profile preference file, including inactive profiles
   and files missing from the profile index. Retry interrupted cleanup
   before workers run. Never use a legacy token as a fallback.
