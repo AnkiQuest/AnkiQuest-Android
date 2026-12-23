@@ -679,7 +679,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_saved_code_key).performClick()
             val dialog = ShadowDialog.getLatestDialog() as AlertDialog
             val code = "0123456789abcdef".repeat(2)
-            val names = listOf("Donation ID: $DONATION_ID", "Retraction code: $code")
+            val names = listOf("Campaign ID: $DONATION_ID", "Retraction code: $code")
             // The dialog ticks a row when it is drawn, which does not happen here.
             dialog.listView.setItemChecked(1, true)
             dialog.listView.performItemClick(dialog.listView, 1, 1)

@@ -58,7 +58,7 @@ internal class AnkiquestDonationCodeDialog : DialogFragment() {
         // Keeps the code out of the clipboard preview.
         clip.description.extras = PersistableBundle().apply { putBoolean(SENSITIVE, true) }
         requireContext().getSystemService<ClipboardManager>()?.setPrimaryClip(clip)
-        showThemedToast(requireContext(), R.string.aq_donation_code_copied, true)
+        showThemedToast(requireContext(), R.string.aq_donation_copied, true)
     }
 
     private fun save(uri: Uri) {
