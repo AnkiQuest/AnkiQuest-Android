@@ -20,9 +20,12 @@ import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Event
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Export
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Recipient
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
+import com.ichi2.anki.common.time.MockTime
+import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.setIntroductionSlidesShown
 import com.ichi2.testutils.BackupManagerTestUtilities
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -32,6 +35,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAVAILABLE
 import java.security.GeneralSecurityException
 import kotlin.test.assertEquals
@@ -83,6 +87,7 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
     @After
     fun stop() {
         AnkiquestDonation.asksOnFirstStart = false
+        AnkiquestDonation.campaign = null
         server.close()
     }
 
@@ -123,6 +128,9 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             } else {
                 assertNull(code, "the code goes only to the claim")
                 if (row?.code != null) return TestResponse(HTTP_NOT_FOUND)
+                if (request.method == "PUT" && action.isEmpty()) {
+                    return TestResponse.json(JSONObject().put("donation", JSONObject().put("id", id)))
+                }
             }
             return TestResponse.json(record(id, row))
         }
@@ -259,6 +267,7 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             assertEquals(both, assertNotNull(AnkiquestDonation.enroll(again, Event.TURN_ON)).current())
             val second = assertNotNull(AnkiquestDonation.code())
             assertNotEquals(first.id, second.id)
+            assertEquals(listOf(first.id), AnkiquestDonation.earlierIds())
             assertNotEquals(first.code, second.code)
         }
 
@@ -369,6 +378,30 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             assertEquals(both, check().current())
             assertEquals(Outcome.NOTHING_DUE, run(), "the interval moves too")
             assertEquals(1, uploads.size)
+        }
+
+    @Test
+    fun `a move keeps the last review the campaign got`(): Unit =
+        runBlocking {
+            AnkiquestDonation.campaign = server.url.toHttpUrl()
+            before = { request ->
+                when (request.path) {
+                    "/donations.html" -> TestResponse(HTTP_OK, "https://www.dropbox.com/request/Ab12".toByteArray())
+                    "/v1/upload-link" -> TestResponse.json(JSONObject().put("link", "${server.url}/apitul/1/one"))
+                    "/apitul/1/one" -> TestResponse.json(JSONObject().put("content-hash", "a".repeat(64)))
+                    else -> null
+                }
+            }
+            addReviews()
+            sayYes()
+            assertEquals(Outcome.DONATED, run())
+            signIn()
+            assertNotNull(AnkiquestDonation.move())
+            (TimeManager.time as MockTime).addD(31)
+            val sent = server.requests.count { it.path == "/v1/upload-link" }
+            assertEquals(1, sent)
+            assertEquals(Outcome.DONATED, run(), "the server still gets its file")
+            assertEquals(sent, server.requests.count { it.path == "/v1/upload-link" })
         }
 
     @Test
