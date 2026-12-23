@@ -2,6 +2,7 @@
 
 package com.ichi2.testutils
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import androidx.core.content.edit
@@ -23,6 +24,7 @@ import kotlin.test.assertTrue
 @Config(application = EmptyApplication::class, sdk = [33, 36])
 @Category(EmptyApplicationCategory::class)
 class ShadowPromptQueuedWorkTest {
+    @SuppressLint("PrivateApi") // tests only: Robolectric ships this class
     private val queuedWork = Class.forName("android.app.QueuedWork")
 
     @Test

@@ -2,6 +2,7 @@
 
 package com.ichi2.testutils
 
+import android.annotation.SuppressLint
 import android.os.Build
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
@@ -18,6 +19,7 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
 @Implements(className = "android.app.QueuedWork", isInAndroidSdk = false, minSdk = Build.VERSION_CODES.O)
 class ShadowPromptQueuedWork {
     companion object {
+        @SuppressLint("PrivateApi") // tests only: Robolectric ships this class, and nothing public sets the delay
         @Suppress("UNCHECKED_CAST")
         private val queuedWork = Class.forName("android.app.QueuedWork") as Class<Any>
 
