@@ -43,7 +43,13 @@ def read_results(report):
     if suite.tag != "testsuite" or suite.get("name") != CLASS:
         raise ValueError("the report is not the contract test's")
     results = []
-    for test in suite.iter("testcase"):
+    # Only direct children are results: a test's output is part of the report too.
+    for test in suite.findall("testcase"):
+        name = test.get("name")
+        if not name:
+            raise ValueError("the report has a test without a name")
+        if test.get("classname") != CLASS:
+            raise ValueError(f"the report has a test that is not the contract test's: {name}")
         tags = {child.tag for child in test}
         if tags & {"failure", "error"}:
             result = "failed"
@@ -51,7 +57,7 @@ def read_results(report):
             result = "skipped"
         else:
             result = "passed"
-        results.append((test.get("name"), result))
+        results.append((name, result))
 
     counted = [len(results), *(sum(result == wanted for _, result in results) for wanted in ("failed", "skipped"))]
     declared = [int(suite.get("tests", -1)), int(suite.get("failures", -1)) + int(suite.get("errors", -1)), int(suite.get("skipped", -1))]

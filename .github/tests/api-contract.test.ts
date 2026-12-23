@@ -82,6 +82,13 @@ const rejected = {
     "a test reported twice": [xml([...passed, passed[0]]), /more than once: signs in/],
     "fewer tests than declared": [xml(passed, { tests: 3 }), /declares/],
     "another class's report": [xml(passed, { name: "OtherTest" }), /not the contract test's/],
+    "a test of another class": [xml(passed).replace(`classname="${contractClass}"`, 'classname="OtherTest"'), /not the contract test's: signs in/],
+    "a test without a class": [xml(passed).replace(` classname="${contractClass}"`, ""), /not the contract test's: signs in/],
+    "a test without a name": [xml([...passed, ["", ""]]), /without a name/],
+    "tests inside the output": [
+        xml(passed).replace(/<testcase[^]*<\/testcase>/, cases => `<system-out>${cases}</system-out>`),
+        /declares/,
+    ],
 };
 for (const [name, [text, message]] of Object.entries(rejected)) {
     test(`${name} is rejected`, () => {
