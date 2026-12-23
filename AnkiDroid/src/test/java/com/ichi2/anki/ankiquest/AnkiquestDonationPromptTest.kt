@@ -3,6 +3,8 @@
 package com.ichi2.anki.ankiquest
 
 import android.content.Intent
+import android.text.Spanned
+import android.text.style.URLSpan
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
@@ -379,9 +381,11 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         val dialog = showPrompt(host)
         assertEquals(wording.getString("title"), shadowOf(dialog).title.toString())
         assertEquals(
-            targetContext.getString(R.string.aq_donation_body),
+            AnkiquestDonation.disclosure(targetContext).toString(),
             dialog.findViewById<TextView>(android.R.id.message)?.text.toString(),
         )
+        val links = (dialog.findViewById<TextView>(android.R.id.message)!!.text as Spanned).getSpans(0, Int.MAX_VALUE, URLSpan::class.java)
+        assertEquals(listOf(targetContext.getString(R.string.link_donation_campaign)), links.map { it.url })
         assertEquals(
             listOf("yes", "no", "not_now").map { wording.getString(it) },
             listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).map {

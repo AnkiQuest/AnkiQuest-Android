@@ -157,6 +157,15 @@
             android:persistent="false"
             android:title="@string/aq_donation_id"
             app:isPreferenceVisible="false" />
+        <Preference
+            android:key="@string/ankiquest_donation_earlier_key"
+            android:persistent="false"
+            android:title="@string/aq_donation_earlier"
+            app:isPreferenceVisible="false" />
+        <Preference
+            android:key="@string/ankiquest_donation_page_key"
+            android:persistent="false"
+            android:title="@string/aq_donation_page" />
         <ListPreference
             android:defaultValue="stable"
             android:entries="@array/ankiquest_update_channel_entries"

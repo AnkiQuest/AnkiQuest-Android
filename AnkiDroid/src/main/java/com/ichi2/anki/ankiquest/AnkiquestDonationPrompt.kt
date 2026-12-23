@@ -382,7 +382,7 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
         AlertDialog
             .Builder(requireContext())
             .setTitle(R.string.aq_donation_title)
-            .setMessage(R.string.aq_donation_body)
+            .setMessage(AnkiquestDonation.disclosure(requireContext()))
             .setPositiveButton(R.string.aq_donation_yes) { _, _ ->
                 record(Answer.YES)
                 decision?.let { AnkiquestDonation.accept(requireContext().applicationContext, it, Event.YES) }
@@ -405,6 +405,7 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
             dismiss()
             return
         }
+        AnkiquestDonation.followLinks(requireDialog() as AlertDialog)
         AnkiquestPostStudyPrompts.track(requireDialog())
     }
 }

@@ -2,13 +2,14 @@
 
 package com.ichi2.anki.ankiquest
 
+import android.app.NotificationManager
 import android.content.res.Configuration
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.content.edit
+import androidx.core.content.getSystemService
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import anki.scheduler.CardAnswer.Rating
 import com.ichi2.anki.AnkiDroidApp
-import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestDonation.Outcome
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Consent
@@ -20,6 +21,8 @@ import com.ichi2.anki.common.time.MockTime
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.libanki.CollectionFiles
 import com.ichi2.anki.libanki.importCollectionPackage
+import com.ichi2.anki.notifications.NotificationId
+import com.ichi2.anki.setupNotificationChannels
 import kotlinx.coroutines.runBlocking
 import net.ankiweb.rsdroid.BackendFactory
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -29,8 +32,10 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAVAILABLE
 import java.util.Locale
 import java.util.zip.ZipInputStream
@@ -124,6 +129,8 @@ class AnkiquestDonationTest : RobolectricTest() {
     private val campaignFiles get() = server.requests.filter { it.path == "/apitul/1/one" }
 
     /** Names this test's server as the campaign, answering with [receipt]. */
+    private var page: String? = "<a href=\"https://www.dropbox.com/request/Ab12\">Donate</a>"
+
     private fun serveCampaign(
         link: String = "${server.url}/apitul/1/one",
         receipt: String = "a".repeat(64),
@@ -131,6 +138,7 @@ class AnkiquestDonationTest : RobolectricTest() {
         AnkiquestDonation.campaign = server.url.toHttpUrl()
         before = { request ->
             when (request.path) {
+                "/donations.html" -> TestResponse(if (page == null) HTTP_UNAVAILABLE else HTTP_OK, page?.toByteArray())
                 "/v1/upload-link" -> TestResponse.json(JSONObject().put("link", link))
                 "/apitul/1/one" -> TestResponse.json(JSONObject().put("content-hash", receipt))
                 else -> null
@@ -293,6 +301,7 @@ class AnkiquestDonationTest : RobolectricTest() {
                 )
             val fresh = assertNotNull(AnkiquestDonation.restart(none))
             assertNotEquals(old, storedId())
+            assertEquals(listOf(old), AnkiquestDonation.earlierIds())
             assertEquals(Consent(enrolled, enrolled), assertNotNull(AnkiquestDonation.enroll(fresh, Event.TURN_ON)).current())
             assertEquals(2, rows.size)
         }
@@ -321,7 +330,8 @@ class AnkiquestDonationTest : RobolectricTest() {
             sayYes()
             serveCampaign()
             assertEquals(Outcome.DONATED, run())
-            (TimeManager.time as MockTime).addD(31)
+            nextMonth()
+            addReviews()
             assertEquals(Outcome.DONATED, run())
             assertEquals(2, campaignFiles.size)
             assertEquals(List(2) { listOf("no") }, linkRequests.map { it.headers["X-Campaign-Public-Sharing"] })
@@ -329,16 +339,76 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertTrue(linkRequests.none { it.headers.containsKey("X-Campaign-Consent-Text") })
         }
 
+    private fun nextMonth() = (TimeManager.time as MockTime).addD(31)
+
+    @Test
+    fun `without new reviews the campaign waits another month`() =
+        runBlocking {
+            addReviews()
+            sayYes()
+            serveCampaign()
+            run()
+            nextMonth()
+            assertEquals(Outcome.DONATED, run(), "the server still gets its file")
+            assertEquals(2, uploads.size)
+            assertEquals(1, linkRequests.size)
+            addReviews()
+            assertEquals(Outcome.NOTHING_DUE, run(), "looked at a month later")
+            nextMonth()
+            run()
+            assertEquals(2, campaignFiles.size)
+        }
+
+    @Test
+    fun `a campaign that does not run gets nothing, and the server does`() =
+        runBlocking {
+            addReviews()
+            sayYes()
+            serveCampaign()
+            for (answer in listOf(null, "<p>The campaign has ended.</p>")) {
+                page = answer
+                run()
+            }
+            assertEquals(1, uploads.size)
+            assertTrue(linkRequests.isEmpty())
+            page = "https://www.dropbox.com/request/Ab12"
+            assertEquals(Outcome.DONATED, run(), "asked again before the month is over")
+            assertEquals(1, campaignFiles.size)
+        }
+
+    @Test
+    fun `the third day of failures in a row is told, once`() =
+        runBlocking {
+            setupNotificationChannels(targetContext)
+            val manager = assertNotNull(targetContext.getSystemService<NotificationManager>())
+
+            suspend fun day(receipt: String): Boolean {
+                manager.cancelAll()
+                serveCampaign(receipt = receipt)
+                // Several attempts on one day count once.
+                repeat(3) { runCatching { run() } }
+                (TimeManager.time as MockTime).addD(1)
+                return shadowOf(manager).getNotification(NotificationId.ANKIQUEST_DONATION_FAILED) != null
+            }
+            addReviews()
+            sayYes()
+            assertEquals(listOf(false, false, true, false), List(4) { day("") })
+            assertFalse(day("a".repeat(64)))
+            nextMonth()
+            addReviews()
+            assertEquals(listOf(false, false, true), List(3) { day("") }, "a success starts the count again")
+        }
+
     @Test
     fun `every language says what the campaign requires`() {
         for (language in listOf("en", "de", "es", "fr", "pt")) {
             val configuration = Configuration(targetContext.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
             val context = targetContext.createConfigurationContext(configuration)
-            val paragraphs = context.getString(R.string.aq_donation_body).split("\n\n")
+            val paragraphs = AnkiquestDonation.disclosure(context).split("\n\n")
             assertEquals(4, paragraphs.size, language)
             // AnkiQuest's own copy, which may be published, stays apart from the campaign's.
             assertTrue("AnkiQuest" in paragraphs[1] && "Schoreels" !in paragraphs[1], language)
-            for (fact in listOf("Schoreels", "MIT", "Dropbox", "90", "IP", "@SoundJona", "Discord")) {
+            for (fact in listOf("Schoreels", "MIT", "Dropbox", "90", "IP", "@SoundJona", "Discord", "donations.html")) {
                 assertTrue(fact in paragraphs[2], "$language: $fact")
             }
             assertTrue("13" in paragraphs[3], language)

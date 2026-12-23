@@ -2,9 +2,18 @@
 
 package com.ichi2.anki.ankiquest
 
+import android.annotation.SuppressLint
+import android.app.PendingIntent
 import android.content.Context
 import android.content.SharedPreferences
+import android.text.SpannableString
+import android.text.method.LinkMovementMethod
+import android.text.util.Linkify
+import android.widget.TextView
 import androidx.annotation.VisibleForTesting
+import androidx.appcompat.app.AlertDialog
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import androidx.work.Constraints
@@ -19,6 +28,7 @@ import androidx.work.WorkerParameters
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager.withCol
+import com.ichi2.anki.NotificationChannel
 import com.ichi2.anki.R
 import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt.Decision
 import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt.Decision.Session
@@ -31,10 +41,14 @@ import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Recipient
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Step
 import com.ichi2.anki.common.coroutines.applicationScope
+import com.ichi2.anki.common.permissions.canPostNotifications
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.libanki.donationReviews
 import com.ichi2.anki.libanki.exportDonation
+import com.ichi2.anki.notifications.NotificationId
+import com.ichi2.anki.preferences.AnkiquestSettingsFragment
+import com.ichi2.anki.preferences.PreferencesActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -44,6 +58,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.ankiweb.rsdroid.BackendException
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -75,10 +90,16 @@ internal object AnkiquestDonation {
     /** Core labels the export with this collection setting, which syncs with the collection. */
     const val COLLECTION_KEY = "donationCampaignCollectionId"
 
+    /** The IDs of donations the player stopped before starting again; it syncs too. */
+    private const val EARLIER_KEY = "ankiquestDonationEarlierIds"
+
     private const val PERIODIC_NAME = "ankiquestDonation"
     private const val NOW_NAME = "ankiquestDonationNow"
     private const val PREF_STOPPED = "ankiquestDonationWithdrawals"
     private const val PREF_DONATED = "ankiquestDonationSent"
+    private const val PREF_LAST_REVIEW = "ankiquestDonationLastReview"
+    private const val PREF_FAILURES = "ankiquestDonationFailures"
+    private const val PREF_FAILED_AT = "ankiquestDonationFailedAt"
     private const val DISCLOSURE_HEADER = "X-AnkiQuest-Disclosure"
     private const val REVIEWS_HEADER = "X-AnkiQuest-Reviews"
 
@@ -87,6 +108,15 @@ internal object AnkiquestDonation {
     private const val CHUNK_BYTES = 64L * 1024
     private const val HTTP_TOO_MANY_REQUESTS = 429
     private val INTERVAL_MS = TimeUnit.DAYS.toMillis(30)
+
+    /** The campaign's donor hears of a failure on this many days in a row. */
+    private const val FAILURES = 3
+
+    /** The worker may try several times a day; a day's failures count once. */
+    private val FAILURE_INTERVAL_MS = TimeUnit.HOURS.toMillis(20)
+
+    /** The campaign's page has this link only while the campaign runs. */
+    private val CAMPAIGN_RUNS = Regex("https://www\\.dropbox\\.com/request/[A-Za-z0-9]+/?")
 
     /** All devices share one upload in this time. */
     private val SERVER_INTERVAL_MS = TimeUnit.DAYS.toMillis(7)
@@ -131,6 +161,15 @@ internal object AnkiquestDonation {
         activity: FragmentActivity,
         moment: Moment,
     ) = AnkiquestDonationPrompt.ask(activity, moment, check())
+
+    /** What the player agrees to, with the campaign's page as a link; [followLinks] makes it work. */
+    fun disclosure(context: Context): CharSequence =
+        SpannableString(context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign)))
+            .also { Linkify.addLinks(it, Linkify.WEB_URLS) }
+
+    fun followLinks(dialog: AlertDialog) {
+        dialog.findViewById<TextView>(android.R.id.message)?.movementMethod = LinkMovementMethod.getInstance()
+    }
 
     /** Enrolls after the player agreed to the disclosure of [decision], and says so. */
     fun accept(
@@ -183,6 +222,9 @@ internal object AnkiquestDonation {
     /** The ID the donor quotes to the campaign, once the collection has one. */
     suspend fun campaignId(): String? = withCol { config.get<String>(COLLECTION_KEY) }
 
+    /** The IDs of earlier donations, which the campaign still needs to delete their files. */
+    suspend fun earlierIds(): List<String> = withCol { config.get<List<String>>(EARLIER_KEY) }.orEmpty()
+
     /** Whether the collection holds [requested], storing it when it has no ID. */
     private suspend fun claim(requested: String): Boolean =
         withCol {
@@ -208,6 +250,7 @@ internal object AnkiquestDonation {
             withCol {
                 (config.get<String>(COLLECTION_KEY) == previous).also { same ->
                     if (same) {
+                        config.set(EARLIER_KEY, config.get<List<String>>(EARLIER_KEY).orEmpty() + previous)
                         config.set(COLLECTION_KEY, fresh)
                     }
                 }
@@ -332,12 +375,15 @@ internal object AnkiquestDonation {
             val outcomes =
                 Recipient.entries.map { recipient ->
                     try {
-                        donate(session, recipient, directory)
+                        donate(context, session, recipient, directory)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Stopped) {
                         Outcome.STOPPED
                     } catch (e: Exception) {
+                        if (recipient == Recipient.CAMPAIGN) {
+                            campaignFailed(context, session)
+                        }
                         failure = failure ?: e
                         Outcome.FAILED
                     } finally {
@@ -349,6 +395,7 @@ internal object AnkiquestDonation {
         }
 
     private suspend fun donate(
+        context: Context,
         session: Session,
         recipient: Recipient,
         directory: File,
@@ -364,6 +411,21 @@ internal object AnkiquestDonation {
         }
         if (!permits(session, recipient)) {
             return Outcome.STOPPED
+        }
+        val newest = if (recipient == Recipient.CAMPAIGN) newestReview() else 0
+        val lastKey = campaignKey(PREF_LAST_REVIEW, session, collection)
+        if (recipient == Recipient.CAMPAIGN) {
+            val last = prefs.getLong(lastKey, 0)
+            if (newest <= last) {
+                // Nothing new since the last upload: look again in a month.
+                if (last > 0) {
+                    prefs.edit { putLong(key, TimeManager.time.intTimeMS()) }
+                }
+                return Outcome.NOTHING_DUE
+            }
+            if (!campaignRuns(context)) {
+                return Outcome.NOTHING_DUE
+            }
         }
         directory.mkdirs()
         val file = File(directory, "donation.colpkg")
@@ -391,10 +453,102 @@ internal object AnkiquestDonation {
                     prefs.edit { putLong(key, TimeManager.time.intTimeMS() - INTERVAL_MS + SERVER_INTERVAL_MS) }
                     return Outcome.NOTHING_DUE
                 }
-            Recipient.CAMPAIGN -> uploadToCampaign(session, collection, file)
+            Recipient.CAMPAIGN -> {
+                uploadToCampaign(session, collection, file)
+                prefs.edit {
+                    putLong(lastKey, newest)
+                    remove(campaignKey(PREF_FAILURES, session, collection))
+                    remove(campaignKey(PREF_FAILED_AT, session, collection))
+                }
+            }
         }
         prefs.edit { putLong(key, TimeManager.time.intTimeMS()) }
         return Outcome.DONATED
+    }
+
+    private fun campaignKey(
+        name: String,
+        session: Session,
+        collection: String,
+    ) = scopedKey(name, entry(session.account, collection, Recipient.CAMPAIGN))
+
+    /** The newest graded review the export would hold, or 0. */
+    private suspend fun newestReview(): Long =
+        withCol {
+            db.queryLongScalar(
+                "select coalesce(max(id), 0) from revlog where ease between 1 and 4 and type between 0 and 3 and cid in (select id from cards)",
+            )
+        }
+
+    /** Whether the campaign's page says it runs. A page that cannot be read counts as no, not as a failure. */
+    private suspend fun campaignRuns(context: Context): Boolean {
+        val broker = checkNotNull(campaign)
+        val page =
+            if (standIn(
+                    broker,
+                )
+            ) {
+                broker
+                    .newBuilder()
+                    .addPathSegment(
+                        "donations.html",
+                    ).build()
+            } else {
+                context.getString(R.string.link_donation_campaign).toHttpUrl()
+            }
+        return withContext(Dispatchers.IO) {
+            try {
+                AnkiquestApi.call(Request.Builder().url(page).build()) { CAMPAIGN_RUNS.containsMatchIn(it.body.string()) }
+            } catch (e: IOException) {
+                Timber.w(e, "ankiquest could not read the campaign's page")
+                false
+            }
+        }
+    }
+
+    private fun standIn(broker: HttpUrl) = broker.host == "127.0.0.1"
+
+    /** Counts a day on which the campaign got nothing, and tells the player about the third in a row. */
+    private fun campaignFailed(
+        context: Context,
+        session: Session,
+    ) {
+        val collection = session.activeId() ?: return
+        val prefs = AnkiDroidApp.sharedPrefs()
+        val now = TimeManager.time.intTimeMS()
+        val at = campaignKey(PREF_FAILED_AT, session, collection)
+        if (now - prefs.getLong(at, 0) in 0 until FAILURE_INTERVAL_MS) {
+            return
+        }
+        val key = campaignKey(PREF_FAILURES, session, collection)
+        val failures = prefs.getInt(key, 0) + 1
+        prefs.edit {
+            putInt(key, failures)
+            putLong(at, now)
+        }
+        if (failures == FAILURES) {
+            tellFailed(context)
+        }
+    }
+
+    @SuppressLint("MissingPermission") // canPostNotifications covers it.
+    private fun tellFailed(context: Context) {
+        if (!canPostNotifications(context)) {
+            return
+        }
+        val text = context.getString(R.string.aq_donation_failed)
+        val settings = PreferencesActivity.getIntent(context, AnkiquestSettingsFragment::class)
+        val notification =
+            NotificationCompat
+                .Builder(context, NotificationChannel.GENERAL.id)
+                .setSmallIcon(R.drawable.ic_star_notify)
+                .setContentTitle(context.getString(R.string.aq_donation_failed_title))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(PendingIntent.getActivity(context, 0, settings, PendingIntent.FLAG_IMMUTABLE))
+                .setAutoCancel(true)
+                .build()
+        NotificationManagerCompat.from(context).notify(NotificationId.ANKIQUEST_DONATION_FAILED, notification)
     }
 
     /** Reads the ID again too: sync may have replaced it since the last step. */
@@ -456,7 +610,7 @@ internal object AnkiquestDonation {
                 .build()
         val link = AnkiquestApi.call(ask) { AnkiquestApi.jsonObject(it).getString("link") }.toHttpUrlOrNull()
         val dropbox = link?.isHttps == true && link.host == "content.dropboxapi.com" && link.encodedPath.startsWith("/apitul/1/")
-        val standIn = link != null && broker.host == "127.0.0.1" && link.host == broker.host && link.port == broker.port
+        val standIn = link != null && standIn(broker) && link.host == broker.host && link.port == broker.port
         if (link == null || !(dropbox || standIn)) {
             throw IOException("The campaign answered an unexpected link")
         }

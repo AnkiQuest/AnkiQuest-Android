@@ -93,6 +93,7 @@ import com.ichi2.anki.ioDispatcher
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.servicelayer.DebugInfoService
 import com.ichi2.anki.snackbar.showSnackbar
+import com.ichi2.anki.utils.openUrl
 import com.ichi2.anki.withProgressDialog
 import com.ichi2.utils.Permissions.openAppSettingsScreen
 import com.ichi2.utils.openInputStreamSafe
@@ -662,6 +663,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
         bindRwkv()
         bindOptimizeReminder()
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).setOnPreferenceClickListener {
+            requireContext().openUrl(AnkiDroidR.string.link_donation_campaign)
+            true
+        }
         bindDonation()
     }
 
@@ -690,20 +695,25 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         launchCatchingTask {
             val decision = AnkiquestDonation.check()
             val id = AnkiquestDonation.campaignId()
+            val earlier = AnkiquestDonation.earlierIds()
             if (isAdded) {
                 showDonation(decision)
-                bindCampaignId(id)
+                bindCampaignId(AnkiDroidR.string.ankiquest_donation_id_key, id)
+                bindCampaignId(AnkiDroidR.string.ankiquest_donation_earlier_key, earlier.joinToString("\n").ifEmpty { null })
             }
         }
     }
 
-    /** It stays after a withdrawal: the campaign needs it to delete what it already has. */
-    private fun bindCampaignId(id: String?) {
-        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_id_key).apply {
+    /** IDs stay after a withdrawal: the campaign needs them to delete what it already has. */
+    private fun bindCampaignId(
+        key: Int,
+        id: String?,
+    ) {
+        requirePreference<Preference>(key).apply {
             isVisible = id != null
             summary = id
             setOnPreferenceClickListener {
-                val clip = ClipData.newPlainText(getString(AnkiDroidR.string.aq_donation_id), id)
+                val clip = ClipData.newPlainText(title, id)
                 requireContext().getSystemService<ClipboardManager>()?.setPrimaryClip(clip)
                 showSnackbar(AnkiDroidR.string.aq_donation_copied)
                 true
@@ -756,7 +766,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         AlertDialog
             .Builder(requireContext())
             .setTitle(AnkiDroidR.string.aq_donation_title)
-            .setMessage(AnkiDroidR.string.aq_donation_body)
+            .setMessage(AnkiquestDonation.disclosure(requireContext()))
             .setPositiveButton(AnkiDroidR.string.aq_donation_yes) { _, _ ->
                 showDonation(null)
                 AnkiquestDonation.accept(requireContext().applicationContext, decision, AnkiquestDonationRule.Event.TURN_ON) {
@@ -766,6 +776,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 }
             }.setNegativeButton(AnkiDroidR.string.aq_donation_no, null)
             .show()
+            .also(AnkiquestDonation::followLinks)
     }
 
     /**

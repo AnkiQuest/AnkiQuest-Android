@@ -13,6 +13,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.core.content.getSystemService
+import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
 import androidx.preference.Preference
@@ -51,6 +52,8 @@ import com.ichi2.anki.ankiquest.RwkvState
 import com.ichi2.anki.ankiquest.RwkvSwitch
 import com.ichi2.anki.ankiquest.SubscriptionRepository
 import com.ichi2.anki.ankiquest.ui.R
+import com.ichi2.testutils.assertOpenedUrl
+import com.ichi2.testutils.registerWebBrowser
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify
@@ -67,6 +70,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
@@ -498,6 +502,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     private fun withDonation(
         consent: AnkiquestDonationRule.Consent,
         campaignId: String? = null,
+        earlierIds: List<String> = emptyList(),
         test: (AnkiquestDonationPrompt.Decision) -> Unit,
     ) {
         val decision = mockk<AnkiquestDonationPrompt.Decision> { every { current() } returns consent }
@@ -507,6 +512,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             every { AnkiquestDonation.stopped(decision, any()) } returns false
             coEvery { AnkiquestDonation.withdraw(any(), any(), any()) } returns decision
             coEvery { AnkiquestDonation.campaignId() } returns campaignId
+            coEvery { AnkiquestDonation.earlierIds() } returns earlierIds
             justRun { AnkiquestDonation.accept(any(), any(), any(), any()) }
             coJustRun { AnkiquestDonation.ask(any(), any()) }
             test(decision)
@@ -543,6 +549,31 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
         withDonation(AnkiquestDonationRule.Consent()) {
             assertFalse(open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_id_key).isVisible)
         }
+    }
+
+    @Test
+    fun `earlier campaign IDs can be copied`() {
+        val ids = listOf("0f6a3c1e-8b1d-4c55-9d0e-2f6f0c7a1b23", "5b0c9b1e-2f77-4f0a-8a51-0c1f3d5e7a90")
+        withDonation(AnkiquestDonationRule.Consent(donating, donating), earlierIds = ids) {
+            val shown = open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_earlier_key)
+            assertTrue(shown.isVisible)
+            assertEquals(targetContext.getString(AnkiDroidR.string.aq_donation_earlier), shown.title)
+            shown.performClick()
+            val clipboard = assertNotNull(targetContext.getSystemService<ClipboardManager>())
+            assertEquals(ids.joinToString("\n"), clipboard.primaryClip?.getItemAt(0)?.text)
+        }
+        withDonation(AnkiquestDonationRule.Consent()) {
+            assertFalse(open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_earlier_key).isVisible)
+        }
+    }
+
+    @Test
+    fun `the campaign's page opens from the settings`() {
+        targetContext.registerWebBrowser()
+        val fragment = open()
+        shadowOf(RuntimeEnvironment.getApplication()).clearNextStartedActivities()
+        fragment.preference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).performClick()
+        targetContext.assertOpenedUrl(targetContext.getString(AnkiDroidR.string.link_donation_campaign).toUri())
     }
 
     @Test
@@ -610,7 +641,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             assertFalse(donation.isChecked)
             val dialog = ShadowDialog.getLatestDialog() as AlertDialog
             assertEquals(
-                targetContext.getString(AnkiDroidR.string.aq_donation_body),
+                AnkiquestDonation.disclosure(targetContext).toString(),
                 dialog.findViewById<TextView>(android.R.id.message)!!.text.toString(),
             )
             coVerify(exactly = 0) { AnkiquestDonation.accept(any(), any(), any(), any()) }
