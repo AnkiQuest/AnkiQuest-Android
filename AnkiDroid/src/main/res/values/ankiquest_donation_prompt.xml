@@ -13,7 +13,7 @@
     <string name="aq_donation_setting_unavailable">This version of Anki can\'t make the donation export</string>
     <!-- One string, so the owner can rewrite the disclosure; a change to it bumps AnkiquestDonationRule.DISCLOSURE. -->
     <string name="aq_donation_body">Your consent covers this collection on all synced devices. You donate your review history and scheduling data to AnkiQuest and Jonathan Schoreels’ RWKV donation campaign. The campaign publishes the data for anyone to use. You can withdraw separately from each recipient. Copies already published can’t be recalled.</string>
-    <string name="aq_donation_server">Donate review data to AnkiQuest</string>
-    <string name="aq_donation_campaign">Donate review data to Jonathan Schoreels’ RWKV donation campaign</string>
+    <string name="aq_donation_server" maxLength="41">Donate review data to AnkiQuest</string>
+    <string name="aq_donation_campaign" maxLength="41">Donate review data to Jonathan Schoreels</string>
     <string name="aq_donation_setting_unverified">Donation consent could not be verified</string>
 </resources>

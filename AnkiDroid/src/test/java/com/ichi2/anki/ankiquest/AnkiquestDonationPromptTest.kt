@@ -502,8 +502,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         currentId: () -> String?,
     ) = runBlocking { Session(account, currentId).lookup { _, _ -> answer } }
 
-    private fun verifiedDecision() =
-        assertNotNull(lookup(assertNotNull(HomeAccount.current()), response()) { id })
+    private fun verifiedDecision() = assertNotNull(lookup(assertNotNull(HomeAccount.current()), response()) { id })
 
     private fun showPrompt(host: DeckPicker): AlertDialog {
         AnkiquestDonationPromptDialog.forDecision(verifiedDecision()).showNow(host.supportFragmentManager, "donation")

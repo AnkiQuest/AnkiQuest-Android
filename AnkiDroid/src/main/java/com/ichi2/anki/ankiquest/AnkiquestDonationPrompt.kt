@@ -122,7 +122,13 @@ internal object AnkiquestDonationPrompt {
             private suspend fun get(
                 account: HomeAccount,
                 id: String,
-            ): JSONObject = AnkiquestApi.call(account, "GET", "api/donations/${account.encodedUser}/$id", token = AnkiquestApi.Token.REQUIRED)
+            ): JSONObject =
+                AnkiquestApi.call(
+                    account,
+                    "GET",
+                    "api/donations/${account.encodedUser}/$id",
+                    token = AnkiquestApi.Token.REQUIRED,
+                )
         }
     }
 
