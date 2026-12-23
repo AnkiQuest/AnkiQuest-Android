@@ -30,6 +30,7 @@ import com.ichi2.anki.ankiquest.AnkiquestCompanions
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing.Mode
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing.Setting
+import com.ichi2.anki.ankiquest.AnkiquestDonation
 import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule
 import com.ichi2.anki.ankiquest.AnkiquestNotifier
@@ -483,6 +484,71 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             assertEquals(targetContext.getString(AnkiDroidR.string.aq_donation_setting_unverified), donation.summary.toString())
         }
     }
+
+    private val donating = AnkiquestDonationRule.RecipientConsent.Enrolled(AnkiquestDonationRule.DISCLOSURE)
+    private val withdrawn = AnkiquestDonationRule.RecipientConsent.OptedOut
+    private val donationKeys = listOf(AnkiDroidR.string.ankiquest_donation_key, AnkiDroidR.string.ankiquest_donation_campaign_key)
+
+    /** Runs [test] while the server records [consent] for this collection. */
+    private fun withDonation(
+        consent: AnkiquestDonationRule.Consent,
+        test: (AnkiquestDonationPrompt.Decision) -> Unit,
+    ) {
+        val decision = mockk<AnkiquestDonationPrompt.Decision> { every { current() } returns consent }
+        mockkObject(AnkiquestDonation)
+        try {
+            coEvery { AnkiquestDonation.check() } returns decision
+            every { AnkiquestDonation.stopped(decision, any()) } returns false
+            coEvery { AnkiquestDonation.withdraw(any(), any(), any()) } returns decision
+            justRun { AnkiquestDonation.accept(any(), any(), any(), any()) }
+            test(decision)
+        } finally {
+            unmockkObject(AnkiquestDonation)
+        }
+    }
+
+    @Test
+    fun `turning one donation switch off withdraws from that recipient alone`() =
+        withDonation(AnkiquestDonationRule.Consent(donating, donating)) { decision ->
+            val fragment = open()
+            for (key in donationKeys) {
+                assertTrue(fragment.switch(key).isEnabled)
+                assertTrue(fragment.switch(key).isChecked)
+            }
+            fragment.switch(AnkiDroidR.string.ankiquest_donation_campaign_key).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            coVerify(exactly = 1) { AnkiquestDonation.withdraw(any(), decision, AnkiquestDonationRule.Recipient.CAMPAIGN) }
+            coVerify(exactly = 0) { AnkiquestDonation.withdraw(any(), any(), AnkiquestDonationRule.Recipient.SERVER) }
+        }
+
+    @Test
+    fun `a recipient withdrawn alone cannot be turned on again`() =
+        withDonation(AnkiquestDonationRule.Consent(donating, withdrawn)) {
+            val fragment = open()
+            assertTrue(fragment.switch(AnkiDroidR.string.ankiquest_donation_key).isChecked)
+            val campaign = fragment.switch(AnkiDroidR.string.ankiquest_donation_campaign_key)
+            assertFalse(campaign.isChecked)
+            assertFalse(campaign.isEnabled)
+        }
+
+    @Test
+    fun `turning donations on shows the disclosure first`() =
+        withDonation(AnkiquestDonationRule.Consent()) { decision ->
+            val fragment = open()
+            val donation = fragment.switch(AnkiDroidR.string.ankiquest_donation_key)
+            assertTrue(donation.isEnabled)
+            donation.performClick()
+            assertFalse(donation.isChecked)
+            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            assertEquals(
+                targetContext.getString(AnkiDroidR.string.aq_donation_body),
+                dialog.findViewById<TextView>(android.R.id.message)!!.text.toString(),
+            )
+            coVerify(exactly = 0) { AnkiquestDonation.accept(any(), any(), any(), any()) }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            coVerify(exactly = 1) { AnkiquestDonation.accept(any(), decision, AnkiquestDonationRule.Event.TURN_ON, any()) }
+        }
 
     @Test
     fun `old consent on the device cannot enable either switch or retract anything`() {
