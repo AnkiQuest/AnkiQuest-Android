@@ -381,7 +381,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         val dialog = showPrompt(host)
         assertEquals(wording.getString("title"), shadowOf(dialog).title.toString())
         assertEquals(
-            AnkiquestDonation.disclosure(targetContext).toString(),
+            AnkiquestDonation.disclosure(targetContext, null).toString(),
             dialog.findViewById<TextView>(android.R.id.message)?.text.toString(),
         )
         val links = (dialog.findViewById<TextView>(android.R.id.message)!!.text as Spanned).getSpans(0, Int.MAX_VALUE, URLSpan::class.java)

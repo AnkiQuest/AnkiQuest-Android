@@ -1,0 +1,441 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package com.ichi2.anki.ankiquest
+
+import android.content.ClipboardManager
+import android.content.Intent
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.edit
+import androidx.fragment.app.DialogFragment
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import anki.scheduler.CardAnswer.Rating
+import com.ichi2.anki.AnkiDroidApp
+import com.ichi2.anki.DeckPicker
+import com.ichi2.anki.R
+import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.ankiquest.AnkiquestDonation.Outcome
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Consent
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Event
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Export
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Recipient
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
+import com.ichi2.anki.setIntroductionSlidesShown
+import com.ichi2.testutils.BackupManagerTestUtilities
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.net.HttpURLConnection.HTTP_CONFLICT
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import java.net.HttpURLConnection.HTTP_UNAVAILABLE
+import java.security.GeneralSecurityException
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Donating without an account, against a server that keeps one owner per collection ID. */
+@RunWith(AndroidJUnit4::class)
+class AnkiquestDonationCodeTest : RobolectricTest() {
+    /** [code] is null once an account owns the row. */
+    private class Row(
+        var code: String?,
+        var server: Boolean = true,
+        var campaign: Boolean = true,
+    )
+
+    private val rows = mutableMapOf<String, Row>()
+    private var features = listOf(AnkiquestDonation.FEATURE, AnkiquestDonation.FEATURE_CODE)
+    private var before: (TestRequest) -> TestResponse? = { null }
+    private lateinit var server: AnkiquestTestServer
+    private val enrolled = RecipientConsent.Enrolled(AnkiquestDonationRule.DISCLOSURE)
+    private val both = Consent(enrolled, enrolled)
+    private val neither = Consent(RecipientConsent.OptedOut, RecipientConsent.OptedOut)
+
+    /** The Keystore does not exist here. */
+    private object Mirror : AnkiquestDonationCodes.Seal {
+        override fun seal(plain: ByteArray) = plain.reversedArray()
+
+        override fun open(sealed: ByteArray) = sealed.reversedArray()
+    }
+
+    private val codes get() = File(targetContext.noBackupFilesDir, "ankiquest-donation-codes")
+
+    @Before
+    fun start() {
+        AnkiquestDonationPrompt.exported = Export.AVAILABLE
+        AnkiquestDonation.campaign = null
+        AnkiquestCapabilities.forgetMemory()
+        codes.delete()
+        AnkiquestDonationCodes.forgetMemory()
+        AnkiquestDonationCodes.seal = Mirror
+        server = AnkiquestTestServer { request -> before(request) ?: answer(request) }
+        AnkiDroidApp.sharedPrefs().edit(commit = true) { putString(AnkiquestPreferences.PREF_URL, server.url) }
+    }
+
+    @After
+    fun stop() {
+        AnkiquestDonation.asksOnFirstStart = false
+        server.close()
+    }
+
+    private fun signIn() =
+        AnkiDroidApp.sharedPrefs().edit(commit = true) {
+            putString(AnkiquestPreferences.PREF_USER, "cerro")
+            putString(AnkiquestPreferences.PREF_TOKEN, "cerro-token")
+        }
+
+    private fun record(
+        id: String,
+        row: Row?,
+    ): JSONObject {
+        fun choice(active: Boolean?) =
+            when (active) {
+                null -> JSONObject().put("kind", "undecided")
+                true -> JSONObject().put("kind", "enrolled").put("disclosure", 1)
+                false -> JSONObject().put("kind", "opted_out")
+            }
+        return JSONObject()
+            .put("id", id)
+            .put("consent", JSONObject().put("server", choice(row?.server)).put("campaign", choice(row?.campaign)))
+            .apply { if (row?.code != null) put("owner", JSONObject().put("kind", "code")) }
+    }
+
+    private fun answer(request: TestRequest): TestResponse? {
+        if (request.path == "/api/capabilities") {
+            return TestResponse.json(JSONObject().put("version", 1).put("features", JSONArray(features)))
+        }
+        val code = request.headers.getFirst(AnkiquestDonor.CODE_HEADER)
+        if (request.path.startsWith("/api/donations/cerro/")) {
+            assertEquals("Bearer cerro-token", request.authorization)
+            val (id, action) = request.path.removePrefix("/api/donations/cerro/").split('/', limit = 2) + ""
+            val row = rows[id]
+            if (action == "claim") {
+                if (row == null || row.code != code) return TestResponse(HTTP_NOT_FOUND)
+                row.code = null
+            } else {
+                assertNull(code, "the code goes only to the claim")
+                if (row?.code != null) return TestResponse(HTTP_NOT_FOUND)
+            }
+            return TestResponse.json(record(id, row))
+        }
+        if (!request.path.startsWith("/api/accountless-donations/")) return null
+        assertNull(request.authorization, "no account in a request without one")
+        assertTrue(assertNotNull(code).matches(Regex("[0-9a-f]{32}")))
+        assertFalse(code in request.path)
+        val parts = request.path.removePrefix("/api/accountless-donations/").split('/')
+        val id = parts[0]
+        val row = rows[id]
+        if (row != null && row.code != code) return TestResponse(HTTP_NOT_FOUND)
+        when ("${request.method} ${parts.drop(1).joinToString("/")}".trim()) {
+            "GET" -> Unit
+            "PUT enrollment" -> {
+                if (row != null && !(row.server && row.campaign)) return TestResponse(HTTP_CONFLICT)
+                rows.getOrPut(id) { Row(code) }
+            }
+            "PUT retraction/server" -> rows.getValue(id).server = false
+            "PUT retraction/campaign" -> rows.getValue(id).campaign = false
+            "PUT" -> {
+                assertTrue(rows.getValue(id).server, "an upload after a withdrawal")
+                return TestResponse.json(JSONObject().put("donation", JSONObject().put("id", id)))
+            }
+            else -> return null
+        }
+        return TestResponse.json(record(id, rows[id]))
+    }
+
+    private val uploads
+        get() =
+            server.requests.filter {
+                it.method == "PUT" &&
+                    it.path.matches(
+                        Regex("/api/(accountless-donations|donations/cerro)/[^/]+"),
+                    )
+            }
+    private val enrollments get() = server.requests.filter { it.path.endsWith("/enrollment") }
+
+    private fun storedId(): String? = col.config.get<String>(AnkiquestDonation.COLLECTION_KEY)
+
+    private fun addReviews() {
+        repeat(2) { addBasicNote("front $it", "back $it") }
+        repeat(2) { col.sched.answerCard(assertNotNull(col.sched.card), Rating.EASY) }
+    }
+
+    private suspend fun check() = assertNotNull(AnkiquestDonation.check())
+
+    /** What a tap on Yes does, without the worker. */
+    private suspend fun sayYes() = check().let { AnkiquestDonation.await(it) ?: AnkiquestDonation.enroll(it, Event.YES) }
+
+    private suspend fun run() = AnkiquestDonation.run(targetContext)
+
+    private suspend fun withdraw(recipient: Recipient) = assertNotNull(AnkiquestDonation.withdraw(targetContext, check(), recipient))
+
+    /** As after the app restarts: only what is stored counts. */
+    private fun restart() = AnkiquestDonationCodes.forgetMemory()
+
+    @Test
+    fun `yes without an account sends reviews under a stored code`(): Unit =
+        runBlocking {
+            addReviews()
+            assertEquals(Consent(), check().current())
+            assertNull(storedId())
+            assertFalse(codes.exists(), "looking stores nothing")
+
+            assertEquals(both, assertNotNull(sayYes()).current())
+            val id = assertNotNull(storedId())
+            restart()
+            assertEquals(rows.getValue(id).code, assertNotNull(AnkiquestDonation.code()).code)
+            assertEquals(Outcome.DONATED, run())
+            assertEquals("/api/accountless-donations/$id", uploads.single().path)
+            assertFalse(rows.getValue(id).code!! in uploads.single().bytes.toString(Charsets.ISO_8859_1))
+            assertEquals(Outcome.NOTHING_DUE, run())
+        }
+
+    @Test
+    fun `the first start asks once and shows the code`() {
+        setIntroductionSlidesShown(true)
+        BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
+        AnkiquestGreeting.remember(AnkiquestGreeting.State.SHOWN)
+        AnkiquestOptimizeReminder.remember(AnkiquestOptimizeRule.State.Off)
+        val host =
+            startActivityControllerNormallyOpenCollectionWithIntent(
+                DeckPicker::class.java,
+                Intent().putExtra(AnkiquestHomeActivity.EXTRA_SKIP_HOME, true),
+            ).get()
+        advanceRobolectricLooper()
+
+        AnkiquestDonation.asksOnFirstStart = true
+        AnkiquestDonation.firstStart(host)
+        advanceRobolectricLooperUntil { dialog<AnkiquestDonationPromptDialog>(host) != null }
+        val question = dialog<AnkiquestDonationPromptDialog>(host)!!
+        assertTrue(targetContext.getString(R.string.aq_donation_body_code) in message(question))
+        question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        advanceRobolectricLooperUntil { dialog<AnkiquestDonationCodeDialog>(host) != null }
+
+        val shown = dialog<AnkiquestDonationCodeDialog>(host)!!
+        val code = runBlocking { assertNotNull(AnkiquestDonation.code()) }
+        assertEquals(code.id to code.code, AnkiquestDonationCodes.parse(message(shown)))
+        shown.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        val clip = targetContext.getSystemService(ClipboardManager::class.java).primaryClip!!
+        assertEquals(code.id to code.code, AnkiquestDonationCodes.parse(clip.getItemAt(0).text.toString()))
+        assertTrue(shown.isShowing, "copying leaves the code open")
+        assertTrue(enrollments.isEmpty(), "the collection is empty")
+        shown.dismiss()
+        advanceRobolectricLooper()
+
+        AnkiquestDonation.firstStart(host)
+        advanceRobolectricLooper()
+        assertNull(dialog<AnkiquestDonationPromptDialog>(host))
+        BackupManagerTestUtilities.reset()
+    }
+
+    private inline fun <reified T : DialogFragment> dialog(host: DeckPicker): AlertDialog? =
+        host.supportFragmentManager.fragments
+            .filterIsInstance<T>()
+            .firstOrNull()
+            ?.dialog as AlertDialog?
+
+    private fun message(dialog: AlertDialog) = dialog.findViewById<TextView>(android.R.id.message)!!.text.toString()
+
+    @Test
+    fun `each recipient is withdrawn alone`(): Unit =
+        runBlocking {
+            addReviews()
+            sayYes()
+            val first = assertNotNull(AnkiquestDonation.code())
+            assertEquals(Consent(RecipientConsent.OptedOut, enrolled), withdraw(Recipient.SERVER).current())
+            assertNotEquals(Outcome.DONATED, run())
+            assertEquals(0, uploads.size)
+            assertEquals(neither, withdraw(Recipient.CAMPAIGN).current())
+
+            val again = assertNotNull(AnkiquestDonation.restart(check()))
+            assertEquals(both, assertNotNull(AnkiquestDonation.enroll(again, Event.TURN_ON)).current())
+            val second = assertNotNull(AnkiquestDonation.code())
+            assertNotEquals(first.id, second.id)
+            assertNotEquals(first.code, second.code)
+        }
+
+    @Test
+    fun `a yes waits for reviews`(): Unit =
+        runBlocking {
+            val decision = assertNotNull(sayYes())
+            assertTrue(AnkiquestDonation.donating(decision, Recipient.SERVER))
+            assertNull(storedId())
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertTrue(enrollments.isEmpty())
+
+            restart()
+            val code = assertNotNull(AnkiquestDonation.code())
+            addReviews()
+            assertEquals(Outcome.DONATED, run())
+            assertEquals(code.id, storedId())
+            assertEquals(code.code, rows.getValue(code.id).code)
+            assertEquals(1, enrollments.size)
+        }
+
+    @Test
+    fun `a withdrawal while the yes waits is kept`(): Unit =
+        runBlocking {
+            sayYes()
+            withdraw(Recipient.SERVER)
+            assertFalse(AnkiquestDonation.donating(check(), Recipient.SERVER))
+            assertTrue(AnkiquestDonation.donating(check(), Recipient.CAMPAIGN))
+            addReviews()
+            run()
+            assertEquals(0, uploads.size)
+            assertEquals(listOf(false to true), rows.values.map { it.server to it.campaign })
+        }
+
+    @Test
+    fun `withdrawn while waiting`(): Unit =
+        runBlocking {
+            sayYes()
+            Recipient.entries.forEach { withdraw(it) }
+            addReviews()
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertTrue(rows.isEmpty())
+            assertNull(storedId())
+        }
+
+    @Test
+    fun `a synced ID ends a waiting yes`(): Unit =
+        runBlocking {
+            sayYes()
+            addReviews()
+            val other = "d4519c4e-8c1a-4d3b-9f2e-1a2b3c4d5e6f"
+            rows[other] = Row("f".repeat(32))
+            col.config.set(AnkiquestDonation.COLLECTION_KEY, other)
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertTrue(enrollments.isEmpty())
+            assertNull(AnkiquestDonation.check(), "no code here, so this device neither asks nor sends")
+        }
+
+    @Test
+    fun `a lost enrollment keeps the code`(): Unit =
+        runBlocking {
+            sayYes()
+            addReviews()
+            before = { request ->
+                if (request.path.endsWith("/enrollment")) {
+                    answer(request)
+                    TestResponse(HTTP_UNAVAILABLE)
+                } else {
+                    null
+                }
+            }
+            run()
+            val id = assertNotNull(storedId())
+            assertNotNull(AnkiquestDonationCodes.find(id))
+            before = { null }
+            Recipient.entries.forEach { withdraw(it) }
+            run()
+            assertEquals(listOf(false to false), rows.values.map { it.server to it.campaign })
+            assertNotNull(AnkiquestDonationCodes.find(id))
+        }
+
+    @Test
+    fun `signing in keeps the code until moved`(): Unit =
+        runBlocking {
+            addReviews()
+            sayYes()
+            assertEquals(Outcome.DONATED, run())
+            val id = assertNotNull(storedId())
+            assertFalse(AnkiquestDonation.movable())
+
+            signIn()
+            assertTrue(AnkiquestDonation.movable())
+            assertEquals(both, check().current())
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertNotNull(rows.getValue(id).code)
+
+            assertEquals(both, assertNotNull(AnkiquestDonation.move()).current())
+            assertNull(rows.getValue(id).code)
+            assertNull(AnkiquestDonation.code())
+            assertFalse(AnkiquestDonation.movable())
+            assertEquals(both, check().current())
+            assertEquals(Outcome.NOTHING_DUE, run(), "the interval moves too")
+            assertEquals(1, uploads.size)
+        }
+
+    @Test
+    fun `a failed move keeps the code`(): Unit =
+        runBlocking {
+            addReviews()
+            sayYes()
+            signIn()
+            before = { if (it.path.endsWith("/claim")) TestResponse(HTTP_UNAVAILABLE) else null }
+            assertNull(AnkiquestDonation.move())
+            assertNotNull(AnkiquestDonation.code())
+            assertTrue(AnkiquestDonation.movable())
+        }
+
+    @Test
+    fun `a server without the feature`(): Unit =
+        runBlocking {
+            addReviews()
+            features = listOf(AnkiquestDonation.FEATURE)
+            assertNull(AnkiquestDonation.check())
+            assertTrue(server.requests.none { "donations" in it.path })
+        }
+
+    @Test
+    fun `nobody enrolls with a code that could not be stored`(): Unit =
+        runBlocking {
+            addReviews()
+            AnkiquestDonationCodes.seal =
+                object : AnkiquestDonationCodes.Seal {
+                    override fun seal(plain: ByteArray) = throw GeneralSecurityException("no key")
+
+                    override fun open(sealed: ByteArray) = throw GeneralSecurityException("no key")
+                }
+            assertNull(sayYes())
+            assertTrue(enrollments.isEmpty())
+            assertNull(storedId())
+        }
+
+    @Test
+    fun `an unreadable code file is never overwritten`() {
+        assertTrue(AnkiquestDonationCodes.save(AnkiquestDonationCodes.Entry("a", "secret", "https://example.org")))
+        val written = codes.readBytes()
+        restart()
+        AnkiquestDonationCodes.seal =
+            object : AnkiquestDonationCodes.Seal {
+                override fun seal(plain: ByteArray) = plain
+
+                override fun open(sealed: ByteArray) = throw GeneralSecurityException("lost key")
+            }
+        assertFalse(AnkiquestDonationCodes.save(AnkiquestDonationCodes.Entry("b", "other", "https://example.org")))
+        assertTrue(written.contentEquals(codes.readBytes()))
+        assertFalse("secret" in AnkiquestDonationCodes.Entry("a", "secret", "https://example.org").toString())
+    }
+
+    @Test
+    fun `a saved code withdraws from another device`(): Unit =
+        runBlocking {
+            val id = "d4519c4e-8c1a-4d3b-9f2e-1a2b3c4d5e6f"
+            val code = AnkiquestDonationCodes.create()
+            rows[id] = Row(code)
+            val text = targetContext.getString(R.string.aq_donation_code_text, id, code)
+            assertEquals(id to code, AnkiquestDonationCodes.parse(text))
+            assertNull(AnkiquestDonationCodes.parse(id))
+
+            assertFalse(AnkiquestDonation.withdrawSaved(id, "0".repeat(32), setOf(Recipient.SERVER)))
+            assertTrue(AnkiquestDonation.withdrawSaved(id, code, setOf(Recipient.CAMPAIGN)))
+            assertEquals(true to false, rows.getValue(id).let { it.server to it.campaign })
+            assertFalse(codes.exists())
+        }
+
+    @Test
+    fun `codes are 128 bits and differ`() {
+        val made = List(100) { AnkiquestDonationCodes.create() }
+        assertTrue(made.all { it.matches(Regex("[0-9a-f]{32}")) })
+        assertEquals(100, made.toSet().size)
+    }
+}

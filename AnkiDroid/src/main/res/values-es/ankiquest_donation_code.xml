@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_donation_body_code">Donas sin una cuenta. Este dispositivo crea un código de retirada. Si pierdes el teléfono, necesitas el ID de la donación y este código para dejar de donar. Sin ambos no podemos encontrar tus datos. Las copias ya publicadas no se pueden retirar, ni siquiera con el código.</string>
+    <string name="aq_donation_code">Código de retirada</string>
+    <string name="aq_donation_code_summary">El código para detener tu donación sin una cuenta desde otro dispositivo</string>
+    <string name="aq_donation_code_text">Donación a AnkiQuest sin una cuenta\nID de la donación: %1$s\nCódigo de retirada: %2$s</string>
+    <string name="aq_donation_code_body">Guarda ambos ahora. Si pierdes este teléfono, los necesitas para dejar de donar. Quien tenga ambos puede detener tu donación. Puedes volver a verlos en los ajustes de AnkiQuest.</string>
+    <string name="aq_donation_code_copy">Copiar</string>
+    <string name="aq_donation_code_done">Listo</string>
+    <string name="aq_donation_code_copied">Copiado</string>
+    <string name="aq_donation_code_saved">Guardado</string>
+    <string name="aq_donation_code_not_saved">No se pudo guardar el archivo</string>
+    <string name="aq_donation_move">Pasar la donación a la cuenta</string>
+    <string name="aq_donation_move_summary">Dejar de donar sin una cuenta y que decida tu cuenta</string>
+    <string name="aq_donation_move_body">Esta colección dona sin una cuenta. ¿Pasar la donación a tu cuenta? Los destinatarios y lo que reciben no cambian. Después tu cuenta decide si continúa, y el código de retirada deja de funcionar. Si no la pasas, la donación sigue con el código.</string>
+    <string name="aq_donation_move_yes">Pasar</string>
+    <string name="aq_donation_move_no">Conservar el código</string>
+    <string name="aq_donation_moved">La donación pertenece ahora a tu cuenta</string>
+    <string name="aq_donation_move_failed">No se pudo pasar la donación. Inténtalo más tarde.</string>
+    <string name="aq_donation_saved_code">Detener una donación con un código</string>
+    <string name="aq_donation_saved_code_summary">Para una donación sin una cuenta hecha en otro dispositivo</string>
+    <string name="aq_donation_saved_code_hint">Pega el ID de la donación y el código de retirada</string>
+    <string name="aq_donation_withdraw">Dejar de donar</string>
+    <string name="aq_donation_withdrawn">La donación se ha detenido</string>
+    <string name="aq_donation_withdraw_failed">No se pudo detener la donación. Comprueba el ID y el código.</string>
+    <string name="aq_donation_code_campaign">Campaña RWKV de Jonathan Schoreels</string>
+</resources>

@@ -12,6 +12,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.text.InputType
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.ArrayAdapter
@@ -54,10 +55,11 @@ import com.ichi2.anki.ankiquest.AnkiquestDeckSharing
 import com.ichi2.anki.ankiquest.AnkiquestDeckTree
 import com.ichi2.anki.ankiquest.AnkiquestDialogOwner
 import com.ichi2.anki.ankiquest.AnkiquestDonation
+import com.ichi2.anki.ankiquest.AnkiquestDonationCodeDialog
+import com.ichi2.anki.ankiquest.AnkiquestDonationCodes
 import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Recipient
-import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
 import com.ichi2.anki.ankiquest.AnkiquestEcosystemActivity
 import com.ichi2.anki.ankiquest.AnkiquestIcon
 import com.ichi2.anki.ankiquest.AnkiquestNotificationHealth
@@ -367,7 +369,9 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                     }
                     AnkiquestPoll.refreshNow(requireContext())
                     bindDonation()
-                    if (credentials.create) {
+                    if (AnkiquestDonation.movable()) {
+                        askToMove()
+                    } else if (credentials.create) {
                         askForDonation(AnkiquestDonationRule.Moment.SIGN_UP)
                     }
                 } catch (e: CancellationException) {
@@ -696,10 +700,13 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             val decision = AnkiquestDonation.check()
             val id = AnkiquestDonation.campaignId()
             val earlier = AnkiquestDonation.earlierIds()
+            val code = AnkiquestDonation.code()
+            val movable = AnkiquestDonation.movable()
             if (isAdded) {
                 showDonation(decision)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_id_key, id)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_earlier_key, earlier.joinToString("\n").ifEmpty { null })
+                bindDonationCode(code?.id, movable)
             }
         }
     }
@@ -721,6 +728,83 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
     }
 
+    /** What a donation without an account needs: its code, or a field for a code saved elsewhere. */
+    private fun bindDonationCode(
+        id: String?,
+        movable: Boolean,
+    ) {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_code_key).apply {
+            isVisible = id != null
+            setOnPreferenceClickListener {
+                id?.let { AnkiquestDonationCodeDialog.show(requireActivity(), it) }
+                true
+            }
+        }
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_move_key).apply {
+            isVisible = movable
+            setOnPreferenceClickListener {
+                askToMove()
+                true
+            }
+        }
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_saved_code_key).setOnPreferenceClickListener {
+            askForSavedCode()
+            true
+        }
+    }
+
+    /** Signing in never moves a donation by itself. */
+    private fun askToMove() {
+        AlertDialog
+            .Builder(requireContext())
+            .setTitle(AnkiDroidR.string.aq_donation_move)
+            .setMessage(AnkiDroidR.string.aq_donation_move_body)
+            .setPositiveButton(AnkiDroidR.string.aq_donation_move_yes) { _, _ ->
+                launchCatchingTask {
+                    val moved = AnkiquestDonation.move()
+                    if (isAdded) {
+                        showSnackbar(if (moved == null) AnkiDroidR.string.aq_donation_move_failed else AnkiDroidR.string.aq_donation_moved)
+                        bindDonation()
+                    }
+                }
+            }.setNegativeButton(AnkiDroidR.string.aq_donation_move_no, null)
+            .show()
+    }
+
+    /** Withdraws, with a saved ID and code, a donation this device does not know. */
+    private fun askForSavedCode() {
+        val field =
+            EditText(requireContext()).apply {
+                setHint(AnkiDroidR.string.aq_donation_saved_code_hint)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                minLines = 2
+            }
+        val recipients = Recipient.entries.toMutableSet()
+        val names = arrayOf(getString(AnkiDroidR.string.aq_donation_code_server), getString(AnkiDroidR.string.aq_donation_code_campaign))
+        AlertDialog
+            .Builder(requireContext())
+            .setTitle(AnkiDroidR.string.aq_donation_saved_code)
+            .setMultiChoiceItems(names, booleanArrayOf(true, true)) { _, which, checked ->
+                val recipient = listOf(Recipient.SERVER, Recipient.CAMPAIGN)[which]
+                if (checked) recipients += recipient else recipients -= recipient
+            }.setView(field)
+            .setPositiveButton(AnkiDroidR.string.aq_donation_withdraw) { _, _ ->
+                val saved = AnkiquestDonationCodes.parse(field.text.toString())
+                if (saved == null || recipients.isEmpty()) {
+                    showSnackbar(AnkiDroidR.string.aq_donation_withdraw_failed)
+                    return@setPositiveButton
+                }
+                launchCatchingTask {
+                    val done = AnkiquestDonation.withdrawSaved(saved.first, saved.second, recipients)
+                    if (isAdded) {
+                        showSnackbar(if (done) AnkiDroidR.string.aq_donation_withdrawn else AnkiDroidR.string.aq_donation_withdraw_failed)
+                        bindDonation()
+                    }
+                }
+            }.setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private fun showDonation(decision: AnkiquestDonationPrompt.Decision?) {
         val consent = decision?.current()
         val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
@@ -739,9 +823,8 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 )
                 continue
             }
-            val choices = mapOf(Recipient.SERVER to consent.server, Recipient.CAMPAIGN to consent.campaign)
-            // A withdrawal the server has not confirmed yet already counts here.
-            val donating = { of: Recipient -> choices[of] is RecipientConsent.Enrolled && !AnkiquestDonation.stopped(decision, of) }
+            // A withdrawal the server has not confirmed yet already counts here, and so does a yes that waits for reviews.
+            val donating = { of: Recipient -> AnkiquestDonation.donating(decision, of) }
             donation.isChecked = donating(recipient)
             // Enrolling covers both recipients, so one alone cannot be turned on again.
             donation.isEnabled = donating(recipient) || Recipient.entries.none(donating)
@@ -766,12 +849,13 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         AlertDialog
             .Builder(requireContext())
             .setTitle(AnkiDroidR.string.aq_donation_title)
-            .setMessage(AnkiquestDonation.disclosure(requireContext()))
+            .setMessage(AnkiquestDonation.disclosure(requireContext(), decision))
             .setPositiveButton(AnkiDroidR.string.aq_donation_yes) { _, _ ->
                 showDonation(null)
-                AnkiquestDonation.accept(requireContext().applicationContext, decision, AnkiquestDonationRule.Event.TURN_ON) {
+                AnkiquestDonation.accept(requireContext().applicationContext, decision, AnkiquestDonationRule.Event.TURN_ON) { confirmed ->
                     if (isAdded) {
                         bindDonation()
+                        AnkiquestDonationCodeDialog.offer(requireActivity(), confirmed)
                     }
                 }
             }.setNegativeButton(AnkiDroidR.string.aq_donation_no, null)

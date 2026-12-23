@@ -404,7 +404,7 @@ class AnkiquestDonationTest : RobolectricTest() {
         for (language in listOf("en", "de", "es", "fr", "pt")) {
             val configuration = Configuration(targetContext.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
             val context = targetContext.createConfigurationContext(configuration)
-            val paragraphs = AnkiquestDonation.disclosure(context).split("\n\n")
+            val paragraphs = AnkiquestDonation.disclosure(context, null).split("\n\n")
             assertEquals(4, paragraphs.size, language)
             // AnkiQuest's own copy, which may be published, stays apart from the campaign's.
             assertTrue("AnkiQuest" in paragraphs[1] && "Schoreels" !in paragraphs[1], language)

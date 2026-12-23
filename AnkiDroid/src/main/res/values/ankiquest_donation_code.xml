@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <!-- Donating without an account. Never call it "anonymous": review times can identify a person. -->
+    <string name="ankiquest_donation_code_key" translatable="false">ankiquestDonationCode</string>
+    <string name="ankiquest_donation_move_key" translatable="false">ankiquestDonationMove</string>
+    <string name="ankiquest_donation_saved_code_key" translatable="false">ankiquestDonationSavedCode</string>
+    <string name="aq_donation_body_code">You donate without an account. This device makes a retraction code. If you lose the phone, you need the donation ID and this code to stop donating. Without both, we can\'t find your data. Copies already published can\'t be recalled, even with the code.</string>
+    <string name="aq_donation_code" maxLength="41">Retraction code</string>
+    <string name="aq_donation_code_summary">The code to stop your donation without an account from another device</string>
+    <string name="aq_donation_code_text">AnkiQuest donation without an account\nDonation ID: %1$s\nRetraction code: %2$s</string>
+    <string name="aq_donation_code_body">Save both now. If you lose this phone, you need them to stop donating. Anyone with both can stop your donation. You can see them again in the AnkiQuest settings.</string>
+    <string name="aq_donation_code_copy">Copy</string>
+    <string name="aq_donation_code_done">Done</string>
+    <string name="aq_donation_code_copied">Copied</string>
+    <string name="aq_donation_code_saved">Saved</string>
+    <string name="aq_donation_code_not_saved">The file couldn\'t be saved</string>
+    <string name="aq_donation_move" maxLength="41">Move donation to account</string>
+    <string name="aq_donation_move_summary">Stop donating without an account and let your account decide</string>
+    <string name="aq_donation_move_body">This collection donates without an account. Move the donation to your account? The recipients and what they get stay the same. Your account then decides whether to go on, and the retraction code stops working. If you don\'t move it, the donation goes on with the code.</string>
+    <string name="aq_donation_move_yes">Move</string>
+    <string name="aq_donation_move_no">Keep the code</string>
+    <string name="aq_donation_moved">Your account now holds the donation</string>
+    <string name="aq_donation_move_failed">The donation could not be moved. Try again later.</string>
+    <string name="aq_donation_saved_code" maxLength="41">Stop a donation with a code</string>
+    <string name="aq_donation_saved_code_summary">For a donation without an account made on another device</string>
+    <string name="aq_donation_saved_code_hint">Paste the donation ID and the retraction code</string>
+    <string name="aq_donation_withdraw">Stop donating</string>
+    <string name="aq_donation_withdrawn">The donation has stopped</string>
+    <string name="aq_donation_withdraw_failed">The donation could not be stopped. Check the ID and the code.</string>
+    <string name="aq_donation_code_server" translatable="false">AnkiQuest</string>
+    <string name="aq_donation_code_campaign">Jonathan Schoreels’ RWKV campaign</string>
+</resources>

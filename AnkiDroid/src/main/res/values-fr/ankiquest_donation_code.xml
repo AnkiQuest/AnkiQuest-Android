@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_donation_body_code">Tu donnes sans compte. Cet appareil crée un code de retrait. Si tu perds le téléphone, il te faut l’identifiant du don et ce code pour arrêter de donner. Sans les deux, nous ne pouvons pas retrouver tes données. Les copies déjà publiées ne peuvent pas être récupérées, même avec le code.</string>
+    <string name="aq_donation_code">Code de retrait</string>
+    <string name="aq_donation_code_summary">Le code pour arrêter ton don sans compte depuis un autre appareil</string>
+    <string name="aq_donation_code_text">Don à AnkiQuest sans compte\nIdentifiant du don : %1$s\nCode de retrait : %2$s</string>
+    <string name="aq_donation_code_body">Enregistre les deux maintenant. Si tu perds ce téléphone, il te les faut pour arrêter de donner. Toute personne qui a les deux peut arrêter ton don. Tu peux les revoir dans les paramètres AnkiQuest.</string>
+    <string name="aq_donation_code_copy">Copier</string>
+    <string name="aq_donation_code_done">Terminé</string>
+    <string name="aq_donation_code_copied">Copié</string>
+    <string name="aq_donation_code_saved">Enregistré</string>
+    <string name="aq_donation_code_not_saved">Le fichier n’a pas pu être enregistré</string>
+    <string name="aq_donation_move">Déplacer le don vers le compte</string>
+    <string name="aq_donation_move_summary">Ne plus donner sans compte et laisser ton compte décider</string>
+    <string name="aq_donation_move_body">Cette collection donne sans compte. Déplacer le don vers ton compte ? Les destinataires et ce qu’ils reçoivent ne changent pas. Ton compte décide ensuite de continuer ou non, et le code de retrait ne fonctionne plus. Si tu ne le déplaces pas, le don continue avec le code.</string>
+    <string name="aq_donation_move_yes">Déplacer</string>
+    <string name="aq_donation_move_no">Garder le code</string>
+    <string name="aq_donation_moved">Le don appartient maintenant à ton compte</string>
+    <string name="aq_donation_move_failed">Le don n’a pas pu être déplacé. Réessaie plus tard.</string>
+    <string name="aq_donation_saved_code">Arrêter un don avec un code</string>
+    <string name="aq_donation_saved_code_summary">Pour un don sans compte fait sur un autre appareil</string>
+    <string name="aq_donation_saved_code_hint">Colle l’identifiant du don et le code de retrait</string>
+    <string name="aq_donation_withdraw">Arrêter de donner</string>
+    <string name="aq_donation_withdrawn">Le don est arrêté</string>
+    <string name="aq_donation_withdraw_failed">Le don n’a pas pu être arrêté. Vérifie l’identifiant et le code.</string>
+    <string name="aq_donation_code_campaign">Campagne RWKV de Jonathan Schoreels</string>
+</resources>

@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -43,6 +44,7 @@ import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Step
 import com.ichi2.anki.common.coroutines.applicationScope
 import com.ichi2.anki.common.permissions.canPostNotifications
 import com.ichi2.anki.common.time.TimeManager
+import com.ichi2.anki.common.utils.android.isRobolectric
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.libanki.donationReviews
 import com.ichi2.anki.libanki.exportDonation
@@ -51,6 +53,7 @@ import com.ichi2.anki.preferences.AnkiquestSettingsFragment
 import com.ichi2.anki.preferences.PreferencesActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -67,6 +70,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSink
 import okio.source
 import org.json.JSONException
+import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
@@ -82,10 +86,18 @@ import java.util.concurrent.TimeUnit
  *
  * The file goes to each recipient on its own, straight from this device, under that recipient's
  * consent. The campaign gets nothing unless the build names its address ([campaign]).
+ *
+ * A player without an account donates under a retraction code this device makes ([AnkiquestDonor.Code]).
+ * Agreeing with an empty collection only waits: the ID goes into the collection, and both recipients
+ * learn of it, once there are reviews. A new collection must stay untouched, or the first sync would
+ * see a conflict.
  */
 internal object AnkiquestDonation {
     /** The server's name for the donation API; a server without it is never asked. */
     const val FEATURE = "donations"
+
+    /** The server also takes donations without an account. */
+    const val FEATURE_CODE = "donations_without_account"
 
     /** Core labels the export with this collection setting, which syncs with the collection. */
     const val COLLECTION_KEY = "donationCampaignCollectionId"
@@ -100,12 +112,18 @@ internal object AnkiquestDonation {
     private const val PREF_LAST_REVIEW = "ankiquestDonationLastReview"
     private const val PREF_FAILURES = "ankiquestDonationFailures"
     private const val PREF_FAILED_AT = "ankiquestDonationFailedAt"
+    private const val PREF_WAITING = "ankiquestDonationWaiting"
+    private const val PREF_ASKED = "ankiquestDonationAsked"
     private const val DISCLOSURE_HEADER = "X-AnkiQuest-Disclosure"
     private const val REVIEWS_HEADER = "X-AnkiQuest-Reviews"
 
     /** The server's limit for the file. */
     private const val MAX_BYTES = 150L * 1024 * 1024
+
+    /** The server's limit for a file without an account. */
+    private const val MAX_BYTES_CODE = 50L * 1024 * 1024
     private const val CHUNK_BYTES = 64L * 1024
+    private const val FREE_MS = 500L
     private const val HTTP_TOO_MANY_REQUESTS = 429
     private val INTERVAL_MS = TimeUnit.DAYS.toMillis(30)
 
@@ -121,6 +139,9 @@ internal object AnkiquestDonation {
     /** All devices share one upload in this time. */
     private val SERVER_INTERVAL_MS = TimeUnit.DAYS.toMillis(7)
 
+    /** Without an account, the server's refusal may also be about other donors at this address. */
+    private val SERVER_INTERVAL_CODE_MS = TimeUnit.DAYS.toMillis(1)
+
     /** How long a transfer runs on one answer from the server. */
     private val RECHECK_NS = TimeUnit.SECONDS.toNanos(20)
 
@@ -130,27 +151,80 @@ internal object AnkiquestDonation {
     @Volatile
     private var id: String? = null
 
-    /** An ID that is not in the collection yet. */
+    /** An ID that is not in the collection yet, with the code for it if the player has no account. */
+    private class Candidate(
+        val id: String = UUID.randomUUID().toString(),
+        val code: String = AnkiquestDonationCodes.create(),
+    )
+
     @Volatile
-    private var candidate: String = UUID.randomUUID().toString()
+    private var candidate = Candidate()
+
+    /** A yes for a collection without reviews: registered with the server once it has some. */
+    private class Waiting(
+        val id: String,
+        val owner: String,
+        val disclosure: Int,
+    )
+
+    private fun waiting(): Waiting? =
+        try {
+            AnkiDroidApp.sharedPrefs().getString(PREF_WAITING, null)?.let { JSONObject(it) }?.let {
+                Waiting(it.getString("id"), it.getString("owner"), it.getInt("disclosure"))
+            }
+        } catch (_: JSONException) {
+            null
+        }
 
     /** One change or transfer at a time, so each lookup stays the latest until it is used. */
     private val changes = Mutex()
 
-    /** Reads the collection's ID again: sync can bring another device's. */
-    private suspend fun refreshId(): String {
-        val stored = withCol { config.get<String>(COLLECTION_KEY) }
-        return (stored ?: candidate).also { id = it }
-    }
+    private suspend fun storedId(): String? = withCol { config.get<String>(COLLECTION_KEY) }
 
-    /** A session for the signed-in account and this collection, or null when the server takes no donations. */
+    /** Reads the collection's ID again: sync can bring another device's. */
+    private suspend fun refreshId(): String = (storedId() ?: waiting()?.id ?: candidate.id).also { id = it }
+
+    private fun signedIn(): HomeAccount? = HomeAccount.current()?.takeIf { it.token.isNotEmpty() }
+
+    /** The server a player without an account would sign in to. */
+    private fun server(): String =
+        AnkiDroidApp
+            .sharedPrefs()
+            .getString(AnkiquestPreferences.PREF_URL, null)
+            .orEmpty()
+            .trim()
+            .trimEnd('/')
+            .ifEmpty { AnkiquestAccount.DEFAULT_SERVER }
+
+    private fun donor(entry: AnkiquestDonationCodes.Entry) =
+        AnkiquestDonor.Code(entry.server, entry.code) { AnkiquestDonationCodes.find(entry.id)?.code == entry.code }
+
+    /**
+     * A session for this collection and its owner, or null when there is none here or the server
+     * takes no donations. A donation without an account stays with its code after signing in, until
+     * the player moves it. Another device's donation without an account has no code here.
+     */
     suspend fun session(): Session? {
-        val account = HomeAccount.current()?.takeIf { it.token.isNotEmpty() } ?: return null
-        if (AnkiquestDonationPrompt.export() != Export.AVAILABLE || FEATURE !in AnkiquestCapabilities.current(account)) {
+        if (AnkiquestDonationPrompt.export() != Export.AVAILABLE) {
             return null
         }
-        refreshId()
-        return Session(account) { id }
+        val stored = storedId()
+        val current = refreshId()
+        val entry = AnkiquestDonationCodes.find(current)
+        val account = signedIn()
+        val donor =
+            when {
+                entry != null -> donor(entry)
+                account != null -> AnkiquestDonor.Account(account)
+                stored != null || current != candidate.id -> return null
+                !AnkiquestHosts.secure(server().toHttpUrlOrNull() ?: return null) -> return null
+                else -> AnkiquestDonor.Code(server(), candidate.code) { signedIn() == null }
+            }
+        val feature = if (donor is AnkiquestDonor.Code && stored == null) FEATURE_CODE else FEATURE
+        if (feature !in AnkiquestCapabilities.current(donor.server)) {
+            return null
+        }
+        return Session(donor) { id }
     }
 
     /** What the server says now, or null when it cannot be verified. */
@@ -160,18 +234,75 @@ internal object AnkiquestDonation {
     suspend fun ask(
         activity: FragmentActivity,
         moment: Moment,
-    ) = AnkiquestDonationPrompt.ask(activity, moment, check())
+    ) {
+        if (waiting() == null) {
+            AnkiquestDonationPrompt.ask(activity, moment, check())
+        }
+    }
 
-    /** What the player agrees to, with the campaign's page as a link; [followLinks] makes it work. */
-    fun disclosure(context: Context): CharSequence =
-        SpannableString(context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign)))
-            .also { Linkify.addLinks(it, Linkify.WEB_URLS) }
+    /** Unit tests open the deck list constantly; a test turns the question on. */
+    @VisibleForTesting
+    var asksOnFirstStart = !isRobolectric
+
+    /** The question was shown, so the first start is over. */
+    fun rememberAsked() = AnkiDroidApp.sharedPrefs().edit { putBoolean(PREF_ASKED, true) }
+
+    /**
+     * Asks on the first start after a fresh install, once nothing else covers [activity]. An
+     * updated app never asks here, nor does one where another moment already asked.
+     */
+    fun firstStart(activity: FragmentActivity) {
+        if (!asksOnFirstStart || !fresh(activity)) {
+            return
+        }
+        activity.lifecycleScope.launch {
+            while (fresh(activity) && !AnkiquestDonationPrompt.free(activity)) {
+                delay(FREE_MS)
+            }
+            if (fresh(activity)) {
+                ask(activity, Moment.FIRST_START)
+            }
+        }
+    }
+
+    private fun fresh(context: Context): Boolean {
+        val app = context.packageManager.getPackageInfo(context.packageName, 0)
+        return app.firstInstallTime == app.lastUpdateTime && !AnkiDroidApp.sharedPrefs().getBoolean(PREF_ASKED, false)
+    }
+
+    /** Whether [recipient] gets, or will get, the donation of [decision] as far as this device knows. */
+    fun donating(
+        decision: Decision,
+        recipient: Recipient,
+    ): Boolean {
+        val consent = decision.current() ?: return false
+        val choice = if (recipient == Recipient.SERVER) consent.server else consent.campaign
+        val agreed = choice is RecipientConsent.Enrolled || waiting()?.id == decision.session.activeId()
+        return agreed && !stopped(decision, recipient)
+    }
+
+    /** What the player agrees to under [decision], with the campaign's page as a link; [followLinks] makes it work. */
+    fun disclosure(
+        context: Context,
+        decision: Decision?,
+    ): CharSequence {
+        val body = context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign))
+        // After withdrawing from both, a signed-in player starts again with the account.
+        val restarts = decision?.current() == Consent(RecipientConsent.OptedOut, RecipientConsent.OptedOut)
+        val text =
+            if (decision?.session?.donor is AnkiquestDonor.Code && !(restarts && signedIn() != null)) {
+                body + "\n\n" + context.getString(R.string.aq_donation_body_code)
+            } else {
+                body
+            }
+        return SpannableString(text).also { Linkify.addLinks(it, Linkify.WEB_URLS) }
+    }
 
     fun followLinks(dialog: AlertDialog) {
         dialog.findViewById<TextView>(android.R.id.message)?.movementMethod = LinkMovementMethod.getInstance()
     }
 
-    /** Enrolls after the player agreed to the disclosure of [decision], and says so. */
+    /** Enrolls after the player agreed to the disclosure of [decision], and says so when that failed. */
     fun accept(
         context: Context,
         decision: Decision,
@@ -180,7 +311,8 @@ internal object AnkiquestDonation {
     ) {
         applicationScope.launch(Dispatchers.Main) {
             // Null unless both recipients are withdrawn, which needs a new ID.
-            val confirmed = enroll(restart(decision) ?: decision, event)
+            val agreed = restart(decision) ?: decision
+            val confirmed = await(agreed) ?: enroll(agreed, event)
             if (confirmed == null) {
                 showThemedToast(context, R.string.aq_donation_setting_unverified, false)
             } else {
@@ -190,34 +322,107 @@ internal object AnkiquestDonation {
         }
     }
 
+    /** Keeps the yes for later when the collection has no reviews and no ID yet; null otherwise. */
+    @VisibleForTesting
+    suspend fun await(decision: Decision): Decision? =
+        changes.withLock {
+            if (withCol { config.get<String>(COLLECTION_KEY) != null || donationReviews() > 0 }) {
+                return null
+            }
+            val requested = decision.session.activeId() ?: return null
+            if (decision.current() == null || !keepCode(decision.session)) {
+                return null
+            }
+            val waiting =
+                JSONObject()
+                    .put("id", requested)
+                    .put("owner", decision.session.donor.key)
+                    .put("disclosure", AnkiquestDonationRule.DISCLOSURE)
+            AnkiDroidApp.sharedPrefs().edit(commit = true) { putString(PREF_WAITING, waiting.toString()) }
+            decision
+        }
+
+    /** Stores the code of [session] before anyone relies on it. True for an account, which has none. */
+    private fun keepCode(session: Session): Boolean {
+        val donor = session.donor as? AnkiquestDonor.Code ?: return true
+        val requested = session.activeId() ?: return false
+        return AnkiquestDonationCodes.save(AnkiquestDonationCodes.Entry(requested, donor.code, donor.server.server))
+    }
+
+    private fun stopWaiting() {
+        AnkiDroidApp.sharedPrefs().edit(commit = true) { remove(PREF_WAITING) }
+        candidate = Candidate()
+    }
+
+    /**
+     * Registers a yes that waited for the first reviews, if it is still what the player agreed to.
+     * The code stays in every case: the server may have enrolled the ID when only its answer was lost.
+     */
+    private suspend fun settle() {
+        val waiting = waiting() ?: return
+        val stored = storedId()
+        if (stored != null && stored != waiting.id) {
+            // The collection came with a decision made on another device.
+            stopWaiting()
+            return
+        }
+        if (withCol { donationReviews() } == 0L) {
+            return
+        }
+        // Null while offline or signed out: the yes waits on.
+        val decision = check() ?: return
+        val donor = decision.session.donor
+        val same = donor.key == waiting.owner && waiting.disclosure == AnkiquestDonationRule.DISCLOSURE
+        val withdrawn = Recipient.entries.all { stopped(donor, waiting.id, it) }
+        if (!same || withdrawn || decision.current() != Consent()) {
+            if (withdrawn && decision.current() == Consent()) {
+                Recipient.entries.forEach { resume(donor, waiting.id, it) }
+            }
+            stopWaiting()
+            return
+        }
+        if (register(decision, Event.YES) != null) {
+            stopWaiting()
+        }
+    }
+
     /** The server's record after enrolling both recipients, or null when nothing was confirmed. */
     @VisibleForTesting
     suspend fun enroll(
         decision: Decision,
         event: Event,
-    ): Decision? =
-        changes.withLock {
-            val consent = decision.current() ?: return null
-            val step = Step(AnkiquestDonationPrompt.prompt(), consent)
-            val wanted =
-                AnkiquestDonationPrompt.next(
-                    step,
-                    event,
-                    TimeManager.time.intTimeMS(),
-                    AnkiquestDonationRule.DISCLOSURE,
-                    AnkiquestDonationPrompt.export(),
-                )
-            if (wanted.consent?.server !is RecipientConsent.Enrolled || wanted.consent?.campaign !is RecipientConsent.Enrolled) {
-                return null
-            }
-            // The ID goes into the collection first: a registered ID the collection lacks could not be withdrawn.
-            val requested = decision.session.activeId() ?: return null
-            if (!claim(requested)) {
-                refreshId()
-                return null
-            }
-            decision.session.enroll()?.takeIf { it.current() == wanted.consent }
+    ): Decision? = changes.withLock { register(decision, event) }
+
+    private suspend fun register(
+        decision: Decision,
+        event: Event,
+    ): Decision? {
+        val consent = decision.current() ?: return null
+        val step = Step(AnkiquestDonationPrompt.prompt(), consent)
+        val wanted =
+            AnkiquestDonationPrompt.next(
+                step,
+                event,
+                TimeManager.time.intTimeMS(),
+                AnkiquestDonationRule.DISCLOSURE,
+                AnkiquestDonationPrompt.export(),
+            )
+        if (wanted.consent?.server !is RecipientConsent.Enrolled || wanted.consent?.campaign !is RecipientConsent.Enrolled) {
+            return null
         }
+        // The code and the ID are stored first: a donation registered without them could not be withdrawn.
+        val requested = decision.session.activeId() ?: return null
+        if (!keepCode(decision.session)) {
+            return null
+        }
+        if (!label(requested)) {
+            refreshId()
+            return null
+        }
+        // Another collection must never get this ID.
+        candidate = Candidate()
+        return decision.session.enroll()?.takeIf { it.current() == wanted.consent }
+    }
 
     /** The ID the donor quotes to the campaign, once the collection has one. */
     suspend fun campaignId(): String? = withCol { config.get<String>(COLLECTION_KEY) }
@@ -226,7 +431,7 @@ internal object AnkiquestDonation {
     suspend fun earlierIds(): List<String> = withCol { config.get<List<String>>(EARLIER_KEY) }.orEmpty()
 
     /** Whether the collection holds [requested], storing it when it has no ID. */
-    private suspend fun claim(requested: String): Boolean =
+    private suspend fun label(requested: String): Boolean =
         withCol {
             val stored = config.get<String>(COLLECTION_KEY)
             if (stored == null) {
@@ -245,13 +450,22 @@ internal object AnkiquestDonation {
             return null
         }
         val previous = old.session.activeId() ?: return null
-        val fresh = UUID.randomUUID().toString()
+        val fresh = Candidate()
+        if (signedIn() == null) {
+            if (FEATURE_CODE !in AnkiquestCapabilities.current(old.session.donor.server)) {
+                return null
+            }
+            val entry = AnkiquestDonationCodes.Entry(fresh.id, fresh.code, old.session.donor.server.server)
+            if (!AnkiquestDonationCodes.save(entry)) {
+                return null
+            }
+        }
         val replaced =
             withCol {
                 (config.get<String>(COLLECTION_KEY) == previous).also { same ->
                     if (same) {
                         config.set(EARLIER_KEY, config.get<List<String>>(EARLIER_KEY).orEmpty() + previous)
-                        config.set(COLLECTION_KEY, fresh)
+                        config.set(COLLECTION_KEY, fresh.id)
                     }
                 }
             }
@@ -270,8 +484,19 @@ internal object AnkiquestDonation {
         val session = decision.session
         val collection = session.activeId() ?: return null
         AnkiquestDonationPrompt.record(Answer.WITHDRAW, null, decision)
-        stop(session.account, collection, recipient)
-        val confirmed = changes.withLock { send(session, collection, recipient) }
+        stop(session.donor, collection, recipient)
+        val confirmed =
+            changes.withLock {
+                if (waiting()?.id == collection && storedId() == null) {
+                    // The server knows nothing of it yet. It learns of one withdrawal right after the enrollment.
+                    if (Recipient.entries.all { stopped(session.donor, collection, it) }) {
+                        Recipient.entries.forEach { resume(session.donor, collection, it) }
+                        stopWaiting()
+                    }
+                    return decision
+                }
+                send(session, collection, recipient)
+            }
         if (confirmed == null) {
             now(context, NetworkType.CONNECTED)
         }
@@ -289,70 +514,135 @@ internal object AnkiquestDonation {
         if (choice != RecipientConsent.OptedOut) {
             return null
         }
-        resume(session.account, collection, recipient)
+        resume(session.donor, collection, recipient)
         return confirmed
     }
 
     private fun entry(
-        account: HomeAccount,
+        donor: AnkiquestDonor,
         collection: String,
         recipient: Recipient,
-    ) = "${account.notificationAccount}|$collection|${recipient.name.lowercase()}"
+    ) = "${donor.key}|$collection|${recipient.name.lowercase()}"
 
     private fun stops(prefs: SharedPreferences): Set<String> = prefs.getStringSet(PREF_STOPPED, null).orEmpty()
 
     /** Whether the player withdrew here and the server has not confirmed it yet. */
     fun stopped(
-        account: HomeAccount,
+        donor: AnkiquestDonor,
         collection: String,
         recipient: Recipient,
-    ): Boolean = entry(account, collection, recipient) in stops(AnkiDroidApp.sharedPrefs())
+    ): Boolean = entry(donor, collection, recipient) in stops(AnkiDroidApp.sharedPrefs())
 
-    /** [stopped] for the account and collection of [decision]. */
+    /** [stopped] for the owner and collection of [decision]. */
     fun stopped(
         decision: Decision,
         recipient: Recipient,
-    ): Boolean = decision.session.activeId()?.let { stopped(decision.session.account, it, recipient) } != false
+    ): Boolean = decision.session.activeId()?.let { stopped(decision.session.donor, it, recipient) } != false
 
     @Synchronized
     private fun stop(
-        account: HomeAccount,
+        donor: AnkiquestDonor,
         collection: String,
         recipient: Recipient,
     ) {
         val prefs = AnkiDroidApp.sharedPrefs()
-        prefs.edit(commit = true) { putStringSet(PREF_STOPPED, stops(prefs) + entry(account, collection, recipient)) }
+        prefs.edit(commit = true) { putStringSet(PREF_STOPPED, stops(prefs) + entry(donor, collection, recipient)) }
     }
 
     @Synchronized
     private fun resume(
-        account: HomeAccount,
+        donor: AnkiquestDonor,
         collection: String,
         recipient: Recipient,
     ) {
         val prefs = AnkiDroidApp.sharedPrefs()
-        prefs.edit(commit = true) { putStringSet(PREF_STOPPED, stops(prefs) - entry(account, collection, recipient)) }
+        prefs.edit(commit = true) { putStringSet(PREF_STOPPED, stops(prefs) - entry(donor, collection, recipient)) }
     }
 
     /**
-     * Sends the withdrawals of [account] the server has not confirmed, also those made under an ID
-     * the collection had before a sync. Returns whether none is left.
+     * Sends the withdrawals the server has not confirmed, also those made under an ID the
+     * collection had before a sync. Returns whether none is left that can be sent from here.
      */
-    private suspend fun sendWithdrawals(account: HomeAccount): Boolean {
-        val prefix = "${account.notificationAccount}|"
+    private suspend fun sendWithdrawals(): Boolean {
+        val account = signedIn()
+        val waiting = waiting()?.id
         return stops(AnkiDroidApp.sharedPrefs())
-            .filter { it.startsWith(prefix) }
-            .map { it.removePrefix(prefix).split('|') }
-            .map { (collection, recipient) ->
-                send(Session(account) { collection }, collection, Recipient.valueOf(recipient.uppercase())) != null
-            }.all { it }
+            .mapNotNull { stop ->
+                val (owner, collection, recipient) = stop.split('|')
+                val donor =
+                    when {
+                        collection == waiting -> null
+                        owner.startsWith(AnkiquestDonor.CODE_KEY) -> AnkiquestDonationCodes.find(collection)?.let(::donor)
+                        // Another account's wait until it signs in here again.
+                        else -> account?.takeIf { it.notificationAccount == owner }?.let(AnkiquestDonor::Account)
+                    }
+                donor?.let { Triple(it, collection, Recipient.valueOf(recipient.uppercase())) }
+            }.map { (donor, collection, recipient) -> send(Session(donor) { collection }, collection, recipient) != null }
+            .all { it }
     }
 
+    /** The code for this collection's donation, or null when an account or another device owns it. */
+    suspend fun code(): AnkiquestDonationCodes.Entry? = AnkiquestDonationCodes.find(refreshId())
+
+    /** Whether a donation without an account can move to the signed-in account. */
+    suspend fun movable(): Boolean = waiting() == null && code()?.let { it.id == storedId() && it.server == signedIn()?.server } == true
+
+    /**
+     * Moves the donation to the signed-in account, which the player asked for. The server then stops
+     * accepting the code. Consent, the file and the weekly limit stay as they are.
+     */
+    suspend fun move(): Decision? =
+        changes.withLock {
+            if (!movable() || !sendWithdrawals()) {
+                return null
+            }
+            val entry = code() ?: return null
+            val donor = AnkiquestDonor.Account(signedIn() ?: return null)
+            val moved =
+                Session(donor) { id }.lookup { _, id ->
+                    val request =
+                        donor
+                            .request(donor.path(id) + "/claim")
+                            .header(AnkiquestDonor.CODE_HEADER, entry.code)
+                            .put(ByteArray(0).toRequestBody())
+                            .build()
+                    withContext(Dispatchers.IO) { donor.call(request) { AnkiquestApi.jsonObject(it) } }
+                } ?: return null
+            val prefs = AnkiDroidApp.sharedPrefs()
+            prefs.edit {
+                for (recipient in Recipient.entries) {
+                    putLong(sentKey(donor, entry.id, recipient), prefs.getLong(sentKey(donor(entry), entry.id, recipient), 0L))
+                }
+                val last = prefs.getLong(campaignKey(PREF_LAST_REVIEW, donor(entry), entry.id), 0)
+                putLong(campaignKey(PREF_LAST_REVIEW, donor, entry.id), last)
+            }
+            AnkiquestDonationCodes.forget(entry.id)
+            moved
+        }
+
+    /**
+     * Withdraws a donation made anywhere without an account, with its saved [id] and [code].
+     * Returns whether the server confirmed every one of [recipients].
+     */
+    suspend fun withdrawSaved(
+        id: String,
+        code: String,
+        recipients: Set<Recipient>,
+    ): Boolean =
+        changes.withLock {
+            val session = Session(AnkiquestDonor.Code(server(), code) { true }) { id }
+            recipients
+                .map { recipient ->
+                    val consent = session.retract(recipient)?.current()
+                    (if (recipient == Recipient.SERVER) consent?.server else consent?.campaign) == RecipientConsent.OptedOut
+                }.all { it }
+        }
+
     private fun sentKey(
-        account: HomeAccount,
+        donor: AnkiquestDonor,
         collection: String,
         recipient: Recipient,
-    ) = scopedKey(PREF_DONATED, entry(account, collection, recipient))
+    ) = scopedKey(PREF_DONATED, entry(donor, collection, recipient))
 
     enum class Outcome { DONATED, NOTHING_DUE, STOPPED, FAILED }
 
@@ -362,13 +652,15 @@ internal object AnkiquestDonation {
             val directory = File(context.noBackupFilesDir, "ankiquest-donation")
             // An export left by a killed process.
             directory.deleteRecursively()
-            val session = session() ?: return Outcome.NOTHING_DUE
-            if (!sendWithdrawals(session.account)) {
+            settle()
+            if (!sendWithdrawals()) {
                 return Outcome.FAILED
             }
-            if (withCol { config.get<String>(COLLECTION_KEY) } == null) {
+            // Without an ID nobody agreed, so the server is not even asked.
+            if (storedId() == null) {
                 return Outcome.NOTHING_DUE
             }
+            val session = session() ?: return Outcome.NOTHING_DUE
 
             // One recipient's failure must not keep the donation from the other.
             var failure: Exception? = null
@@ -404,7 +696,7 @@ internal object AnkiquestDonation {
             return Outcome.NOTHING_DUE
         }
         val collection = session.activeId() ?: return Outcome.STOPPED
-        val key = sentKey(session.account, collection, recipient)
+        val key = sentKey(session.donor, collection, recipient)
         val prefs = AnkiDroidApp.sharedPrefs()
         if (TimeManager.time.intTimeMS() - prefs.getLong(key, 0L) in 0 until INTERVAL_MS) {
             return Outcome.NOTHING_DUE
@@ -412,8 +704,11 @@ internal object AnkiquestDonation {
         if (!permits(session, recipient)) {
             return Outcome.STOPPED
         }
+        if (withCol { donationReviews() } == 0L) {
+            return Outcome.NOTHING_DUE
+        }
         val newest = if (recipient == Recipient.CAMPAIGN) newestReview() else 0
-        val lastKey = campaignKey(PREF_LAST_REVIEW, session, collection)
+        val lastKey = campaignKey(PREF_LAST_REVIEW, session.donor, collection)
         if (recipient == Recipient.CAMPAIGN) {
             val last = prefs.getLong(lastKey, 0)
             if (newest <= last) {
@@ -434,7 +729,8 @@ internal object AnkiquestDonation {
                 exportDonation(file.absolutePath, collection)
                 donationReviews()
             }
-        if (file.length() > MAX_BYTES) {
+        val limit = if (recipient == Recipient.SERVER && session.donor is AnkiquestDonor.Code) MAX_BYTES_CODE else MAX_BYTES
+        if (file.length() > limit) {
             Timber.w("AnkiQuest donation is too large: %d bytes", file.length())
             return Outcome.STOPPED
         }
@@ -450,15 +746,16 @@ internal object AnkiquestDonation {
                         throw e
                     }
                     // Another device donated this collection within the server's week.
-                    prefs.edit { putLong(key, TimeManager.time.intTimeMS() - INTERVAL_MS + SERVER_INTERVAL_MS) }
+                    val wait = if (session.donor is AnkiquestDonor.Code) SERVER_INTERVAL_CODE_MS else SERVER_INTERVAL_MS
+                    prefs.edit { putLong(key, TimeManager.time.intTimeMS() - INTERVAL_MS + wait) }
                     return Outcome.NOTHING_DUE
                 }
             Recipient.CAMPAIGN -> {
                 uploadToCampaign(session, collection, file)
                 prefs.edit {
                     putLong(lastKey, newest)
-                    remove(campaignKey(PREF_FAILURES, session, collection))
-                    remove(campaignKey(PREF_FAILED_AT, session, collection))
+                    remove(campaignKey(PREF_FAILURES, session.donor, collection))
+                    remove(campaignKey(PREF_FAILED_AT, session.donor, collection))
                 }
             }
         }
@@ -468,9 +765,9 @@ internal object AnkiquestDonation {
 
     private fun campaignKey(
         name: String,
-        session: Session,
+        donor: AnkiquestDonor,
         collection: String,
-    ) = scopedKey(name, entry(session.account, collection, Recipient.CAMPAIGN))
+    ) = scopedKey(name, entry(donor, collection, Recipient.CAMPAIGN))
 
     /** The newest graded review the export would hold, or 0. */
     private suspend fun newestReview(): Long =
@@ -516,11 +813,11 @@ internal object AnkiquestDonation {
         val collection = session.activeId() ?: return
         val prefs = AnkiDroidApp.sharedPrefs()
         val now = TimeManager.time.intTimeMS()
-        val at = campaignKey(PREF_FAILED_AT, session, collection)
+        val at = campaignKey(PREF_FAILED_AT, session.donor, collection)
         if (now - prefs.getLong(at, 0) in 0 until FAILURE_INTERVAL_MS) {
             return
         }
-        val key = campaignKey(PREF_FAILURES, session, collection)
+        val key = campaignKey(PREF_FAILURES, session.donor, collection)
         val failures = prefs.getInt(key, 0) + 1
         prefs.edit {
             putInt(key, failures)
@@ -566,15 +863,15 @@ internal object AnkiquestDonation {
         file: File,
         reviews: Long,
     ) = withContext(Dispatchers.IO) {
-        val account = session.account
+        val donor = session.donor
         val request =
-            AnkiquestApi
-                .request(account, Decision.path(account, collection))
+            donor
+                .request(donor.path(collection))
                 .header(DISCLOSURE_HEADER, AnkiquestDonationRule.DISCLOSURE.toString())
                 .header(REVIEWS_HEADER, reviews.toString())
                 .put(CheckedBody(session, collection, Recipient.SERVER, file))
                 .build()
-        AnkiquestApi.call(account, request, AnkiquestApi.Timeout.TRANSFER) { response ->
+        donor.call(request, AnkiquestApi.Timeout.TRANSFER) { response ->
             val receipt = AnkiquestApi.jsonObject(response).getJSONObject("donation")
             if (receipt.getString("id") != collection) {
                 throw IOException("The donation receipt names another collection")
@@ -648,7 +945,7 @@ internal object AnkiquestDonation {
             var checked = System.nanoTime()
             file.source().use { source ->
                 while (true) {
-                    if (session.activeId() != collection || stopped(session.account, collection, recipient)) {
+                    if (session.activeId() != collection || stopped(session.donor, collection, recipient)) {
                         throw Stopped()
                     }
                     if (System.nanoTime() - checked >= RECHECK_NS) {

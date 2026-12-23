@@ -58,15 +58,17 @@ internal object AnkiquestDonationPrompt {
 
         /** One settings view or dialog. A sync conflict requires a new session, even if the old ID returns. */
         class Session(
-            val account: HomeAccount,
+            val donor: AnkiquestDonor,
             private val currentId: () -> String?,
         ) {
+            constructor(account: HomeAccount, currentId: () -> String?) : this(AnkiquestDonor.Account(account), currentId)
+
             private var id = currentId()?.takeIf(::validId)
             private var latest = Any()
 
-            /** The collection's ID while this session still belongs to it and to the signed-in account. */
+            /** The collection's ID while this session still belongs to it and its owner may act. */
             fun activeId(): String? {
-                if (id == null || account.token.isEmpty() || HomeAccount.current()?.scope != account.scope || currentId() != id) {
+                if (id == null || !donor.active() || currentId() != id) {
                     id = null
                 }
                 return id
@@ -75,15 +77,15 @@ internal object AnkiquestDonationPrompt {
             /** Recheck before each transfer step. A displayed decision or proposed change cannot be reused. */
             suspend fun permits(
                 recipient: Recipient,
-                read: suspend (HomeAccount, String) -> JSONObject = ::get,
+                read: (suspend (AnkiquestDonor, String) -> JSONObject)? = null,
             ): Boolean {
                 val requested = activeId() ?: return false
-                if (AnkiquestDonation.stopped(account, requested, recipient)) {
+                if (AnkiquestDonation.stopped(donor, requested, recipient)) {
                     return false
                 }
                 val consent = lookup(read)?.current() ?: return false
                 // The player may have withdrawn while the server answered.
-                if (AnkiquestDonation.stopped(account, requested, recipient)) {
+                if (AnkiquestDonation.stopped(donor, requested, recipient)) {
                     return false
                 }
                 return try {
@@ -94,19 +96,19 @@ internal object AnkiquestDonationPrompt {
             }
 
             /** Ask the server for the collection's consent. One caller at a time: a later lookup ends this one. */
-            suspend fun lookup(read: suspend (HomeAccount, String) -> JSONObject = ::get): Decision? {
+            suspend fun lookup(read: (suspend (AnkiquestDonor, String) -> JSONObject)? = null): Decision? {
                 val requested = activeId() ?: return null
                 val request = Any()
                 latest = request
                 val answer =
                     try {
-                        read(account, requested)
+                        if (read == null) donor.json("GET", donor.path(requested), null) else read(donor, requested)
                     } catch (_: IOException) {
                         return null
                     } catch (_: JSONException) {
                         return null
                     }
-                if (latest !== request || activeId() != requested || answer.length() != 2 || answer.opt("id") != requested) {
+                if (latest !== request || activeId() != requested || !donor.owns(answer) || answer.opt("id") != requested) {
                     return null
                 }
                 val consent = parseConsent(answer.opt("consent")) ?: return null
@@ -114,32 +116,18 @@ internal object AnkiquestDonationPrompt {
                 if ((consent.server == RecipientConsent.Undecided) != (consent.campaign == RecipientConsent.Undecided)) {
                     return null
                 }
-                return Decision(account.notificationAccount, this, consent) { latest === request && activeId() == requested }
+                return Decision(AnkiquestSettingsSync.ownerOf(), this, consent) { latest === request && activeId() == requested }
             }
 
             /** Enroll both recipients under the disclosure shown. The answer is the server's new record. */
             suspend fun enroll(): Decision? =
-                lookup { account, id ->
-                    AnkiquestApi.call(
-                        account,
-                        "PUT",
-                        path(account, id) + "/enrollment",
-                        JSONObject().put(DISCLOSURE, AnkiquestDonationRule.DISCLOSURE),
-                        AnkiquestApi.Token.REQUIRED,
-                    )
+                lookup { donor, id ->
+                    donor.json("PUT", donor.path(id) + "/enrollment", JSONObject().put(DISCLOSURE, AnkiquestDonationRule.DISCLOSURE))
                 }
 
             /** Withdraw from [recipient] only. */
             suspend fun retract(recipient: Recipient): Decision? =
-                lookup { account, id ->
-                    AnkiquestApi.call(
-                        account,
-                        "PUT",
-                        path(account, id) + "/retraction/" + recipient.name.lowercase(),
-                        JSONObject(),
-                        AnkiquestApi.Token.REQUIRED,
-                    )
-                }
+                lookup { donor, id -> donor.json("PUT", donor.path(id) + "/retraction/" + recipient.name.lowercase(), JSONObject()) }
         }
 
         companion object {
@@ -155,16 +143,6 @@ internal object AnkiquestDonationPrompt {
                     }
                 return uuid.toString() == id && uuid.version() == RANDOM_UUID && uuid.variant() == IETF_VARIANT
             }
-
-            fun path(
-                account: HomeAccount,
-                id: String,
-            ): String = "api/donations/${account.encodedUser}/$id"
-
-            private suspend fun get(
-                account: HomeAccount,
-                id: String,
-            ): JSONObject = AnkiquestApi.call(account, "GET", path(account, id), token = AnkiquestApi.Token.REQUIRED)
         }
     }
 
@@ -216,9 +194,18 @@ internal object AnkiquestDonationPrompt {
             nowMs = nowMs,
             export = export(),
             disclosure = AnkiquestDonationRule.DISCLOSURE,
-            prompt = prompt(),
+            prompt = asked(),
             consent = decision?.current(),
         )
+
+    /** [prompt], or what the player answered before signing in when the account has no answer. */
+    private fun asked(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()): Prompt {
+        val own = prompt(prefs)
+        if (own != Prompt.Unasked || HomeAccount.current(prefs)?.token.isNullOrEmpty()) {
+            return own
+        }
+        return AnkiquestSettingsSync.signedOut(AnkiquestSettingsSync.Setting.DONATION_PROMPT, prefs) as? Prompt ?: own
+    }
 
     /**
      * The account's prompt state, the synced setting `donation_prompt`; one that is missing or not
@@ -304,7 +291,7 @@ internal object AnkiquestDonationPrompt {
     ) {
         AnkiquestSettingsSync.editAs(prefs, decision.owner) {
             val current = decision.current() ?: return@editAs
-            val before = prompt(prefs)
+            val before = asked(prefs)
             val after = answer(before, current, moment, answer, TimeManager.time.intTimeMS())
             if (after != before) {
                 prefs.edit { putString(PREF_PROMPT, encodePrompt(after).toString()) }
@@ -345,17 +332,20 @@ internal object AnkiquestDonationPrompt {
         if (decision.current() == null) {
             return
         }
-        val manager = activity.supportFragmentManager
-        if (manager.findFragmentByTag(TAG) != null || manager.isStateSaved) {
-            return
-        }
-
         // Upstream's dialogs, Aki's greeting and AnkiQuest's moments go first; the prompt waits
         // for the next moment rather than covering them.
-        if (!AnkiquestPostStudyPrompts.ready(activity) || manager.fragments.any { it is DialogFragment && it.dialog?.isShowing == true }) {
+        if (!free(activity)) {
             return
         }
-        AnkiquestDonationPromptDialog.forDecision(decision, moment).showNow(manager, TAG)
+        AnkiquestDonation.rememberAsked()
+        AnkiquestDonationPromptDialog.forDecision(decision, moment).showNow(activity.supportFragmentManager, TAG)
+    }
+
+    /** Whether [activity] is in front with no dialog over it. */
+    fun free(activity: FragmentActivity): Boolean {
+        val manager = activity.supportFragmentManager
+        return !manager.isStateSaved && AnkiquestPostStudyPrompts.ready(activity) &&
+            manager.fragments.none { it is DialogFragment && it.dialog?.isShowing == true }
     }
 }
 
@@ -382,10 +372,13 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
         AlertDialog
             .Builder(requireContext())
             .setTitle(R.string.aq_donation_title)
-            .setMessage(AnkiquestDonation.disclosure(requireContext()))
+            .setMessage(AnkiquestDonation.disclosure(requireContext(), decision))
             .setPositiveButton(R.string.aq_donation_yes) { _, _ ->
                 record(Answer.YES)
-                decision?.let { AnkiquestDonation.accept(requireContext().applicationContext, it, Event.YES) }
+                val host = requireActivity()
+                decision?.let { agreed ->
+                    AnkiquestDonation.accept(host.applicationContext, agreed, Event.YES) { AnkiquestDonationCodeDialog.offer(host, it) }
+                }
             }.setNegativeButton(R.string.aq_donation_no) { _, _ -> record(Answer.NO) }
             .setNeutralButton(R.string.aq_donation_not_now) { _, _ -> record(Answer.NOT_NOW) }
             .create()
