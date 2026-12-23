@@ -3,8 +3,8 @@ name: ankiquest API contract
 
 on:
   pull_request:
-  # Not a required check: it is red whenever the server changed. The required unit test job
-  # runs the same test and fails on what a pull request breaks (.github/test_api_contract.sh).
+  # Not a required check. The required unit test job runs the same contract test; this one also
+  # checks the server's defaults and explains a failure.
   merge_group:
     types: [checks_requested]
   push:
@@ -40,6 +40,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2  # a failed test is repeated on the first parent
 
       # The examples come from server master, or the manually requested ref (docs/ankiquest-server-data.md).
       - name: Install ankiquest-ci
@@ -84,8 +85,26 @@ jobs:
           command: ./gradlew robolectricSdkDownload --daemon
 
       - name: Run the contract test
+        id: contract
         run: ./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'com.ichi2.anki.ankiquest.AnkiquestApiContractTest' --daemon
+
+      - name: Check the contract test results
+        run: python3 .github/api_contract.py check testFullDebugUnitTest
 
       - name: Report Unit Test Results
         if: always() && hashFiles('**/build/test-results/**/TEST-*.xml') != ''
         run: python3 .github/report_test_failures.py . --pattern "build/test-results/**/TEST-*.xml" --title "API contract failures"
+
+      # A pull request's checkout is its merge commit, and the merge queue squashes: in both, the
+      # first parent is the base.
+      - name: Compare with the base commit
+        if: failure() && steps.contract.outcome == 'failure' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+        timeout-minutes: 20
+        run: python3 .github/api_contract.py compare testFullDebugUnitTest HEAD^1
+
+      # Last, as it replaces the contract test's report.
+      - name: Compare the server's defaults with the app's
+        if: success() || steps.contract.outcome == 'failure'
+        env:
+          ANKIQUEST_CHECK_SERVER_DEFAULTS: "true"
+        run: ./gradlew :AnkiDroid:testFullDebugUnitTest --rerun --tests 'com.ichi2.anki.ankiquest.AnkiquestServerDefaultsTest' --daemon

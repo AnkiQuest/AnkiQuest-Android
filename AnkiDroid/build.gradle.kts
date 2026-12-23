@@ -433,11 +433,6 @@ android {
                     if (project.hasProperty("emptyApplication")) {
                         includeTags("com.ichi2.anki.EmptyApplicationCategory")
                     }
-                    // AnkiQuest: CI runs it on its own, to tell a server change from a regression
-                    // (.github/test_api_contract.sh)
-                    if (project.hasProperty("skipApiContract")) {
-                        test.filter.excludeTestsMatching("com.ichi2.anki.ankiquest.AnkiquestApiContractTest")
-                    }
                 }
             }
         }

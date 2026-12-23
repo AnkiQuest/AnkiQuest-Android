@@ -145,7 +145,7 @@ jobs:
     # instead. A failed changes job leaves the output empty, so the tests still run.
     if: ${{ !cancelled() && needs.matrix_prep.result == 'success' }}
     # Reserve time outside the test step for setup, test reports and cache uploads.
-    timeout-minutes: 120
+    timeout-minutes: 90
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     strategy:
@@ -294,20 +294,13 @@ jobs:
         timeout-minutes: 80
         env:
           ORG_GRADLE_PROJECT_ciTestModules: ${{ steps.affected_modules.outputs.modules }}
-          # AnkiQuest: the next step runs that test
-          ORG_GRADLE_PROJECT_skipApiContract: "true"
         run: ./gradlew :AnkiDroid:jacocoCiUnitTestReports --daemon
 
-      # AnkiQuest: a regression fails this required job. A failure the base commit has too comes
-      # from a server change, so it only warns.
-      - name: Test the API contract
+      # AnkiQuest: Gradle also succeeds when a contract test is skipped or missing
+      - name: Check the API contract results
         if: needs.changes.outputs.code != 'false' && (steps.affected_modules.outputs.modules == '*' || contains(steps.affected_modules.outputs.modules, ':AnkiDroid'))
-        timeout-minutes: 30
         shell: bash
-        env:
-          # A pull request's checkout is its merge commit: the first parent is what it merges into.
-          BASE: ${{ github.event.merge_group.base_sha || github.event_name == 'pull_request' && 'HEAD^1' || '' }}
-        run: .github/test_api_contract.sh "$BASE"
+        run: python3 .github/api_contract.py check testPlayDebugUnitTest
 
       - name: Test the self-updating build
         if: needs.changes.outputs.code != 'false' && matrix.iteration == 1 && matrix.os == 'ubuntu-latest'
