@@ -78,7 +78,7 @@ androidxWebkit = "1.16.0"
 # https://developer.android.com/jetpack/androidx/releases/work
 androidxWork = "2.12.0"
 # https://github.com/AnkiQuest/Anki-Android-Backend/
-ankiBackend = '0.1.77-anki26.09.4-ankiquest.12' # Also update expectedPolicy in PageWebViewClientAssetTest
+ankiBackend = '0.1.77-anki26.11-ankiquest.13' # Also update gradle/verification-metadata.xml, and expectedPolicy in PageWebViewClientAssetTest
 autoService = "1.1.1"
 autoServiceAnnotations = "1.1.1"
 # https://github.com/skydoves/ColorPickerView/releases
@@ -93,8 +93,6 @@ coroutines = '1.11.0'
 desugar-jdk-libs-nio = "2.1.5"
 drawer = "1.0.3"
 espresso = '3.7.0'
-# https://github.com/criticalAY/google-analytics-kt
-googleAnalyticsKt = "1.2.1"
 hamcrest = "3.0"
 imageCropper = "4.7.0"
 jacoco = "0.8.14"
@@ -196,7 +194,6 @@ androidx-sqlite-framework = { module = "androidx.sqlite:sqlite-framework", versi
 androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "androidxRecyclerview" }
 auto-service = { module = "com.google.auto.service:auto-service", version.ref = "autoService" }
 auto-service-annotations = { module = "com.google.auto.service:auto-service-annotations", version.ref = "autoServiceAnnotations" }
-google-analytics-kt = { module = "io.github.criticalay:google-analytics-kt", version.ref = "googleAnalyticsKt" }
 jetbrains-annotations = { module = "org.jetbrains:annotations", version.ref = "jetbrainsAnnotations" }
 skydoves-colorpickerview = { module = "com.github.skydoves:colorpickerview", version.ref = "colorPickerView" }
 commons-io = { module = "commons-io:commons-io", version.ref = "commonsIo" }
