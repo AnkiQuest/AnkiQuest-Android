@@ -100,7 +100,7 @@ javaSemver = "0.10.2"
 jetbrainsAnnotations = "26.1.0"
 json = "20260814"
 # https://github.com/google/guava/releases
-guava = "33.7.2-android"
+guava = "33.8.0-android"
 # https://github.com/java-native-access/jna/releases; the shared rules' Kotlin bindings call through it
 jna = "5.19.1"
 # https://github.com/sigstore/sigstore-java/releases; verifies the shared rules' release attestation at build time
