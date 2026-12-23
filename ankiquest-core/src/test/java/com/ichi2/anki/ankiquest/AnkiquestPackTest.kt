@@ -19,6 +19,7 @@ import java.util.zip.ZipOutputStream
 import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -377,14 +378,14 @@ class AnkiquestPackTest {
     fun `newer packs are downloaded and installed`() {
         val library = library(installed(index(1, emptyMap()), pack(version = 1)))
         val fetch = release(2, mapOf("aki" to pack(version = 2), "bluma" to pack("bluma", version = 2)))
-        val result = AnkiquestPackDownload(library, fetch).update()
+        val result = AnkiquestPackDownload(library, fetch).update("aki")
         assertEquals(PackUpdate.Updated(listOf("aki", "bluma")), result)
         assertEquals(2, library.installedVersion("bluma"))
         assertEquals(PackOrigin.DOWNLOADED, library.companion("aki")!!.origin)
 
         // A second check asks only for the index.
         fetch.asked.clear()
-        assertIs<PackUpdate.UpToDate>(AnkiquestPackDownload(library, fetch).update())
+        assertIs<PackUpdate.UpToDate>(AnkiquestPackDownload(library, fetch).update("aki"))
         assertEquals(listOf(AnkiquestPackDownload.LATEST_INDEX), fetch.asked)
     }
 
@@ -404,9 +405,9 @@ class AnkiquestPackTest {
             }
         val download = AnkiquestPackDownload(library, slow)
 
-        val first = thread { download.update() }
+        val first = thread { download.update("aki") }
         fetching.await()
-        assertIs<PackUpdate.UpToDate>(download.update())
+        assertIs<PackUpdate.UpToDate>(download.update("aki"))
         first.join()
 
         assertEquals(1, asked.count { it.endsWith("pack-aki.zip") })
@@ -420,28 +421,77 @@ class AnkiquestPackTest {
         val fetch = release(2, packs, index = oversized.toString())
         val library = library()
 
-        assertEquals(PackRefusal.TOO_LARGE, refusal { AnkiquestPackDownload(library, fetch).update() })
+        assertEquals(PackRefusal.TOO_LARGE, refusal { AnkiquestPackDownload(library, fetch).update("aki") })
         assertEquals(listOf(AnkiquestPackDownload.LATEST_INDEX), fetch.asked)
         assertNull(library.companion("aki"))
     }
 
     @Test
-    fun `a pack that does not match its checksum installs nothing`() {
+    fun `the first download installs the shown companion before asking for the others`() {
+        for ((shown, first) in mapOf("bluma" to "bluma", "aki" to "aki", "none" to "aki")) {
+            val library = library()
+            val release = release(2, listOf("aki", "ankilope", "bluma").associateWith { pack(it, version = 2) })
+            val installed = mutableListOf<List<String>>()
+            val fetch =
+                PackFetch { url, limit ->
+                    installed += library.companions().map { it.info.id }
+                    release.get(url, limit)
+                }
+
+            AnkiquestPackDownload(library, fetch).update(shown)
+
+            // Seen when the index, the first pack and the two others were asked for.
+            assertEquals(listOf(emptyList(), emptyList(), listOf(first), listOf(first)), installed, shown)
+            assertEquals(listOf("aki", "ankilope", "bluma"), library.companions().map { it.info.id })
+            assertTrue(library.complete())
+        }
+    }
+
+    @Test
+    fun `a first download that breaks off keeps its companion and goes on with the rest`() {
         val library = library()
+        val whole = release(2, listOf("aki", "ankilope", "bluma").associateWith { pack(it, version = 2) })
+        val broken = FakeFetch(whole.assets - AnkiquestPackDownload.assetUrl("art-2", "pack-bluma.zip"))
+        assertFalse(library.complete())
+
+        assertFailsWith<IOException> { AnkiquestPackDownload(library, broken).update("aki") }
+        assertEquals(listOf("aki"), library.companions().map { it.info.id })
+        assertFalse(library.complete())
+
+        assertEquals(PackUpdate.Updated(listOf("ankilope", "bluma")), AnkiquestPackDownload(library, whole).update("aki"))
+        assertTrue(library.complete())
+    }
+
+    @Test
+    fun `a refused later pack leaves the first companion in place`() {
+        val library = library()
+        val whole = release(2, mapOf("aki" to pack(version = 2), "bluma" to pack("bluma", version = 2)))
+        val url = AnkiquestPackDownload.assetUrl("art-2", "pack-bluma.zip")
+        val tampered = FakeFetch(whole.assets + (url to pack("bluma", version = 3)))
+
+        assertEquals(PackRefusal.CHECKSUM, refusal { AnkiquestPackDownload(library, tampered).update("aki") })
+
+        assertEquals(listOf("aki"), library.companions().map { it.info.id })
+        assertFalse(library.complete())
+    }
+
+    @Test
+    fun `an update with a pack that does not match its checksum installs nothing`() {
+        val library = library(installed(index(1, mapOf("aki" to pack())), pack(version = 1)))
         val good = pack("aki", version = 2)
         val listed = mapOf("aki" to good, "bluma" to pack("bluma", version = 2))
         val fetch = release(2, listed)
         val tampered = FakeFetch(fetch.assets + (AnkiquestPackDownload.assetUrl("art-2", "pack-bluma.zip") to pack("bluma", version = 3)))
-        assertEquals(PackRefusal.CHECKSUM, refusal { AnkiquestPackDownload(library, tampered).update() })
-        assertTrue(library.companions().isEmpty())
-        assertNull(library.index())
+        assertEquals(PackRefusal.CHECKSUM, refusal { AnkiquestPackDownload(library, tampered).update("aki") })
+        assertEquals(listOf("aki" to 1), library.companions().map { it.info.id to it.info.version })
+        assertEquals(1, library.index()?.version)
     }
 
     @Test
     fun `a pack that is not the one the index lists is refused`() {
         val other = pack("bluma", version = 2)
         val fetch = release(2, mapOf("aki" to other), index(2, mapOf("aki" to other)))
-        assertEquals(PackRefusal.BAD_INDEX, refusal { AnkiquestPackDownload(library(), fetch).update() })
+        assertEquals(PackRefusal.BAD_INDEX, refusal { AnkiquestPackDownload(library(), fetch).update("aki") })
     }
 
     @Test

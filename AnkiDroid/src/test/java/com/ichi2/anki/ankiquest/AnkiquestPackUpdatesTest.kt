@@ -58,6 +58,15 @@ class AnkiquestPackUpdatesTest : RobolectricTest() {
     }
 
     @Test
+    fun `an unfinished first download goes on over any network`() {
+        AnkiquestTestPacks.installFirst(targetContext)
+
+        AnkiquestPackUpdates.schedule(targetContext)
+
+        assertEquals(NetworkType.CONNECTED, work().constraints.requiredNetworkType)
+    }
+
+    @Test
     fun `opening the app again keeps the one waiting download`() {
         AnkiquestPackUpdates.schedule(targetContext)
         val waiting = work().id

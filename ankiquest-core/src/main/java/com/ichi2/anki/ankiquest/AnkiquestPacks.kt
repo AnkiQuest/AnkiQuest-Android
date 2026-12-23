@@ -77,8 +77,11 @@ object AnkiquestPacks {
     /** Whether [id] can name a companion pack. */
     fun validId(id: String): Boolean = PackFormat.validId(id)
 
-    /** Gets the newest official packs. Blocking. */
-    fun update(context: Context): PackUpdate = download(context).update()
+    /** Gets the newest official packs, [shown]'s first when there are none yet. Blocking. */
+    fun update(
+        context: Context,
+        shown: String,
+    ): PackUpdate = download(context).update(shown)
 
     @Volatile
     private var download: AnkiquestPackDownload? = null

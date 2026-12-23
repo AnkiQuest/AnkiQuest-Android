@@ -28,13 +28,13 @@ object AnkiquestPackUpdates {
     internal const val NAME = "ankiquestPackUpdates"
 
     /**
-     * Schedules the daily check, whose first run starts at once. It takes any network while there
-     * are no companions to show, and waits for an unmetered one afterwards. A try the network broke
+     * Schedules the daily check, whose first run starts at once. It takes any network until every
+     * companion of a release is installed, and waits for an unmetered one afterwards. A try the network broke
      * is repeated after seconds: the wait grows by the same step each time instead of doubling.
      */
     fun schedule(context: Context) {
         try {
-            val network = if (AnkiquestCompanion.drawn.isEmpty()) NetworkType.CONNECTED else NetworkType.UNMETERED
+            val network = if (AnkiquestPacks.library(context).complete()) NetworkType.UNMETERED else NetworkType.CONNECTED
             val request =
                 PeriodicWorkRequestBuilder<AnkiquestPackWorker>(1, TimeUnit.DAYS)
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
@@ -50,11 +50,15 @@ object AnkiquestPackUpdates {
 
     /** Installs the newest official packs and draws them; throws as [AnkiquestPacks.update] does. Blocking. */
     fun update(context: Context): PackUpdate {
-        val result = AnkiquestPacks.update(context)
-        if (result is PackUpdate.Updated) {
-            AnkiquestPoll.refreshNow(context)
+        val before = AnkiquestPacks.changes.value
+        try {
+            return AnkiquestPacks.update(context, AnkiquestCompanion.selected())
+        } finally {
+            // A first download that breaks off may have installed one companion already.
+            if (AnkiquestPacks.changes.value != before) {
+                AnkiquestPoll.refreshNow(context)
+            }
         }
-        return result
     }
 }
 

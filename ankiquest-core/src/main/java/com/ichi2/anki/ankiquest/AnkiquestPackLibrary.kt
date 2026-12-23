@@ -78,6 +78,16 @@ class AnkiquestPackLibrary internal constructor(
                     .map { it.id }
         }
 
+    /** Whether any official companion is installed. */
+    internal fun hasOfficial(): Boolean = read().official.isNotEmpty()
+
+    /** Whether every companion of the installed index has its pack; false until a first download is finished. */
+    fun complete(): Boolean {
+        val snapshot = read()
+        val installed = snapshot.official.map { it.info.id }
+        return snapshot.index != null && snapshot.index.companions.all { it.id in installed }
+    }
+
     /** The version of the official pack installed for [id], or 0. */
     internal fun installedVersion(id: String): Int =
         read()
