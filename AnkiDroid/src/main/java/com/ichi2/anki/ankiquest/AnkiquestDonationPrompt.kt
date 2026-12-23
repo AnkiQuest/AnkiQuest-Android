@@ -47,6 +47,7 @@ internal object AnkiquestDonationPrompt {
     /** A response expires when another lookup starts or the session changes. */
     class Decision private constructor(
         val owner: String,
+        val session: Session,
         private val consent: Consent,
         private val valid: () -> Boolean,
     ) {
@@ -54,13 +55,14 @@ internal object AnkiquestDonationPrompt {
 
         /** One settings view or dialog. A sync conflict requires a new session, even if the old ID returns. */
         class Session(
-            private val account: HomeAccount,
+            val account: HomeAccount,
             private val currentId: () -> String?,
         ) {
             private var id = currentId()?.takeIf(::validId)
             private var latest = Any()
 
-            private fun activeId(): String? {
+            /** The collection's ID while this session still belongs to it and to the signed-in account. */
+            fun activeId(): String? {
                 if (id == null || account.token.isEmpty() || HomeAccount.current()?.scope != account.scope || currentId() != id) {
                     id = null
                 }
@@ -72,7 +74,15 @@ internal object AnkiquestDonationPrompt {
                 recipient: Recipient,
                 read: suspend (HomeAccount, String) -> JSONObject = ::get,
             ): Boolean {
+                val requested = activeId() ?: return false
+                if (AnkiquestDonation.stopped(account, requested, recipient)) {
+                    return false
+                }
                 val consent = lookup(read)?.current() ?: return false
+                // The player may have withdrawn while the server answered.
+                if (AnkiquestDonation.stopped(account, requested, recipient)) {
+                    return false
+                }
                 return try {
                     uploads(consent, recipient, AnkiquestDonationRule.DISCLOSURE, export())
                 } catch (_: LinkageError) {
@@ -80,7 +90,7 @@ internal object AnkiquestDonationPrompt {
                 }
             }
 
-            /** Start and resume on the main thread. No caller sends the GET in this build. */
+            /** Ask the server for the collection's consent. One caller at a time: a later lookup ends this one. */
             suspend fun lookup(read: suspend (HomeAccount, String) -> JSONObject = ::get): Decision? {
                 val requested = activeId() ?: return null
                 val request = Any()
@@ -101,8 +111,32 @@ internal object AnkiquestDonationPrompt {
                 if ((consent.server == RecipientConsent.Undecided) != (consent.campaign == RecipientConsent.Undecided)) {
                     return null
                 }
-                return Decision(account.notificationAccount, consent) { latest === request && activeId() == requested }
+                return Decision(account.notificationAccount, this, consent) { latest === request && activeId() == requested }
             }
+
+            /** Enroll both recipients under the disclosure shown. The answer is the server's new record. */
+            suspend fun enroll(): Decision? =
+                lookup { account, id ->
+                    AnkiquestApi.call(
+                        account,
+                        "PUT",
+                        path(account, id) + "/enrollment",
+                        JSONObject().put(DISCLOSURE, AnkiquestDonationRule.DISCLOSURE),
+                        AnkiquestApi.Token.REQUIRED,
+                    )
+                }
+
+            /** Withdraw from [recipient] only. */
+            suspend fun retract(recipient: Recipient): Decision? =
+                lookup { account, id ->
+                    AnkiquestApi.call(
+                        account,
+                        "PUT",
+                        path(account, id) + "/retraction/" + recipient.name.lowercase(),
+                        JSONObject(),
+                        AnkiquestApi.Token.REQUIRED,
+                    )
+                }
         }
 
         companion object {
@@ -119,23 +153,21 @@ internal object AnkiquestDonationPrompt {
                 return uuid.toString() == id && uuid.version() == RANDOM_UUID && uuid.variant() == IETF_VARIANT
             }
 
+            fun path(
+                account: HomeAccount,
+                id: String,
+            ): String = "api/donations/${account.encodedUser}/$id"
+
             private suspend fun get(
                 account: HomeAccount,
                 id: String,
-            ): JSONObject =
-                AnkiquestApi.call(
-                    account,
-                    "GET",
-                    "api/donations/${account.encodedUser}/$id",
-                    token = AnkiquestApi.Token.REQUIRED,
-                )
+            ): JSONObject = AnkiquestApi.call(account, "GET", path(account, id), token = AnkiquestApi.Token.REQUIRED)
         }
     }
 
-    // AnkiQuest-Anki#42: the donation export (ExportCampaignPackage) reaches the app through
-    // AnkiQuest-Android-Backend. Until a backend release carries it, this app cannot make it.
+    /** The backend carries Core's donation export (ExportCampaignPackage). Tests can take it away. */
     @VisibleForTesting
-    internal var exported = Export.MISSING
+    internal var exported = Export.AVAILABLE
 
     /** Whether this app can make the donation export. */
     fun export(): Export = exported
@@ -248,7 +280,7 @@ internal object AnkiquestDonationPrompt {
         }
     }
 
-    /** Save only the reminder. Consent changes wait for the collection API and server confirmation. */
+    /** Save only the reminder. [AnkiquestDonation] asks the server for every change of consent. */
     fun record(
         event: Event,
         decision: Decision,
@@ -341,8 +373,9 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
             .Builder(requireContext())
             .setTitle(R.string.aq_donation_title)
             .setMessage(R.string.aq_donation_body)
-            .setPositiveButton(R.string.aq_donation_yes) { _, _ -> record(Event.YES) }
-            .setNegativeButton(R.string.aq_donation_no) { _, _ -> record(Event.NO) }
+            .setPositiveButton(R.string.aq_donation_yes) { _, _ ->
+                decision?.let { AnkiquestDonation.accept(requireContext().applicationContext, it, Event.YES) }
+            }.setNegativeButton(R.string.aq_donation_no) { _, _ -> record(Event.NO) }
             .setNeutralButton(R.string.aq_donation_dont_ask_again) { _, _ -> record(Event.DONT_ASK_AGAIN) }
             .create()
 

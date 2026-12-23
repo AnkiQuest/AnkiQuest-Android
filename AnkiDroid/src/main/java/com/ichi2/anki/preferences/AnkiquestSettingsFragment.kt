@@ -50,8 +50,11 @@ import com.ichi2.anki.ankiquest.AnkiquestDeckAdapter
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing
 import com.ichi2.anki.ankiquest.AnkiquestDeckTree
 import com.ichi2.anki.ankiquest.AnkiquestDialogOwner
+import com.ichi2.anki.ankiquest.AnkiquestDonation
 import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Recipient
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
 import com.ichi2.anki.ankiquest.AnkiquestEcosystemActivity
 import com.ichi2.anki.ankiquest.AnkiquestIcon
 import com.ichi2.anki.ankiquest.AnkiquestNotificationHealth
@@ -669,22 +672,72 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
     }
 
-    /** Neither recipient can be changed locally. Wait for the authenticated collection API. */
+    /** Both switches show the server's record for this collection, and stay off and disabled without it. */
     private fun bindDonation() {
-        val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
-        val keys = listOf(AnkiDroidR.string.ankiquest_donation_key, AnkiDroidR.string.ankiquest_donation_campaign_key)
-        for (key in keys) {
-            val donation = requirePreference<SwitchPreferenceCompat>(key)
-            donation.isEnabled = false
-            donation.isChecked = false
-            donation.setSummary(
-                if (available) {
-                    AnkiDroidR.string.aq_donation_setting_unverified
-                } else {
-                    AnkiDroidR.string.aq_donation_setting_unavailable
-                },
-            )
+        showDonation(null)
+        launchCatchingTask {
+            val decision = AnkiquestDonation.check()
+            if (isAdded) {
+                showDonation(decision)
+            }
         }
+    }
+
+    private fun showDonation(decision: AnkiquestDonationPrompt.Decision?) {
+        val consent = decision?.current()
+        val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
+        for ((key, recipient) in DONATION_SWITCHES) {
+            val donation = requirePreference<SwitchPreferenceCompat>(key)
+            if (decision == null || consent == null) {
+                donation.isEnabled = false
+                donation.isChecked = false
+                donation.onPreferenceChangeListener = null
+                donation.setSummary(
+                    if (available) {
+                        AnkiDroidR.string.aq_donation_setting_unverified
+                    } else {
+                        AnkiDroidR.string.aq_donation_setting_unavailable
+                    },
+                )
+                continue
+            }
+            val choices = mapOf(Recipient.SERVER to consent.server, Recipient.CAMPAIGN to consent.campaign)
+            // A withdrawal the server has not confirmed yet already counts here.
+            val donating = { of: Recipient -> choices[of] is RecipientConsent.Enrolled && !AnkiquestDonation.stopped(decision, of) }
+            donation.isChecked = donating(recipient)
+            // Enrolling covers both recipients, so one alone cannot be turned on again.
+            donation.isEnabled = donating(recipient) || Recipient.entries.none(donating)
+            donation.setSummary(AnkiDroidR.string.aq_donation_setting_summary)
+            donation.setOnPreferenceChangeListener { _, enabled ->
+                if (enabled == true) {
+                    askToDonate(decision)
+                } else {
+                    showDonation(null)
+                    launchCatchingTask {
+                        AnkiquestDonation.withdraw(requireContext().applicationContext, decision, recipient)
+                        bindDonation()
+                    }
+                }
+                false
+            }
+        }
+    }
+
+    /** Turning a switch on enrolls both recipients, so the player reads the same disclosure as in the prompt. */
+    private fun askToDonate(decision: AnkiquestDonationPrompt.Decision) {
+        AlertDialog
+            .Builder(requireContext())
+            .setTitle(AnkiDroidR.string.aq_donation_title)
+            .setMessage(AnkiDroidR.string.aq_donation_body)
+            .setPositiveButton(AnkiDroidR.string.aq_donation_yes) { _, _ ->
+                showDonation(null)
+                AnkiquestDonation.accept(requireContext().applicationContext, decision, AnkiquestDonationRule.Event.TURN_ON) {
+                    if (isAdded) {
+                        bindDonation()
+                    }
+                }
+            }.setNegativeButton(AnkiDroidR.string.aq_donation_no, null)
+            .show()
     }
 
     /**
@@ -1324,6 +1377,12 @@ class AnkiquestSettingsFragment : SettingsFragment() {
 
     companion object {
         private const val EXTRA_SIGN_IN = "ankiquest.sign_in"
+
+        private val DONATION_SWITCHES =
+            mapOf(
+                AnkiDroidR.string.ankiquest_donation_key to Recipient.SERVER,
+                AnkiDroidR.string.ankiquest_donation_campaign_key to Recipient.CAMPAIGN,
+            )
 
         /** Any file: a release zip or a `.bin`; the lock file decides what is kept. */
         private const val ANY_FILE = "*/*"

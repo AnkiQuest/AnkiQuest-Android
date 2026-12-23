@@ -101,7 +101,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     fun clearMocks() {
         unmockkObject(AnkiquestCommunity, AnkiquestSharing, AnkiquestSubscriptions, AnkiquestPoll, Ankiquest, AnkiquestCompanions)
         unmockkObject(AnkiquestDeckSharing)
-        AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.MISSING
+        AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.AVAILABLE
     }
 
     private fun signIn() =
@@ -459,6 +459,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
 
     @Test
     fun `both donation switches are disabled until verified collection status exists`() {
+        AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.MISSING
         val fragment = open()
         val keys = listOf(AnkiDroidR.string.ankiquest_donation_key, AnkiDroidR.string.ankiquest_donation_campaign_key)
         for (key in keys) {

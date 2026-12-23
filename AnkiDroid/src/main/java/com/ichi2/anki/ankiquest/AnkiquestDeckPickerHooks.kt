@@ -285,7 +285,7 @@ object AnkiquestDeckPickerHooks {
                 AnkiquestGreeting.offer(activity)
             } else {
                 AnkiquestOptimizeReminder.offer(activity)
-                AnkiquestDonationPrompt.offer(activity)
+                activity.lifecycleScope.launch { AnkiquestDonation.offer(activity) }
             }
             return false
         }
