@@ -4,7 +4,7 @@
     <string name="aq_donation_title">¿Donar tus datos de repasos para mejorar la planificación?</string>
     <string name="aq_donation_yes">Sí</string>
     <string name="aq_donation_no">No</string>
-    <string name="aq_donation_dont_ask_again">No volver a preguntar</string>
+    <string name="aq_donation_not_now">Ahora no</string>
     <string name="aq_donation_setting">Donar datos de repasos</string>
     <string name="aq_donation_setting_summary">Donar el historial de repasos de esta colección desde todos los dispositivos sincronizados a AnkiQuest y a la campaña de donaciones RWKV de Jonathan Schoreels</string>
     <string name="aq_donation_setting_unavailable">Esta versión de Anki no puede crear la exportación de la donación</string>

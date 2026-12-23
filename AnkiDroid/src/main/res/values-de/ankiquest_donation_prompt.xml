@@ -4,7 +4,7 @@
     <string name="aq_donation_title">Deine Wiederholungsdaten spenden, um die Planung zu verbessern?</string>
     <string name="aq_donation_yes">Ja</string>
     <string name="aq_donation_no">Nein</string>
-    <string name="aq_donation_dont_ask_again">Nicht mehr fragen</string>
+    <string name="aq_donation_not_now">Nicht jetzt</string>
     <string name="aq_donation_setting">Wiederholungsdaten spenden</string>
     <string name="aq_donation_setting_summary">Den Wiederholungsverlauf dieser Sammlung von allen synchronisierten Geräten an AnkiQuest und Jonathan Schoreels’ RWKV-Spendenaktion spenden</string>
     <string name="aq_donation_setting_unavailable">Diese Anki-Version kann den Spenden-Export nicht erstellen</string>

@@ -4,7 +4,7 @@
     <string name="aq_donation_title">Faire don de tes données de révisions pour améliorer la planification ?</string>
     <string name="aq_donation_yes">Oui</string>
     <string name="aq_donation_no">Non</string>
-    <string name="aq_donation_dont_ask_again">Ne plus demander</string>
+    <string name="aq_donation_not_now">Pas maintenant</string>
     <string name="aq_donation_setting">Faire don des données de révisions</string>
     <string name="aq_donation_setting_summary">Donner l’historique de révisions de cette collection depuis tous les appareils synchronisés à AnkiQuest et à la campagne de dons RWKV de Jonathan Schoreels</string>
     <string name="aq_donation_setting_unavailable">Cette version d’Anki ne peut pas créer l’export du don</string>

@@ -22,13 +22,14 @@ import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.R
 import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt.Decision
 import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt.Decision.Session
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Answer
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Consent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Event
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Export
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Moment
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Recipient
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Step
-import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Verdict
 import com.ichi2.anki.common.coroutines.applicationScope
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.utils.android.showThemedToast
@@ -128,18 +129,11 @@ internal object AnkiquestDonation {
     /** What the server says now, or null when it cannot be verified. */
     suspend fun check(): Decision? = session()?.lookup()
 
-    /** Asks once per run of the app, after a fresh lookup, when the synced reminder allows it. */
-    suspend fun offer(activity: FragmentActivity) {
-        val due =
-            try {
-                AnkiquestDonationPrompt.verdict(AnkiquestDonationPrompt.inputs().copy(consent = Consent())) == Verdict.ASK
-            } catch (_: LinkageError) {
-                false
-            }
-        if (due) {
-            AnkiquestDonationPrompt.offer(activity, check())
-        }
-    }
+    /** Asks at [moment], after a fresh lookup, when the answers so far allow it. */
+    suspend fun ask(
+        activity: FragmentActivity,
+        moment: Moment,
+    ) = AnkiquestDonationPrompt.ask(activity, moment, check())
 
     /** Enrolls after the player agreed to the disclosure of [decision], and says so. */
     fun accept(
@@ -232,6 +226,7 @@ internal object AnkiquestDonation {
     ): Decision? {
         val session = decision.session
         val collection = session.activeId() ?: return null
+        AnkiquestDonationPrompt.record(Answer.WITHDRAW, null, decision)
         stop(session.account, collection, recipient)
         val confirmed = changes.withLock { send(session, collection, recipient) }
         if (confirmed == null) {

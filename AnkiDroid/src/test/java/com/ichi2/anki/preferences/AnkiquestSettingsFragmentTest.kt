@@ -44,10 +44,13 @@ import com.ichi2.anki.ankiquest.AnkiquestSubscriptions
 import com.ichi2.anki.ankiquest.AnkiquestUpdater
 import com.ichi2.anki.ankiquest.HomeAccount
 import com.ichi2.anki.ankiquest.IncomingSubscriptions
+import com.ichi2.anki.ankiquest.RwkvBlocker
+import com.ichi2.anki.ankiquest.RwkvState
 import com.ichi2.anki.ankiquest.RwkvSwitch
 import com.ichi2.anki.ankiquest.SubscriptionRepository
 import com.ichi2.anki.ankiquest.ui.R
 import io.mockk.coEvery
+import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.justRun
@@ -501,6 +504,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             every { AnkiquestDonation.stopped(decision, any()) } returns false
             coEvery { AnkiquestDonation.withdraw(any(), any(), any()) } returns decision
             justRun { AnkiquestDonation.accept(any(), any(), any(), any()) }
+            coJustRun { AnkiquestDonation.ask(any(), any()) }
             test(decision)
         } finally {
             unmockkObject(AnkiquestDonation)
@@ -529,6 +533,51 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             val campaign = fragment.switch(AnkiDroidR.string.ankiquest_donation_campaign_key)
             assertFalse(campaign.isChecked)
             assertFalse(campaign.isEnabled)
+        }
+
+    @Test
+    fun `creating an account asks for a donation, signing in does not`() =
+        withDonation(AnkiquestDonationRule.Consent()) {
+            mockkObject(AnkiquestAccount)
+            try {
+                coEvery { AnkiquestAccount.submit(any(), any()) } answers {
+                    firstArg<AnkiquestAccount.Credentials>().let { AnkiquestAccount.Signed(it.url, it.user, "device-token") }
+                }
+                for ((creating, asked) in listOf(false to 0, true to 1)) {
+                    AnkiquestAccountSettings.signOut(assertNotNull(HomeAccount.current()))
+                    open().preference<Preference>(R.string.ankiquest_sign_in_key).performClick()
+                    val dialog = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
+                    dialog.findViewById<CheckBox>(R.id.ankiquest_sign_in_create)!!.isChecked = creating
+                    dialog.findViewById<EditText>(R.id.ankiquest_sign_in_password)!!.setText("long enough pw")
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                    shadowOf(Looper.getMainLooper()).idle()
+                    coVerify(exactly = asked) { AnkiquestDonation.ask(any(), AnkiquestDonationRule.Moment.SIGN_UP) }
+                }
+            } finally {
+                unmockkObject(AnkiquestAccount)
+            }
+        }
+
+    @Test
+    fun `only RWKV that turned on asks for a donation`() =
+        withDonation(AnkiquestDonationRule.Consent()) {
+            mockkObject(AnkiquestRwkv)
+            try {
+                coEvery { AnkiquestRwkv.restore(any(), any(), any()) } returns RwkvState.Off
+                coEvery { AnkiquestRwkv.enable(any(), any(), any()) } returns RwkvState.Refused(RwkvBlocker.NO_MODEL)
+                val rwkv = open().switch(AnkiDroidR.string.ankiquest_rwkv_key)
+                rwkv.performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                coVerify(exactly = 0) { AnkiquestDonation.ask(any(), any()) }
+
+                coEvery { AnkiquestRwkv.enable(any(), any(), any()) } returns RwkvState.Ready
+                rwkv.performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertTrue(rwkv.isChecked, "on before the player answers")
+                coVerify(exactly = 1) { AnkiquestDonation.ask(any(), AnkiquestDonationRule.Moment.RWKV_ON) }
+            } finally {
+                unmockkObject(AnkiquestRwkv)
+            }
         }
 
     @Test

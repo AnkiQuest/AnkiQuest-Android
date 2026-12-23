@@ -12,10 +12,12 @@ import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Since
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.State
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Verdict
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule.Wording
+import org.ankiquest.rules.DonationAnswer
 import org.ankiquest.rules.DonationConsent
 import org.ankiquest.rules.DonationEvent
 import org.ankiquest.rules.DonationExport
 import org.ankiquest.rules.DonationInputs
+import org.ankiquest.rules.DonationMoment
 import org.ankiquest.rules.DonationPrompt
 import org.ankiquest.rules.DonationRecipient
 import org.ankiquest.rules.DonationStep
@@ -31,6 +33,8 @@ import org.ankiquest.rules.OptimizeWording
 import org.ankiquest.rules.PresetFlags
 import org.ankiquest.rules.PresetScheduler
 import org.ankiquest.rules.RecipientConsent
+import org.ankiquest.rules.donationMomentAnswer
+import org.ankiquest.rules.donationMomentVerdict
 import org.ankiquest.rules.optimizeNext
 import org.ankiquest.rules.optimizeVerdict
 import org.ankiquest.rules.optimizedAtMs
@@ -70,8 +74,11 @@ object AnkiquestSharedRules {
         lastOptimizedDay: Int?,
     ): Long? = optimizedAtMs(today, dayCutoff, lastOptimizedDay)
 
-    /** Whether to ask the player to donate their review data now, and if not, why not. */
-    fun donationVerdict(inputs: AnkiquestDonationRule.Inputs): AnkiquestDonationRule.Verdict {
+    /** Whether to ask the player to donate their review data at [moment], and if not, why not. Null leaves out the moment. */
+    fun donationVerdict(
+        inputs: AnkiquestDonationRule.Inputs,
+        moment: AnkiquestDonationRule.Moment? = null,
+    ): AnkiquestDonationRule.Verdict {
         // The bindings' `export` field is the keyword, so the arguments stay positional.
         val input =
             DonationInputs(
@@ -82,7 +89,9 @@ object AnkiquestSharedRules {
                 shared(inputs.consent),
             )
         // Fully qualified: the member of this name shadows the binding within this object.
-        return when (org.ankiquest.rules.donationVerdict(input)) {
+        val verdict =
+            if (moment == null) org.ankiquest.rules.donationVerdict(input) else donationMomentVerdict(input, shared(moment))
+        return when (verdict) {
             DonationVerdict.NO_EXPORT -> AnkiquestDonationRule.Verdict.NO_EXPORT
             DonationVerdict.UNVERIFIED -> AnkiquestDonationRule.Verdict.UNVERIFIED
             DonationVerdict.NO_DISCLOSURE -> AnkiquestDonationRule.Verdict.NO_DISCLOSURE
@@ -93,6 +102,16 @@ object AnkiquestSharedRules {
             DonationVerdict.ASK -> AnkiquestDonationRule.Verdict.ASK
         }
     }
+
+    /** The prompt state after [answer] at [moment], or after a withdrawal in the settings, where [moment] is null. */
+    fun donationAnswer(
+        prompt: AnkiquestDonationRule.Prompt,
+        consent: AnkiquestDonationRule.Consent?,
+        moment: AnkiquestDonationRule.Moment?,
+        answer: AnkiquestDonationRule.Answer,
+        nowMs: Long,
+    ): AnkiquestDonationRule.Prompt =
+        prompt(donationMomentAnswer(shared(prompt), shared(consent), moment?.let(::shared), shared(answer), nowMs))
 
     /** Both states after [event]: it changes only the prompt or only the consent, never both. */
     fun donationNext(
@@ -218,6 +237,21 @@ object AnkiquestSharedRules {
             OptimizeWording.FSRS -> Wording.FSRS
             OptimizeWording.RWKV -> Wording.RWKV
             OptimizeWording.MIXED -> Wording.MIXED
+        }
+
+    private fun shared(moment: AnkiquestDonationRule.Moment): DonationMoment =
+        when (moment) {
+            AnkiquestDonationRule.Moment.FIRST_START -> DonationMoment.FIRST_START
+            AnkiquestDonationRule.Moment.SIGN_UP -> DonationMoment.SIGN_UP
+            AnkiquestDonationRule.Moment.RWKV_ON -> DonationMoment.RWKV_ON
+        }
+
+    private fun shared(answer: AnkiquestDonationRule.Answer): DonationAnswer =
+        when (answer) {
+            AnkiquestDonationRule.Answer.YES -> DonationAnswer.YES
+            AnkiquestDonationRule.Answer.NOT_NOW -> DonationAnswer.NOT_NOW
+            AnkiquestDonationRule.Answer.NO -> DonationAnswer.NO
+            AnkiquestDonationRule.Answer.WITHDRAW -> DonationAnswer.WITHDRAW
         }
 
     private fun shared(export: AnkiquestDonationRule.Export): DonationExport =

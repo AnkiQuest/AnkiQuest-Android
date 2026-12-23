@@ -362,6 +362,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                         signedIn()?.let(::askProfileRetry)
                     }
                     AnkiquestPoll.refreshNow(requireContext())
+                    bindDonation()
+                    if (credentials.create) {
+                        askForDonation(AnkiquestDonationRule.Moment.SIGN_UP)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -672,6 +676,11 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
     }
 
+    /** Asks only after [moment] is complete, so no answer can change it. */
+    private fun askForDonation(moment: AnkiquestDonationRule.Moment) {
+        launchCatchingTask { AnkiquestDonation.ask(requireActivity(), moment) }
+    }
+
     /** Both switches show the server's record for this collection, and stay off and disabled without it. */
     private fun bindDonation() {
         showDonation(null)
@@ -751,6 +760,9 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 runRwkv({ context, ram -> AnkiquestRwkv.enable(context, ram) }) { state ->
                     if (state is RwkvState.Refused) {
                         showSnackbar(AnkiquestRwkv.summary(state))
+                    }
+                    if (state.switch == RwkvSwitch.ON) {
+                        askForDonation(AnkiquestDonationRule.Moment.RWKV_ON)
                     }
                 }
             } else {
