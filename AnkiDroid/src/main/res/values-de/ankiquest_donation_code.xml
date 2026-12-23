@@ -5,7 +5,7 @@
     <string name="aq_donation_code">Widerrufscode</string>
     <string name="aq_donation_code_summary">Der Code, mit dem du deine Spende ohne Konto von einem anderen Gerät aus beendest</string>
     <string name="aq_donation_code_text">AnkiQuest-Spende ohne Konto\nSpenden-ID: %1$s\nWiderrufscode: %2$s</string>
-    <string name="aq_donation_code_body">Speichere beides jetzt. Wenn du dieses Handy verlierst, brauchst du sie, um das Spenden zu beenden. Wer beides hat, kann deine Spende beenden. Du findest sie später in den AnkiQuest-Einstellungen wieder.</string>
+    <string name="aq_donation_code_body">Speichere beides jetzt. Wenn du dieses Handy verlierst und keine Kopie gespeichert hast, kann niemand die Spende beenden, auch wir nicht. Wer beides hat, kann deine Spende beenden. Du findest sie später in den AnkiQuest-Einstellungen wieder.</string>
     <string name="aq_donation_code_copy">Kopieren</string>
     <string name="aq_donation_code_done">Fertig</string>
     <string name="aq_donation_code_copied">Kopiert</string>
@@ -25,4 +25,5 @@
     <string name="aq_donation_withdrawn">Die Spende ist beendet</string>
     <string name="aq_donation_withdraw_failed">Die Spende konnte nicht beendet werden. Prüfe die ID und den Code.</string>
     <string name="aq_donation_code_campaign">Jonathan Schoreels’ RWKV-Spendenaktion</string>
+    <string name="aq_donation_setting_elsewhere">Die Spende dieser Sammlung wurde ohne Konto auf einem anderen Gerät oder mit einem anderen Konto begonnen. Nur dieses Gerät oder Konto kann sie ändern oder verschieben. Mit dem gespeicherten Code kannst du sie unten beenden.</string>
 </resources>

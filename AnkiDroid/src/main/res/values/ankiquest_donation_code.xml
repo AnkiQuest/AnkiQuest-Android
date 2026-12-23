@@ -9,7 +9,7 @@
     <string name="aq_donation_code" maxLength="41">Retraction code</string>
     <string name="aq_donation_code_summary">The code to stop your donation without an account from another device</string>
     <string name="aq_donation_code_text">AnkiQuest donation without an account\nDonation ID: %1$s\nRetraction code: %2$s</string>
-    <string name="aq_donation_code_body">Save both now. If you lose this phone, you need them to stop donating. Anyone with both can stop your donation. You can see them again in the AnkiQuest settings.</string>
+    <string name="aq_donation_code_body">Save both now. If you lose this phone and saved no copy, nobody can stop the donation, not even we. Anyone with both can stop your donation. You can see them again in the AnkiQuest settings.</string>
     <string name="aq_donation_code_copy">Copy</string>
     <string name="aq_donation_code_done">Done</string>
     <string name="aq_donation_code_copied">Copied</string>
@@ -30,4 +30,5 @@
     <string name="aq_donation_withdraw_failed">The donation could not be stopped. Check the ID and the code.</string>
     <string name="aq_donation_code_server" translatable="false">AnkiQuest</string>
     <string name="aq_donation_code_campaign">Jonathan Schoreels’ RWKV campaign</string>
+    <string name="aq_donation_setting_elsewhere">This collection\'s donation was started without an account on another device, or with another account. Only that device or account can change it or move it. With its saved code, you can stop it below.</string>
 </resources>

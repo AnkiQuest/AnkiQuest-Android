@@ -5,7 +5,7 @@
     <string name="aq_donation_code">Code de retrait</string>
     <string name="aq_donation_code_summary">Le code pour arrêter ton don sans compte depuis un autre appareil</string>
     <string name="aq_donation_code_text">Don à AnkiQuest sans compte\nIdentifiant du don : %1$s\nCode de retrait : %2$s</string>
-    <string name="aq_donation_code_body">Enregistre les deux maintenant. Si tu perds ce téléphone, il te les faut pour arrêter de donner. Toute personne qui a les deux peut arrêter ton don. Tu peux les revoir dans les paramètres AnkiQuest.</string>
+    <string name="aq_donation_code_body">Enregistre les deux maintenant. Si tu perds ce téléphone sans avoir enregistré de copie, personne ne peut arrêter le don, pas même nous. Toute personne qui a les deux peut arrêter ton don. Tu peux les revoir dans les paramètres AnkiQuest.</string>
     <string name="aq_donation_code_copy">Copier</string>
     <string name="aq_donation_code_done">Terminé</string>
     <string name="aq_donation_code_copied">Copié</string>
@@ -25,4 +25,5 @@
     <string name="aq_donation_withdrawn">Le don est arrêté</string>
     <string name="aq_donation_withdraw_failed">Le don n’a pas pu être arrêté. Vérifie l’identifiant et le code.</string>
     <string name="aq_donation_code_campaign">Campagne RWKV de Jonathan Schoreels</string>
+    <string name="aq_donation_setting_elsewhere">Le don de cette collection a été commencé sans compte sur un autre appareil, ou avec un autre compte. Seul cet appareil ou ce compte peut le modifier ou le déplacer. Avec le code enregistré, tu peux l’arrêter ci-dessous.</string>
 </resources>

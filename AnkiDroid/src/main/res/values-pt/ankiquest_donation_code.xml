@@ -5,7 +5,7 @@
     <string name="aq_donation_code">Código de retirada</string>
     <string name="aq_donation_code_summary">O código para parar a tua doação sem uma conta a partir de outro dispositivo</string>
     <string name="aq_donation_code_text">Doação ao AnkiQuest sem uma conta\nID da doação: %1$s\nCódigo de retirada: %2$s</string>
-    <string name="aq_donation_code_body">Guarda ambos agora. Se perderes este telemóvel, precisas deles para parar de doar. Quem tiver ambos pode parar a tua doação. Podes voltar a vê-los nas definições do AnkiQuest.</string>
+    <string name="aq_donation_code_body">Guarda ambos agora. Se perderes este telemóvel sem teres guardado uma cópia, ninguém pode parar a doação, nem mesmo nós. Quem tiver ambos pode parar a tua doação. Podes voltar a vê-los nas definições do AnkiQuest.</string>
     <string name="aq_donation_code_copy">Copiar</string>
     <string name="aq_donation_code_done">Concluído</string>
     <string name="aq_donation_code_copied">Copiado</string>
@@ -25,4 +25,5 @@
     <string name="aq_donation_withdrawn">A doação parou</string>
     <string name="aq_donation_withdraw_failed">Não foi possível parar a doação. Verifica o ID e o código.</string>
     <string name="aq_donation_code_campaign">Campanha RWKV de Jonathan Schoreels</string>
+    <string name="aq_donation_setting_elsewhere">A doação desta coleção começou sem uma conta noutro dispositivo ou com outra conta. Só esse dispositivo ou essa conta a pode alterar ou passar. Com o código guardado, podes pará-la abaixo.</string>
 </resources>

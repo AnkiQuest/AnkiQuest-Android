@@ -702,8 +702,9 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             val earlier = AnkiquestDonation.earlierIds()
             val code = AnkiquestDonation.code()
             val movable = AnkiquestDonation.movable()
+            val elsewhere = decision == null && AnkiquestDonation.elsewhere()
             if (isAdded) {
-                showDonation(decision)
+                showDonation(decision, elsewhere)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_id_key, id)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_earlier_key, earlier.joinToString("\n").ifEmpty { null })
                 bindDonationCode(code?.id, movable)
@@ -805,7 +806,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             .show()
     }
 
-    private fun showDonation(decision: AnkiquestDonationPrompt.Decision?) {
+    private fun showDonation(
+        decision: AnkiquestDonationPrompt.Decision?,
+        elsewhere: Boolean = false,
+    ) {
         val consent = decision?.current()
         val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
         for ((key, recipient) in DONATION_SWITCHES) {
@@ -815,10 +819,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 donation.isChecked = false
                 donation.onPreferenceChangeListener = null
                 donation.setSummary(
-                    if (available) {
-                        AnkiDroidR.string.aq_donation_setting_unverified
-                    } else {
-                        AnkiDroidR.string.aq_donation_setting_unavailable
+                    when {
+                        !available -> AnkiDroidR.string.aq_donation_setting_unavailable
+                        elsewhere -> AnkiDroidR.string.aq_donation_setting_elsewhere
+                        else -> AnkiDroidR.string.aq_donation_setting_unverified
                     },
                 )
                 continue

@@ -661,6 +661,18 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
         }
 
     @Test
+    fun `a donation owned elsewhere is explained`() =
+        withDonation(AnkiquestDonationRule.Consent()) {
+            coEvery { AnkiquestDonation.check() } returns null
+            coEvery { AnkiquestDonation.elsewhere() } returns true
+            val fragment = open()
+            for (key in donationKeys) {
+                assertFalse(fragment.switch(key).isEnabled)
+                assertEquals(targetContext.getString(AnkiDroidR.string.aq_donation_setting_elsewhere), fragment.switch(key).summary)
+            }
+        }
+
+    @Test
     fun `a saved code withdraws from the chosen recipients`() =
         withDonation(AnkiquestDonationRule.Consent()) {
             coEvery { AnkiquestDonation.withdrawSaved(any(), any(), any()) } returns true

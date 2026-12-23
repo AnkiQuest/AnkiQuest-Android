@@ -315,6 +315,13 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             assertEquals(Outcome.NOTHING_DUE, run())
             assertTrue(enrollments.isEmpty())
             assertNull(AnkiquestDonation.check(), "no code here, so this device neither asks nor sends")
+            assertTrue(AnkiquestDonation.elsewhere())
+            signIn()
+            assertNull(AnkiquestDonation.check(), "nor does an account that doesn't own it")
+            assertTrue(AnkiquestDonation.elsewhere())
+            assertTrue(enrollments.isEmpty())
+            before = { TestResponse(HTTP_UNAVAILABLE) }
+            assertFalse(AnkiquestDonation.elsewhere(), "an unreachable server says nothing")
         }
 
     @Test

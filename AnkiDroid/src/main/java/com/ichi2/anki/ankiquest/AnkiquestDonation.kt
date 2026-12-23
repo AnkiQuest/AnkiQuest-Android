@@ -74,6 +74,7 @@ import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -229,6 +230,32 @@ internal object AnkiquestDonation {
 
     /** What the server says now, or null when it cannot be verified. */
     suspend fun check(): Decision? = session()?.lookup()
+
+    /**
+     * Whether this collection's donation belongs to somebody this device cannot act for: a retraction
+     * code it doesn't have, or another account. Enrolling the ID here would answer 409.
+     */
+    suspend fun elsewhere(): Boolean {
+        val stored = storedId() ?: return false
+        if (AnkiquestDonationPrompt.export() != Export.AVAILABLE || AnkiquestDonationCodes.find(stored) != null) {
+            return false
+        }
+        val account = signedIn()
+        if (FEATURE !in AnkiquestCapabilities.current(account ?: HomeAccount(server(), "", ""))) {
+            return false
+        }
+        val donor = AnkiquestDonor.Account(account ?: return true)
+        return try {
+            donor.json("GET", donor.path(stored), null)
+            false
+        } catch (e: AnkiquestHttpException) {
+            e.code == HTTP_NOT_FOUND
+        } catch (_: IOException) {
+            false
+        } catch (_: JSONException) {
+            false
+        }
+    }
 
     /** Asks at [moment], after a fresh lookup, when the answers so far allow it. */
     suspend fun ask(
