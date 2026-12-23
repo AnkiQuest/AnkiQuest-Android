@@ -12,7 +12,7 @@ on:
         description: "Which operating systems to run tests on"
         required: true
         type: choice
-        # If you alter system names in default + options here, also alter osArray below to match
+        # If you alter system names in default + options here, also update the fixed matrix below
         default: '["windows-latest", "ubuntu-latest"]'
         options:
           - '["windows-latest", "ubuntu-latest"]'
@@ -21,7 +21,7 @@ on:
   # Nightly run of the full matrix
   schedule:
     - cron: "42 0 * * *"
-  # PRs and the merge queue run ubuntu only, see osArray below
+  # PRs and the merge queue run Ubuntu only, see the unit matrix below
   pull_request:
   push:
     branches:
@@ -74,9 +74,9 @@ jobs:
             LICENSES/**
             docs/**
 
-  # We want to generate our matrix dynamically
-  # Initial job generates the matrix as a JSON, and following job will use deserialize and use the result
+  # Only manual dispatch can choose systems or repeat runs.
   matrix_prep:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.build-matrix.outputs.result }}
@@ -87,43 +87,18 @@ jobs:
           INPUTS: ${{ toJSON(inputs) }}
         with:
           script: |
-            // AnkiQuest: no macOS, nobody develops on it and the backend has no macOS library
-            // if you alter this, also alter it above in the workflow_dispatch options list
-            let osArray = ["ubuntu-latest", "windows-latest"]
-            
-            // by default, we will run one iteration on each selected system
-            let iterationArray = [1]
-
-            // PRs and the merge queue run on ubuntu only: upstream code is already tested on all three
-            // systems upstream, and pushes to master/ankiquest plus the nightly run keep the full matrix here
-            if (context.eventName === "pull_request" || context.eventName === "merge_group") {
-              osArray = ["ubuntu-latest"]
+            const inputs = JSON.parse(process.env.INPUTS)
+            const osArray = JSON.parse(inputs.operatingSystems)
+            const maxIterations = 85
+            const iterations = Number(inputs.iterations)
+            if (!Number.isInteger(iterations) || iterations < 1 || iterations > maxIterations) {
+              throw new Error("iterations must be a whole number from 1 to " + maxIterations)
             }
-            
-            // workflow dispatch will be a drop-down of different options
-            if (context.eventName === "workflow_dispatch") {
-              const inputs = JSON.parse(process.env.INPUTS)
-              osArray = JSON.parse(inputs['operatingSystems'])
-              console.log('inputs is: ' + JSON.stringify(inputs))
-              console.log('osArray is: ' + osArray)
-              
-              const iterationInput = inputs.iterations
-              console.log('iterations input is: ' + iterationInput)
-              // this will expand for example with input 5 => [1, 2, 3, 4, 5]
-              iterationArray = []
-              for (let i = 1; i <= iterationInput; i++) {
-                iterationArray.push(i);
-              }
-              console.log('iterationArray is: ' + iterationArray)
-            }
+            const iterationArray = Array.from({ length: iterations }, (_, i) => i + 1)
 
             let includeArray = [];
             for(const os of osArray) {
-              // we do this work to define 'name' so we don't need to update branch protection rules
-              // if the os changes, the name is used in the expanded workflow run name, which is then
-              // used as a "required check" on branch protection merge rules, this keeps it stable
-              // even if "macos-15" changes to "macos-26" in the future so we just change the list here
-              // but don't have to go into organization settings / protection rules etc etc
+              // Keep the required check name stable across runner image changes.
               includeArray.push({"os": os, "name": os.split('-')[0]});
             }
             return {
@@ -136,22 +111,30 @@ jobs:
           MATRIX: ${{ steps.build-matrix.outputs.result }}
         run: echo "$MATRIX"
 
-  # This uses the matrix generated from the matrix-prep stage
-  # it will run unit tests on whatever OS combinations are desired
+  # Normal runs have a fixed matrix and don't allocate a matrix preparation runner.
   unit:
     name: JUnit Tests (${{ matrix.name }} run ${{ matrix.iteration }})
     needs: [changes, matrix_prep]
     # Never skipped: a skipped matrix job reports under its unexpanded name, which leaves the
     # required "JUnit Tests (ubuntu run 1)" pending. Documentation-only changes skip the steps
     # instead. A failed changes job leaves the output empty, so the tests still run.
-    if: ${{ !cancelled() && needs.matrix_prep.result == 'success' }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || (needs.matrix_prep.result == 'success' && needs.matrix_prep.outputs.matrix != '')) }}
     # Reserve time outside the test step for setup, test reports and cache uploads.
     timeout-minutes: 90
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     strategy:
       fail-fast: false
-      matrix: ${{fromJson(needs.matrix_prep.outputs.matrix)}}
+      # Upstream already tests each platform. Keep Ubuntu on PRs and merge
+      # groups, and cover Windows too on master and in nightly runs. No macOS:
+      # nobody develops on it and the backend has no macOS library.
+      matrix: >-
+        ${{ fromJSON(
+          github.event_name == 'workflow_dispatch' && needs.matrix_prep.outputs.matrix
+          || ((github.event_name == 'pull_request' || github.event_name == 'merge_group')
+               && '{"os":["ubuntu-latest"],"include":[{"os":"ubuntu-latest","name":"ubuntu"}],"iteration":[1]}'
+               || '{"os":["ubuntu-latest","windows-latest"],"include":[{"os":"ubuntu-latest","name":"ubuntu"},{"os":"windows-latest","name":"windows"}],"iteration":[1]}')
+        ) }}
     runs-on: ${{ matrix.os }}
     #env:
     #  CODACY_TOKEN: ${{ secrets.CODACY_TOKEN }}
