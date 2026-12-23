@@ -8,7 +8,7 @@
     <string name="aq_donation_setting">Doar dados de revisões</string>
     <string name="aq_donation_setting_summary">Doar o histórico de revisões desta coleção a partir de todos os dispositivos sincronizados ao AnkiQuest e à campanha de doações RWKV de Jonathan Schoreels</string>
     <string name="aq_donation_setting_unavailable">Esta versão do Anki não consegue criar a exportação da doação</string>
-    <string name="aq_donation_body">O teu consentimento aplica-se a esta coleção em todos os dispositivos sincronizados. Doas o teu histórico de revisões e os dados de agendamento ao AnkiQuest e à campanha de doações RWKV de Jonathan Schoreels. A campanha publica os dados para que qualquer pessoa os possa usar. Podes retirar o consentimento separadamente para cada destinatário. As cópias já publicadas não podem ser retiradas.</string>
+    <string name="aq_donation_body">Doas o histórico de revisões e os dados de agendamento desta coleção, a partir de todos os dispositivos sincronizados, ao AnkiQuest e à campanha de doações RWKV de Jonathan Schoreels. A campanha publica os dados para que qualquer pessoa os possa usar. O AnkiQuest guarda-os e poderá publicá-los mais tarde. Não é enviado o texto dos cartões. Podes parar de doar a cada destinatário separadamente. As cópias já publicadas não podem ser retiradas.</string>
     <string name="aq_donation_server">Doar dados de revisões ao AnkiQuest</string>
     <string name="aq_donation_campaign">Doar dados de revisões à campanha de doações RWKV de Jonathan Schoreels</string>
     <string name="aq_donation_setting_unverified">Não foi possível verificar o consentimento</string>

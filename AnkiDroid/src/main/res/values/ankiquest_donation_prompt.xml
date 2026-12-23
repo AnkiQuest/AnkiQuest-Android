@@ -12,7 +12,7 @@
     <string name="aq_donation_setting_summary">Donate this collection\'s review history from all synced devices to AnkiQuest and Jonathan Schoreels’ RWKV donation campaign</string>
     <string name="aq_donation_setting_unavailable">This version of Anki can\'t make the donation export</string>
     <!-- One string, so the owner can rewrite the disclosure; a change to it bumps AnkiquestDonationRule.DISCLOSURE. -->
-    <string name="aq_donation_body">Your consent covers this collection on all synced devices. You donate your review history and scheduling data to AnkiQuest and Jonathan Schoreels’ RWKV donation campaign. The campaign publishes the data for anyone to use. You can withdraw separately from each recipient. Copies already published can’t be recalled.</string>
+    <string name="aq_donation_body">You donate this collection\'s review history and scheduling data, from all synced devices, to AnkiQuest and Jonathan Schoreels’ RWKV donation campaign. The campaign publishes the data for anyone to use. AnkiQuest keeps it and may publish it later. No card text is sent. You can stop donating to each one separately. Copies already published can\'t be recalled.</string>
     <string name="aq_donation_server" maxLength="41">Donate review data to AnkiQuest</string>
     <string name="aq_donation_campaign" maxLength="41">Donate review data to Jonathan Schoreels</string>
     <string name="aq_donation_setting_unverified">Donation consent could not be verified</string>

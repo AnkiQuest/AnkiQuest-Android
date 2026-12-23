@@ -8,7 +8,7 @@
     <string name="aq_donation_setting">Faire don des données de révisions</string>
     <string name="aq_donation_setting_summary">Donner l’historique de révisions de cette collection depuis tous les appareils synchronisés à AnkiQuest et à la campagne de dons RWKV de Jonathan Schoreels</string>
     <string name="aq_donation_setting_unavailable">Cette version d’Anki ne peut pas créer l’export du don</string>
-    <string name="aq_donation_body">Ton consentement s’applique à cette collection sur tous les appareils synchronisés. Tu donnes ton historique de révisions et tes données de planification à AnkiQuest et à la campagne de dons RWKV de Jonathan Schoreels. La campagne publie les données pour que chacun puisse les utiliser. Tu peux retirer ton consentement séparément pour chaque destinataire. Les copies déjà publiées ne peuvent pas être récupérées.</string>
+    <string name="aq_donation_body">Tu donnes l’historique de révisions et les données de planification de cette collection, depuis tous les appareils synchronisés, à AnkiQuest et à la campagne de dons RWKV de Jonathan Schoreels. La campagne publie les données pour que chacun puisse les utiliser. AnkiQuest les conserve et pourra les publier plus tard. Aucun texte de carte n’est envoyé. Tu peux arrêter de donner à chaque destinataire séparément. Les copies déjà publiées ne peuvent pas être récupérées.</string>
     <string name="aq_donation_server">Donner les données de révisions à AnkiQuest</string>
     <string name="aq_donation_campaign">Donner les données de révisions à la campagne de dons RWKV de Jonathan Schoreels</string>
     <string name="aq_donation_setting_unverified">Le consentement n’a pas pu être vérifié</string>

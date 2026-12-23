@@ -8,7 +8,7 @@
     <string name="aq_donation_setting">Wiederholungsdaten spenden</string>
     <string name="aq_donation_setting_summary">Den Wiederholungsverlauf dieser Sammlung von allen synchronisierten Geräten an AnkiQuest und Jonathan Schoreels’ RWKV-Spendenaktion spenden</string>
     <string name="aq_donation_setting_unavailable">Diese Anki-Version kann den Spenden-Export nicht erstellen</string>
-    <string name="aq_donation_body">Deine Einwilligung gilt für diese Sammlung auf allen synchronisierten Geräten. Du spendest deinen Wiederholungsverlauf und deine Planungsdaten an AnkiQuest und Jonathan Schoreels’ RWKV-Spendenaktion. Die Aktion veröffentlicht die Daten zur freien Nutzung. Du kannst die Einwilligung für jeden Empfänger einzeln widerrufen. Bereits veröffentlichte Kopien lassen sich nicht zurückholen.</string>
+    <string name="aq_donation_body">Du spendest den Wiederholungsverlauf und die Planungsdaten dieser Sammlung, von allen synchronisierten Geräten, an AnkiQuest und Jonathan Schoreels’ RWKV-Spendenaktion. Die Aktion veröffentlicht die Daten zur freien Nutzung. AnkiQuest behält sie und kann sie später veröffentlichen. Kartentext wird nicht gesendet. Du kannst das Spenden für jeden Empfänger einzeln beenden. Bereits veröffentlichte Kopien lassen sich nicht zurückholen.</string>
     <string name="aq_donation_server">Wiederholungsdaten an AnkiQuest spenden</string>
     <string name="aq_donation_campaign">Wiederholungsdaten für Jonathan Schoreels’ RWKV-Spendenaktion spenden</string>
     <string name="aq_donation_setting_unverified">Die Einwilligung konnte nicht überprüft werden</string>
