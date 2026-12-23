@@ -4,6 +4,7 @@ package com.ichi2.anki.preferences
 
 import android.app.Application
 import android.app.NotificationManager
+import android.content.ClipboardManager
 import android.content.Context
 import android.os.Looper
 import android.widget.CheckBox
@@ -11,6 +12,7 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
+import androidx.core.content.getSystemService
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
 import androidx.preference.Preference
@@ -495,6 +497,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     /** Runs [test] while the server records [consent] for this collection. */
     private fun withDonation(
         consent: AnkiquestDonationRule.Consent,
+        campaignId: String? = null,
         test: (AnkiquestDonationPrompt.Decision) -> Unit,
     ) {
         val decision = mockk<AnkiquestDonationPrompt.Decision> { every { current() } returns consent }
@@ -503,6 +506,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             coEvery { AnkiquestDonation.check() } returns decision
             every { AnkiquestDonation.stopped(decision, any()) } returns false
             coEvery { AnkiquestDonation.withdraw(any(), any(), any()) } returns decision
+            coEvery { AnkiquestDonation.campaignId() } returns campaignId
             justRun { AnkiquestDonation.accept(any(), any(), any(), any()) }
             coJustRun { AnkiquestDonation.ask(any(), any()) }
             test(decision)
@@ -524,6 +528,22 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             coVerify(exactly = 1) { AnkiquestDonation.withdraw(any(), decision, AnkiquestDonationRule.Recipient.CAMPAIGN) }
             coVerify(exactly = 0) { AnkiquestDonation.withdraw(any(), any(), AnkiquestDonationRule.Recipient.SERVER) }
         }
+
+    @Test
+    fun `the campaign ID can be copied, also after a withdrawal`() {
+        val id = "0f6a3c1e-8b1d-4c55-9d0e-2f6f0c7a1b23"
+        withDonation(AnkiquestDonationRule.Consent(withdrawn, withdrawn), id) {
+            val shown = open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_id_key)
+            assertTrue(shown.isVisible)
+            assertEquals(id, shown.summary)
+            shown.performClick()
+            val clipboard = assertNotNull(targetContext.getSystemService<ClipboardManager>())
+            assertEquals(id, clipboard.primaryClip?.getItemAt(0)?.text)
+        }
+        withDonation(AnkiquestDonationRule.Consent()) {
+            assertFalse(open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_id_key).isVisible)
+        }
+    }
 
     @Test
     fun `a recipient withdrawn alone cannot be turned on again`() =

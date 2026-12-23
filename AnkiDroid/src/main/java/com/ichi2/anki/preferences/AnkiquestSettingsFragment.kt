@@ -4,6 +4,8 @@ package com.ichi2.anki.preferences
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -22,6 +24,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
@@ -686,8 +689,24 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         showDonation(null)
         launchCatchingTask {
             val decision = AnkiquestDonation.check()
+            val id = AnkiquestDonation.campaignId()
             if (isAdded) {
                 showDonation(decision)
+                bindCampaignId(id)
+            }
+        }
+    }
+
+    /** It stays after a withdrawal: the campaign needs it to delete what it already has. */
+    private fun bindCampaignId(id: String?) {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_id_key).apply {
+            isVisible = id != null
+            summary = id
+            setOnPreferenceClickListener {
+                val clip = ClipData.newPlainText(getString(AnkiDroidR.string.aq_donation_id), id)
+                requireContext().getSystemService<ClipboardManager>()?.setPrimaryClip(clip)
+                showSnackbar(AnkiDroidR.string.aq_donation_copied)
+                true
             }
         }
     }

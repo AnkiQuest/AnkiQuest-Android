@@ -2,11 +2,13 @@
 
 package com.ichi2.anki.ankiquest
 
+import android.content.res.Configuration
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import anki.scheduler.CardAnswer.Rating
 import com.ichi2.anki.AnkiDroidApp
+import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestDonation.Outcome
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Consent
@@ -14,6 +16,8 @@ import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Event
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Export
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Recipient
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
+import com.ichi2.anki.common.time.MockTime
+import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.libanki.CollectionFiles
 import com.ichi2.anki.libanki.importCollectionPackage
 import kotlinx.coroutines.runBlocking
@@ -28,6 +32,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.net.HttpURLConnection.HTTP_UNAVAILABLE
+import java.util.Locale
 import java.util.zip.ZipInputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -303,12 +308,42 @@ class AnkiquestDonationTest : RobolectricTest() {
             val id = assertNotNull(storedId())
             val ask = linkRequests.single()
             assertEquals(id, ask.headers.getFirst("X-Collection-ID"))
-            assertEquals("yes", ask.headers.getFirst("X-Campaign-Public-Sharing"))
             assertEquals("colpkg", ask.headers.getFirst("X-Campaign-Format"))
             assertNull(ask.authorization)
             assertNull(campaignFiles.single().authorization)
             assertOnlyReviews(campaignFiles.single().bytes, id)
         }
+
+    @Test
+    fun `the first and the monthly upload both refuse publication`() =
+        runBlocking {
+            addReviews()
+            sayYes()
+            serveCampaign()
+            assertEquals(Outcome.DONATED, run())
+            (TimeManager.time as MockTime).addD(31)
+            assertEquals(Outcome.DONATED, run())
+            assertEquals(2, campaignFiles.size)
+            assertEquals(List(2) { listOf("no") }, linkRequests.map { it.headers["X-Campaign-Public-Sharing"] })
+            // It would name a publication wording, and the app shows none.
+            assertTrue(linkRequests.none { it.headers.containsKey("X-Campaign-Consent-Text") })
+        }
+
+    @Test
+    fun `every language says what the campaign requires`() {
+        for (language in listOf("en", "de", "es", "fr", "pt")) {
+            val configuration = Configuration(targetContext.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+            val context = targetContext.createConfigurationContext(configuration)
+            val paragraphs = context.getString(R.string.aq_donation_body).split("\n\n")
+            assertEquals(4, paragraphs.size, language)
+            // AnkiQuest's own copy, which may be published, stays apart from the campaign's.
+            assertTrue("AnkiQuest" in paragraphs[1] && "Schoreels" !in paragraphs[1], language)
+            for (fact in listOf("Schoreels", "MIT", "Dropbox", "90", "IP", "@SoundJona", "Discord")) {
+                assertTrue(fact in paragraphs[2], "$language: $fact")
+            }
+            assertTrue("13" in paragraphs[3], language)
+        }
+    }
 
     @Test
     fun `without an address the campaign gets nothing`() =

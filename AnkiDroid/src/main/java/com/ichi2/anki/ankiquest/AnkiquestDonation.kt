@@ -94,9 +94,6 @@ internal object AnkiquestDonation {
     /** How long a transfer runs on one answer from the server. */
     private val RECHECK_NS = TimeUnit.SECONDS.toNanos(20)
 
-    /** Not agreed with the campaign yet, so only a stand-in may receive it. */
-    private const val CAMPAIGN_CONSENT_TEXT = "ankiquest-draft-1"
-
     class Stopped : IOException("The donation was stopped")
 
     /** The collection's ID as last read, or the one it gets when the player says yes. */
@@ -182,6 +179,9 @@ internal object AnkiquestDonation {
             }
             decision.session.enroll()?.takeIf { it.current() == wanted.consent }
         }
+
+    /** The ID the donor quotes to the campaign, once the collection has one. */
+    suspend fun campaignId(): String? = withCol { config.get<String>(COLLECTION_KEY) }
 
     /** Whether the collection holds [requested], storing it when it has no ID. */
     private suspend fun claim(requested: String): Boolean =
@@ -429,8 +429,7 @@ internal object AnkiquestDonation {
     }
 
     /**
-     * The campaign's broker, or null: this build sends the campaign nothing. A release may name it
-     * only once the campaign has agreed the ID of our consent text, [CAMPAIGN_CONSENT_TEXT].
+     * The campaign's broker, or null: this build sends the campaign nothing.
      */
     @VisibleForTesting
     internal var campaign: HttpUrl? = BuildConfig.ANKIQUEST_DONATION_CAMPAIGN.toHttpUrlOrNull()
@@ -449,8 +448,9 @@ internal object AnkiquestDonation {
                 .header("X-Campaign-Client", "ankiquest-android")
                 .header("X-Campaign-Client-Version", BuildConfig.VERSION_NAME.take(64))
                 .header("X-Collection-ID", collection)
-                .header("X-Campaign-Public-Sharing", "yes")
-                .header("X-Campaign-Consent-Text", CAMPAIGN_CONSENT_TEXT)
+                // We never ask to publish, so the answer is always no. X-Campaign-Consent-Text names
+                // the publication wording the donor saw; we show none, so it is left out.
+                .header("X-Campaign-Public-Sharing", "no")
                 .header("X-Campaign-Format", "colpkg")
                 .post(ByteArray(0).toRequestBody())
                 .build()

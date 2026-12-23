@@ -80,6 +80,7 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
                         AnkiDroidR.string.ankiquest_optimize_reminder_key,
                         AnkiDroidR.string.ankiquest_donation_key,
                         AnkiDroidR.string.ankiquest_donation_campaign_key,
+                        AnkiDroidR.string.ankiquest_donation_id_key,
                         R.string.ankiquest_update_channel_key,
                         R.string.ankiquest_check_updates_key,
                         AnkiDroidR.string.ankiquest_ecosystem_key,

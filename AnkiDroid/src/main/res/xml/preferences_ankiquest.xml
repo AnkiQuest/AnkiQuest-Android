@@ -151,6 +151,12 @@
             android:persistent="false"
             android:summary="@string/aq_donation_setting_summary"
             android:title="@string/aq_donation_campaign" />
+        <!-- Shows once the collection has an ID; the donor quotes it to the campaign. -->
+        <Preference
+            android:key="@string/ankiquest_donation_id_key"
+            android:persistent="false"
+            android:title="@string/aq_donation_id"
+            app:isPreferenceVisible="false" />
         <ListPreference
             android:defaultValue="stable"
             android:entries="@array/ankiquest_update_channel_entries"
