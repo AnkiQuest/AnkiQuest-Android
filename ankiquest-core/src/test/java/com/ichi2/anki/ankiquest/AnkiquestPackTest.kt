@@ -12,8 +12,11 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
@@ -383,6 +386,30 @@ class AnkiquestPackTest {
         fetch.asked.clear()
         assertIs<PackUpdate.UpToDate>(AnkiquestPackDownload(library, fetch).update())
         assertEquals(listOf(AnkiquestPackDownload.LATEST_INDEX), fetch.asked)
+    }
+
+    @Test
+    fun `two updates at once download each pack once`() {
+        val library = library()
+        val release = release(2, mapOf("aki" to pack(version = 2)))
+        val fetching = CountDownLatch(1)
+        val asked = Collections.synchronizedList(mutableListOf<String>())
+        val slow =
+            PackFetch { url, limit ->
+                asked += url
+                fetching.countDown()
+                // Long enough for the second update to start.
+                Thread.sleep(200)
+                release.get(url, limit)
+            }
+        val download = AnkiquestPackDownload(library, slow)
+
+        val first = thread { download.update() }
+        fetching.await()
+        assertIs<PackUpdate.UpToDate>(download.update())
+        first.join()
+
+        assertEquals(1, asked.count { it.endsWith("pack-aki.zip") })
     }
 
     @Test

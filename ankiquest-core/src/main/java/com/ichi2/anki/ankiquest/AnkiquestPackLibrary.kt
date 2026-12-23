@@ -2,9 +2,10 @@
 
 package com.ichi2.anki.ankiquest
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.updateAndGet
 import timber.log.Timber
 import java.io.InputStream
-import java.util.concurrent.atomic.AtomicLong
 
 /** Where an installed pack came from (docs/packs.md, "Where packs come from"). */
 enum class PackOrigin {
@@ -42,7 +43,7 @@ class AnkiquestPackLibrary internal constructor(
     private val imported: PackFolder,
 ) {
     /** How often the installed packs changed; numbers the copies read since, see [InstalledPack.key]. */
-    private var copy = copies.incrementAndGet()
+    private var copy = changes.updateAndGet { it + 1 }
 
     /** What the folders held when last read; null until read or after a change. */
     private var snapshot: Snapshot? = null
@@ -146,7 +147,7 @@ class AnkiquestPackLibrary internal constructor(
     @Synchronized
     internal fun changed() {
         snapshot = null
-        copy = copies.incrementAndGet()
+        copy = changes.updateAndGet { it + 1 }
     }
 
     @Synchronized
@@ -205,7 +206,8 @@ class AnkiquestPackLibrary internal constructor(
             }
         }
 
-    private companion object {
-        val copies = AtomicLong()
+    internal companion object {
+        /** Counts every change to the installed packs, over all libraries. */
+        val changes = MutableStateFlow(0L)
     }
 }

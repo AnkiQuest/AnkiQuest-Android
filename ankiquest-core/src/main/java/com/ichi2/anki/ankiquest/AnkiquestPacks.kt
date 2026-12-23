@@ -5,6 +5,8 @@ package com.ichi2.anki.ankiquest
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.ichi2.anki.common.android.ApplicationContextInitializer
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
 /**
@@ -68,6 +70,9 @@ object AnkiquestPacks {
             download = null
         }
     }
+
+    /** A number that changes whenever packs are installed or removed, so open screens can redraw. */
+    val changes: StateFlow<Long> = AnkiquestPackLibrary.changes.asStateFlow()
 
     /** Whether [id] can name a companion pack. */
     fun validId(id: String): Boolean = PackFormat.validId(id)
