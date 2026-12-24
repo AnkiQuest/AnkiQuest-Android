@@ -84,6 +84,7 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
                         AnkiDroidR.string.ankiquest_donation_id_key,
                         AnkiDroidR.string.ankiquest_donation_earlier_key,
                         AnkiDroidR.string.ankiquest_donation_page_key,
+                        AnkiDroidR.string.ankiquest_donation_lost_key,
                         AnkiDroidR.string.ankiquest_donation_code_key,
                         AnkiDroidR.string.ankiquest_donation_move_key,
                         AnkiDroidR.string.ankiquest_donation_saved_code_key,

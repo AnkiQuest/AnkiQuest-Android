@@ -695,6 +695,23 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
         }
 
     @Test
+    fun `a donation without its link can be stopped`() =
+        withDonation(AnkiquestDonationRule.Consent()) {
+            assertFalse(open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_lost_key).isVisible)
+            coEvery { AnkiquestDonation.lost() } returns listOf(DONATION_ID)
+            coEvery { AnkiquestDonation.withdrawLost(any(), any()) } returns true
+            val row = open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_lost_key)
+            assertTrue(row.isVisible)
+            row.performClick()
+            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            assertTrue(DONATION_ID in dialog.findViewById<TextView>(android.R.id.message)!!.text)
+            coVerify(exactly = 0) { AnkiquestDonation.withdrawLost(any(), any()) }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            coVerify(exactly = 1) { AnkiquestDonation.withdrawLost(any(), DONATION_ID) }
+        }
+
+    @Test
     fun `a donation owned elsewhere is explained`() =
         withDonation(AnkiquestDonationRule.Consent()) {
             coEvery { AnkiquestDonation.check() } returns null

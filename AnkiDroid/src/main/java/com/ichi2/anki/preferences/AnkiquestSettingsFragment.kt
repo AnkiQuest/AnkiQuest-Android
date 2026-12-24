@@ -706,6 +706,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             val earlier = AnkiquestDonation.earlierIds()
             val code = AnkiquestDonation.code()
             val movable = AnkiquestDonation.movable()
+            val lost = AnkiquestDonation.lost()
             val elsewhere = decision == null && AnkiquestDonation.elsewhere()
             if (isAdded) {
                 showDonation(decision, elsewhere)
@@ -713,6 +714,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_id_key, id)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_earlier_key, earlier.joinToString("\n").ifEmpty { null })
                 bindDonationCode(code?.id, movable)
+                bindLostDonation(lost.firstOrNull())
             }
         }
     }
@@ -757,6 +759,39 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             askForSavedCode()
             true
         }
+    }
+
+    /** A donation this device started whose ID a sync removed: only this row still leads to it. */
+    private fun bindLostDonation(id: String?) {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_lost_key).apply {
+            isVisible = id != null
+            setOnPreferenceClickListener {
+                id?.let(::askAboutLost)
+                true
+            }
+        }
+    }
+
+    private fun askAboutLost(id: String) {
+        val dialog =
+            AlertDialog
+                .Builder(requireContext())
+                .setTitle(AnkiDroidR.string.aq_donation_lost)
+                .setMessage(getString(AnkiDroidR.string.aq_donation_lost_body, id))
+                .setPositiveButton(AnkiDroidR.string.aq_donation_withdraw) { _, _ ->
+                    launchCatchingTask {
+                        val done = AnkiquestDonation.withdrawLost(requireContext().applicationContext, id)
+                        if (isAdded) {
+                            val result = if (done) AnkiDroidR.string.aq_donation_withdrawn else AnkiDroidR.string.aq_donation_withdraw_later
+                            showSnackbar(result)
+                            bindDonation()
+                        }
+                    }
+                }.setNegativeButton(android.R.string.cancel, null)
+        if (AnkiquestDonationCodes.find(id) != null) {
+            dialog.setNeutralButton(AnkiDroidR.string.aq_donation_code) { _, _ -> AnkiquestDonationCodeDialog.show(requireActivity(), id) }
+        }
+        dialog.show()
     }
 
     /** Signing in never moves a donation by itself. */

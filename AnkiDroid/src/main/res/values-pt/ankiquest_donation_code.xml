@@ -25,4 +25,8 @@
     <string name="aq_donation_withdraw_failed">Não foi possível parar a doação. Verifica o ID e o código.</string>
     <string name="aq_donation_code_campaign">Campanha RWKV de Jonathan Schoreels</string>
     <string name="aq_donation_setting_elsewhere">A doação desta coleção começou sem uma conta noutro dispositivo ou com outra conta. Só esse dispositivo ou essa conta a pode alterar ou passar. Com o código guardado, podes pará-la abaixo.</string>
+    <string name="aq_donation_lost">Doação sem ligação</string>
+    <string name="aq_donation_lost_summary">Uma sincronização removeu a ligação desta coleção a uma doação. O AnkiQuest ainda tem a doação.</string>
+    <string name="aq_donation_lost_body">Uma sincronização removeu a ligação desta coleção à doação com o ID %1$s. Este dispositivo já não envia dados para ela, mas outros talvez enviem, e o AnkiQuest ainda tem a sua cópia. Podes parar a doação aqui.</string>
+    <string name="aq_donation_withdraw_later">A doação para assim que for possível contactar o servidor</string>
 </resources>

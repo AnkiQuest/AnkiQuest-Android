@@ -355,6 +355,54 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
         }
 
     @Test
+    fun `a donation whose ID a sync removed can still be withdrawn`(): Unit =
+        runBlocking {
+            addReviews()
+            for (account in listOf(false, true)) {
+                if (account) signIn()
+                val decision = assertNotNull(sayYes())
+                val id = assertNotNull(storedId())
+                assertTrue(AnkiquestDonation.lost().isEmpty())
+                if (!account) {
+                    // Offline withdrawals from it still go out as well.
+                    before = { TestResponse(HTTP_UNAVAILABLE) }
+                    assertNull(AnkiquestDonation.withdraw(targetContext, decision, Recipient.SERVER))
+                    before = { null }
+                }
+
+                // A full download, or the newer side's settings.
+                col.config.remove(AnkiquestDonation.COLLECTION_KEY)
+                assertEquals(listOf(id), AnkiquestDonation.lost())
+                if (!account) {
+                    assertNotNull(AnkiquestDonationCodes.find(id), "its code can be shown")
+                    assertTrue(AnkiquestDonation.withdrawPending())
+                    assertEquals(false to true, rows.getValue(id).let { it.server to it.campaign })
+                }
+                assertNull(storedId(), "another collection must not get the ID")
+
+                assertTrue(AnkiquestDonation.withdrawLost(targetContext, id))
+                assertEquals(false to false, rows.getValue(id).let { it.server to it.campaign })
+                assertTrue(AnkiquestDonation.lost().isEmpty())
+                assertTrue(id in AnkiquestDonation.earlierIds())
+            }
+        }
+
+    @Test
+    fun `a lost donation is withdrawn later when the server is out of reach`(): Unit =
+        runBlocking {
+            addReviews()
+            sayYes()
+            val id = assertNotNull(storedId())
+            col.config.set(AnkiquestDonation.COLLECTION_KEY, "d4519c4e-8c1a-4d3b-9f2e-1a2b3c4d5e6f")
+            before = { TestResponse(HTTP_UNAVAILABLE) }
+            assertFalse(AnkiquestDonation.withdrawLost(targetContext, id))
+            assertTrue(AnkiquestDonation.lost().isEmpty(), "nothing left to do for the player")
+            before = { null }
+            assertTrue(AnkiquestDonation.withdrawPending())
+            assertEquals(false to false, rows.getValue(id).let { it.server to it.campaign })
+        }
+
+    @Test
     fun `a lost enrollment keeps the code`(): Unit =
         runBlocking {
             sayYes()

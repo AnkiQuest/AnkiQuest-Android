@@ -654,6 +654,9 @@ internal object AnkiquestDonation {
             return null
         }
         resume(session.donor, collection, recipient)
+        if (consent == Consent(RecipientConsent.OptedOut, RecipientConsent.OptedOut)) {
+            end("${session.donor.key}|$collection")
+        }
         return confirmed
     }
 
@@ -705,22 +708,61 @@ internal object AnkiquestDonation {
      * collection had before a sync. Returns the IDs that still have one which can be sent from here.
      */
     private suspend fun sendWithdrawals(): Set<String> {
-        val account = signedIn()
         val waiting = waiting()?.id
         return stops(AnkiDroidApp.sharedPrefs())
             .mapNotNull { stop ->
                 val (owner, collection, recipient) = stop.split('|')
-                val donor =
-                    when {
-                        collection == waiting -> null
-                        owner.startsWith(AnkiquestDonor.CODE_KEY) -> AnkiquestDonationCodes.find(collection)?.let(::donor)
-                        // Another account's wait until it signs in here again.
-                        else -> account?.takeIf { it.notificationAccount == owner }?.let(AnkiquestDonor::Account)
-                    }
+                val donor = if (collection == waiting) null else donor(owner, collection)
                 donor?.let { Triple(it, collection, Recipient.valueOf(recipient.uppercase())) }
             }.filter { (donor, collection, recipient) -> send(Session(donor) { collection }, collection, recipient) == null }
             .map { (_, collection) -> collection }
             .toSet()
+    }
+
+    /** Who can act here for the donation [collection] of [owner], or null. */
+    private fun donor(
+        owner: String,
+        collection: String,
+    ): AnkiquestDonor? =
+        if (owner.startsWith(AnkiquestDonor.CODE_KEY)) {
+            AnkiquestDonationCodes.find(collection)?.let(::donor)
+        } else {
+            // Another account's wait until it signs in here again.
+            signedIn()?.takeIf { it.notificationAccount == owner }?.let { AnkiquestDonor.Account(it) }
+        }
+
+    /**
+     * The donations this device started whose ID the collection no longer has. A sync that takes the
+     * other side's settings removes it, and the server doesn't know. The ID never goes back by itself:
+     * the collection may be another one now.
+     */
+    suspend fun lost(): List<String> {
+        val stored = storedId()
+        return begun().map { it.split('|') }.mapNotNull { (owner, collection) ->
+            val donor = donor(owner, collection)
+            collection.takeIf { it != stored && donor != null && Recipient.entries.any { of -> !stopped(donor, it, of) } }
+        }
+    }
+
+    /** Withdraws the donation [collection] of [lost] from both recipients. Returns whether the server confirmed it. */
+    suspend fun withdrawLost(
+        context: Context,
+        collection: String,
+    ): Boolean {
+        val owner = begun().map { it.split('|') }.firstOrNull { it[1] == collection }?.first() ?: return false
+        val donor = donor(owner, collection) ?: return false
+        Recipient.entries.forEach { stop(donor, collection, it) }
+        withdrawLater(context)
+        return withContext(NonCancellable) {
+            // The campaign needs the ID to delete what it already has.
+            withCol {
+                val earlier = config.get<List<String>>(EARLIER_KEY).orEmpty()
+                if (collection !in earlier) {
+                    config.set(EARLIER_KEY, earlier + collection)
+                }
+            }
+            changes.withLock { Recipient.entries.map { send(Session(donor) { collection }, collection, it) != null }.all { it } }
+        }
     }
 
     /** The code for this collection's donation, or null when an account or another device owns it. */
@@ -758,6 +800,8 @@ internal object AnkiquestDonation {
                 val last = prefs.getLong(recipientKey(PREF_LAST_REVIEW, donor(entry), entry.id, Recipient.CAMPAIGN), 0)
                 putLong(recipientKey(PREF_LAST_REVIEW, donor, entry.id, Recipient.CAMPAIGN), last)
             }
+            begin("${donor.key}|${entry.id}")
+            end("${donor(entry).key}|${entry.id}")
             AnkiquestDonationCodes.forget(entry.id)
             moved
         }
