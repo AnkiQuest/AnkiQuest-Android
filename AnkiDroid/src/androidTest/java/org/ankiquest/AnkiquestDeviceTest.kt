@@ -5,6 +5,7 @@ package org.ankiquest
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.ListenableWorker
 import androidx.work.ListenableWorker.Result
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.ichi2.anki.AnkiDroidApp
@@ -93,6 +94,22 @@ class AnkiquestDeviceTest : InstrumentedTest() {
         // An unreachable server is a transient failure: retry; anything thrown fails the test.
         val result = runBlocking { worker.doWork() }
         assertTrue(result == Result.retry() || result == Result.success(), "Unexpected poll result: $result")
+    }
+
+    /**
+     * Work queued by a release from before the package move is stored under the old class names, and
+     * nothing in the code refers to those classes. The shrinker must keep them, or a queued reply is lost.
+     */
+    @Test
+    fun workQueuedUnderTheOldNamesStillStarts() {
+        for (name in listOf("AnkiquestReplyWorker", "AnkiquestPollWorker")) {
+            val stored =
+                Class
+                    .forName("${AnkiquestQuest25.PACKAGE}.$name", false, testContext.classLoader)
+                    .asSubclass(ListenableWorker::class.java)
+            val worker = TestListenableWorkerBuilder.from(testContext, stored).build()
+            assertEquals("org.ankiquest.$name", worker.javaClass.superclass?.name)
+        }
     }
 
     /** Check the lint parser's group rules against Android's actual ICU engine. */
