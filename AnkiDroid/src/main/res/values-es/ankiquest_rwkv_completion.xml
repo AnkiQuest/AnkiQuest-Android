@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ankiquest_rwkv_spacing_title">Repasos en espera (%1$d)</string>
+    <string name="ankiquest_rwkv_spacing_explanation">RWKV deja tiempo entre estos repasos. En este momento no hay tarjetas disponibles. Vuelve más tarde.</string>
+    <string name="ankiquest_rwkv_spacing_options">Más opciones</string>
+</resources>

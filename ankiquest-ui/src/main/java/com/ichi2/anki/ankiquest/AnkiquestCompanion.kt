@@ -263,7 +263,7 @@ object AnkiquestCompanion {
     /**
      * Shows [choice]'s picture for [pose] in [view], decoded for [size] pixels. [choice] is the
      * chosen companion unless a moment is about another one. The view is hidden for no companion
-     * and left empty while no pack shows [choice].
+     * and left empty while no pack shows [choice]; it fills itself in when one arrives.
      */
     fun show(
         view: ImageView,
@@ -271,13 +271,18 @@ object AnkiquestCompanion {
         size: Int,
         choice: Choice = choice(),
     ) {
+        AnkiquestPackWait.stop(view)
         view.isVisible = choice != Choice.NONE
         if (!view.isVisible) {
             return
         }
+
+        // Read before the picture, so a pack that arrives in between is not missed.
+        val seen = AnkiquestPacks.changes.value
         val bitmap = bitmap(view.context, pose, size, choice)
         if (bitmap == null) {
             view.setImageDrawable(null)
+            AnkiquestPackWait.start(view, seen) { show(view, pose, size, choice) }
             return
         }
         view.colorFilter = null

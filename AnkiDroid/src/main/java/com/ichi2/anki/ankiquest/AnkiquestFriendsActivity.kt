@@ -22,7 +22,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
-import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -49,7 +48,6 @@ import com.ichi2.anki.R as AnkiDroidR
 class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankiquest_feed) {
     private lateinit var content: LinearLayout
     private lateinit var sections: AnkiquestFriendsSections
-    private lateinit var scroll: NestedScrollView
     private val views = AnkiquestBoardViews(this)
     private lateinit var undo: AnkiquestUndo
     private var account: HomeAccount? = null
@@ -74,7 +72,6 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         super.onCreate(savedInstanceState)
         undo = AnkiquestUndo(this)
         content = findViewById(AnkiDroidR.id.aq_feed_content)
-        scroll = findViewById(AnkiDroidR.id.aq_feed_scroll)
         findViewById<TextView>(AnkiDroidR.id.aq_feed_title).apply {
             setText(R.string.ankiquest_nav_friends)
             ViewCompat.setAccessibilityHeading(this, true)
@@ -365,7 +362,7 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
 
     private fun render() {
         if (!::content.isInitialized) return
-        val position = scroll.scrollY
+        val position = sections.scroll.position
         content.removeAllViews()
         val groups =
             overview?.groups?.let { AnkiquestFriendsSections.Groups.Ready(it) }
@@ -411,7 +408,7 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
             }
         }
         renderVisibility(shown)
-        scroll.post { scroll.scrollTo(0, position) }
+        sections.scroll.restore(position)
     }
 
     /** The confirmation a `/join/<code>` link asks for, as the website's join page shows it. */
@@ -490,6 +487,14 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
             val panel = views.card(content)
             views.text(panel, group.name, heading = true)
             views.text(panel, members(group.members.size), small = true)
+            val current = account
+            if (current != null && AnkiquestReports.available(current)) {
+                AnkiquestReports.Source.group(group)?.let { source ->
+                    views.button(panel, getString(R.string.aq_reports_title), enabled = !busy) {
+                        AnkiquestReportDialog(this, current, source).show()
+                    }
+                }
+            }
             val code = group.invite
             if (group.owner && code != null) {
                 val link = AnkiquestSocial.inviteLink(checkNotNull(account), code)
@@ -557,6 +562,14 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         shown: AnkiquestSocial.Overview,
         person: AnkiquestSocial.Person,
     ) {
+        val reporter = account
+        if (reporter != null && AnkiquestReports.available(reporter)) {
+            AnkiquestReports.Source.profile(reporter, person.user)?.let { source ->
+                views.chip(parent, getString(R.string.aq_reports_title), enabled = !busy) {
+                    AnkiquestReportDialog(this, reporter, source).show()
+                }
+            }
+        }
         if (shown.isMuted(person.user)) {
             views.chip(parent, getString(R.string.aq_friends_unmute), enabled = !busy) { unmute(person) }
         } else {
@@ -631,7 +644,7 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
             inviteGone = false
             status = null
             load()
-            scroll.post { scroll.scrollTo(0, 0) }
+            sections.scroll.restore(0)
             null
         }
     }

@@ -14,6 +14,9 @@ import androidx.core.content.getSystemService
 import androidx.fragment.app.DialogFragment
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import anki.scheduler.CardAnswer.Rating
+import com.ichi2.anki.AbstractFlashcardViewer
+import com.ichi2.anki.CommonString
+import com.ichi2.anki.NavigationDrawerActivity
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.cardviewer.Gesture
@@ -49,6 +52,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowToast
 import kotlin.reflect.jvm.jvmName
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -71,6 +75,27 @@ class ReviewerFragmentTest : RobolectricTest() {
             remove(Prefs.key(R.string.disable_hardware_render_key))
         }
     }
+
+    @Test
+    fun `a completed shortcut hands off its message before finishing the study screen`() =
+        runTest {
+            editPreferences { putBoolean("new_congrats_screen", false) }
+            val cardId = addBasicNote().firstCard().id
+
+            withReviewer { controller ->
+                col.sched.suspendCards(listOf(cardId))
+                val activity = controller.get()
+                activity.intent.putExtra(NavigationDrawerActivity.EXTRA_STARTED_WITH_SHORTCUT, true)
+                val expected = activity.getString(CommonString.studyoptions_congrats_finished)
+
+                viewModel.finishResultFlow.emit(AbstractFlashcardViewer.RESULT_NO_MORE_CARDS)
+                advanceUntilIdle()
+                advanceRobolectricLooper()
+
+                assertTrue(activity.isFinishing)
+                assertEquals(expected, ShadowToast.getTextOfLatestToast())
+            }
+        }
 
     @Test
     fun `recreated WebView retains keyboard support`() =
