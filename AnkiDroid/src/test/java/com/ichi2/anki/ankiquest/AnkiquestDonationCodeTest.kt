@@ -24,6 +24,9 @@ import com.ichi2.anki.common.time.MockTime
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.setIntroductionSlidesShown
 import com.ichi2.testutils.BackupManagerTestUtilities
+import io.mockk.every
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
@@ -380,18 +383,49 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             assertEquals(1, uploads.size)
         }
 
+    /** Names this test's server as the campaign. */
+    private fun serveCampaign() {
+        AnkiquestDonation.campaign = server.url.toHttpUrl()
+        before = { request ->
+            when (request.path) {
+                "/donations.html" -> TestResponse(HTTP_OK, "https://www.dropbox.com/request/Ab12".toByteArray())
+                "/v1/upload-link" -> TestResponse.json(JSONObject().put("link", "${server.url}/apitul/1/one"))
+                "/apitul/1/one" -> TestResponse.json(JSONObject().put("content-hash", "a".repeat(64)))
+                else -> null
+            }
+        }
+    }
+
+    @Test
+    fun `without an account the campaign still learns the app and its version`(): Unit =
+        runBlocking {
+            mockkObject(AnkiquestUpdater)
+            try {
+                every { AnkiquestUpdater.installed() } returns "quest-27"
+                serveCampaign()
+                addReviews()
+                sayYes()
+                assertEquals(Outcome.DONATED, run())
+                (TimeManager.time as MockTime).addD(31)
+                addReviews()
+                assertEquals(Outcome.DONATED, run())
+
+                val asks = server.requests.filter { it.path == "/v1/upload-link" }
+                assertEquals(2, asks.size)
+                asks.forEach { assertCampaignHeaders(it, "quest-27") }
+                // The retraction code is for AnkiQuest's server only.
+                val campaign = asks + server.requests.filter { it.path == "/apitul/1/one" }
+                assertEquals(4, campaign.size)
+                assertTrue(campaign.none { it.headers.containsKey(AnkiquestDonor.CODE_HEADER) || it.authorization != null })
+            } finally {
+                unmockkObject(AnkiquestUpdater)
+            }
+        }
+
     @Test
     fun `a move keeps the last review the campaign got`(): Unit =
         runBlocking {
-            AnkiquestDonation.campaign = server.url.toHttpUrl()
-            before = { request ->
-                when (request.path) {
-                    "/donations.html" -> TestResponse(HTTP_OK, "https://www.dropbox.com/request/Ab12".toByteArray())
-                    "/v1/upload-link" -> TestResponse.json(JSONObject().put("link", "${server.url}/apitul/1/one"))
-                    "/apitul/1/one" -> TestResponse.json(JSONObject().put("content-hash", "a".repeat(64)))
-                    else -> null
-                }
-            }
+            serveCampaign()
             addReviews()
             sayYes()
             assertEquals(Outcome.DONATED, run())
