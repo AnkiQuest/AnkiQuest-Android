@@ -36,11 +36,13 @@ import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
 internal class LeaderboardSection(
     activity: AppCompatActivity,
+    scroll: FriendsScroll,
     saved: Bundle?,
     initial: AnkiquestFriendsSections.Destination?,
     launchPeriod: String?,
 ) : FriendsSection(
         activity,
+        scroll,
         AnkiquestFriendsSections.Destination.LEADERBOARD,
         R.string.ankiquest_dashboard_title,
         R.string.aq_board_loading,
@@ -405,7 +407,7 @@ internal class LeaderboardSection(
     }
 
     private fun render() {
-        val position = scroll.scrollY
+        val position = scroll.position
         content.removeAllViews()
         progress.isVisible = loading && content.isVisible
         status?.let { line ->
@@ -490,7 +492,7 @@ internal class LeaderboardSection(
         views.button(content, getString(R.string.aq_calendar_title)) {
             startActivity(AnkiquestHost.current.intent(this, AnkiquestScreen.Calendar))
         }
-        scroll.post { scroll.scrollTo(0, position) }
+        scroll.restore(position)
     }
 
     private fun hiddenControls(current: HomeAccount) {

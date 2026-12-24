@@ -35,11 +35,13 @@ import java.util.Calendar
 
 internal class FeedSection(
     activity: AppCompatActivity,
+    scroll: FriendsScroll,
     saved: Bundle?,
     initial: AnkiquestFriendsSections.Destination?,
     undo: AnkiquestUndo,
 ) : FriendsSection(
         activity,
+        scroll,
         AnkiquestFriendsSections.Destination.FEED,
         R.string.aq_home_activity,
         R.string.aq_feed_loading,
@@ -223,7 +225,7 @@ internal class FeedSection(
     }
 
     private fun render() {
-        val position = scroll.scrollY
+        val position = scroll.position
         content.removeAllViews()
         progress.isVisible = loading && content.isVisible
         status?.let { line ->
@@ -252,7 +254,7 @@ internal class FeedSection(
             views.text(content, getString(problem), small = true)
             if (problem == R.string.aq_home_auth) views.button(content, getString(R.string.aq_home_settings)) { settings() }
         }
-        scroll.post { scroll.scrollTo(0, position) }
+        scroll.restore(position)
     }
 
     private fun renderInbox() {
