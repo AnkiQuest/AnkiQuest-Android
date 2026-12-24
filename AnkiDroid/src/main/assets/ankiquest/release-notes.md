@@ -1,29 +1,31 @@
 AnkiDroid with [AnkiQuest](https://github.com/AnkiQuest/AnkiQuest-Desktop): study, shared goals, and progress in one place.
 
-**Download companions.** Companion packs now come from [AnkiQuest.github.io](https://github.com/AnkiQuest/ankiquest.github.io/releases). quest-25 and older can no longer download them; this release can.
+**Rest days.** Pick up to two weekdays off on your own profile. Missing one keeps your streak and uses no freeze.
 
-**RWKV models.** Settings → AnkiQuest → RWKV model files → Download offers every model of JSchoreels/anki-rwkv, Big, Small and Tiny, with the memory each needs for your collection and a recommendation. A guide in the RWKV settings explains the scheduler and the models. Rebuilding your review history keeps running with the app in the background or the screen off, with a progress notification.
+**Streaks and goals.** The day after a streak ends, your companion is hurt until you study again. Today's goal leaves out cards that are buried until tomorrow. Turning streak protection off removes freezes from your whole history; turning it on brings them back.
 
-**Companion moods.** Home, the widget and your companion's pose follow the same night and days-away rules as the desktop add-on.
+**Your name.** Settings → AnkiQuest → Account lets you set a display name and change your username, once every 30 days. Links to your old username stop working.
 
-**Shared wins.** A note a friend adds when sharing a win with you shows under the win in Friends → Activity → Inbox.
+**Everyone you know.** This new leaderboard ranks you with your friends and the people in your groups. The leaderboard widget no longer lists other players without XP in its period.
 
-**Crash reports** go to AnkiQuest instead of AnkiDroid, and the report dialog says AnkiQuest.
+**Companions.** Companion pictures now download when you first open the app, about 20 MB, also on mobile data. Later updates wait for Wi-Fi. In Settings → AnkiQuest → Study companion you can also import a companion pack and show an imported companion to your friends. They can report it.
 
-**Fixes.** Rank notifications compare the right week after a restart or the weekly reset. The donation prompt setting is the same on all your devices.
+**Companion apps.** Settings → AnkiQuest → Companion apps lists apps that work with AnkiQuest: an e-book reader, quick reviews from a notification, an app blocker, Wear OS and Garmin watches, AnkiConnect and AI assistants. Reviews made in them reach your streak within seconds.
 
-**New app.** AnkiQuest now installs as `org.ankiquest.ankidroid`. Update the old app to [quest-24](https://github.com/AnkiQuest/AnkiQuest-Android/releases/tag/quest-24) first. On Android 9 and later, this app offers to move settings and sign-ins from it on first launch. On Android 7 and 8, sign in again here. If both apps use the shared `AnkiDroid` folder, force-stop the old AnkiQuest in Android settings before opening the same collection here. If the apps use separate folders, sync your collection with AnkiWeb or export it from the old app and import it here. Keep the old app until you can open your collection in the new one. Obtainium users can remove the old entry and add AnkiQuest again. Sync automations use `org.ankiquest.ankidroid.DO_SYNC`.
+**Sync in the background.** A sync you start keeps running when you leave the app or turn the screen off.
 
-**AnkiQuest key.** Every APK is signed with the AnkiQuest key alone, on every Android version. Its fingerprints are under "Verify the APK" in the README.
+**RWKV.** The reviewer shows how many reviews RWKV is holding back to space them apart, and says so when only those are left.
 
-**Smaller downloads.** Besides `AnkiQuest.apk`, which runs on every phone, each release has a smaller APK for each processor type: arm64-v8a, armeabi-v7a, x86_64 and x86. Releases also build an app bundle for Google Play.
+**Privacy.** The app no longer contains Google Analytics. Builds for app stores connect to AnkiQuest servers only over HTTPS.
 
-**F-Droid.** Each release also builds the APK F-Droid's recipe reproduces, signed with the same key, so F-Droid and GitHub installs update each other. AnkiQuest is not in F-Droid yet.
+**Fixes.** The deck list and the study screen show the same card counts. Links to the leaderboard or activity open Friends at the right place. If the server misses your profile choice at sign-up, the app says so, and tries again if you chose private.
 
-**Optimize reminder.** When Optimize All Presets in deck options last ran at least 30 days and 1,000 reviews ago, a reminder offers Open deck options, Remind me in a week and Dismiss. For RWKV-Curve and RWKV-Instant presets it says that only their FSRS fallback is optimized and RWKV itself isn't trained. Turn it off with Settings → AnkiQuest → Remind me to optimize presets. A snooze, a dismissal and the switch apply on all your devices.
+If you run your own AnkiQuest server, update it before you install this release.
+
+Still on the old app, `com.ichi2.anki.quest` (quest-24 or older)? This release no longer moves its settings and sign-ins. Follow [the steps in the README](https://github.com/AnkiQuest/AnkiQuest-Android#moving-from-comichi2ankiquest), and keep the old app until your cards are in the new one.
 
 This release includes the latest AnkiDroid changes. Companion pictures come from [AnkiQuest.github.io](https://github.com/AnkiQuest/ankiquest.github.io).
 
-Installs next to the official AnkiDroid as "AnkiQuest". Log in to AnkiWeb and sync to get your cards, then open Settings → AnkiQuest → Account → Sign in or create account. Later releases are offered inside the app.
+Installs next to the official AnkiDroid as "AnkiQuest". Log in to AnkiWeb and sync to get your cards, then open Settings → AnkiQuest → Account → Sign in or create account. Later releases are offered inside the app, or by the store you installed it from.
 
 Study uploads contain review history (card id, timestamp, previous interval, time taken, review type, the button pressed and your time-zone offset), never card content. Social actions send the invitation or message you choose to share.
