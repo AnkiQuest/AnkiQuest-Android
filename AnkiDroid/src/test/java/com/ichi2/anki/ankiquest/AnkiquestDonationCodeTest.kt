@@ -339,6 +339,22 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
         }
 
     @Test
+    fun `a withdrawal from a yes that never reached the server ends with it`(): Unit =
+        runBlocking {
+            signIn()
+            sayYes()
+            withdraw(Recipient.SERVER)
+            addReviews()
+            val synced = "d4519c4e-8c1a-4d3b-9f2e-1a2b3c4d5e6f"
+            rows[synced] = Row(null)
+            col.config.set(AnkiquestDonation.COLLECTION_KEY, synced)
+            assertEquals(Outcome.DONATED, run())
+            assertEquals("/api/donations/cerro/$synced", uploads.single().path)
+            assertTrue(AnkiquestDonation.withdrawPending())
+            assertTrue(server.requests.none { "/retraction/" in it.path })
+        }
+
+    @Test
     fun `a lost enrollment keeps the code`(): Unit =
         runBlocking {
             sayYes()

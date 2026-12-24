@@ -130,6 +130,9 @@ internal object AnkiquestDonation {
     private const val PREF_TOO_LARGE = "ankiquestDonationTooLarge"
     private const val PREF_WAITING = "ankiquestDonationWaiting"
     private const val PREF_ASKED = "ankiquestDonationAsked"
+
+    /** The donations this device asked the server to enroll, by owner and ID. A sync cannot remove them. */
+    private const val PREF_BEGUN = "ankiquestDonationBegun"
     private const val DISCLOSURE_HEADER = "X-AnkiQuest-Disclosure"
     private const val REVIEWS_HEADER = "X-AnkiQuest-Reviews"
 
@@ -453,6 +456,23 @@ internal object AnkiquestDonation {
         return AnkiquestDonationCodes.save(AnkiquestDonationCodes.Entry(requested, donor.code, donor.server.server))
     }
 
+    private fun begun(): Set<String> = AnkiDroidApp.sharedPrefs().getStringSet(PREF_BEGUN, null).orEmpty()
+
+    @Synchronized
+    private fun begin(entry: String) = AnkiDroidApp.sharedPrefs().edit(commit = true) { putStringSet(PREF_BEGUN, begun() + entry) }
+
+    @Synchronized
+    private fun end(entry: String) = AnkiDroidApp.sharedPrefs().edit(commit = true) { putStringSet(PREF_BEGUN, begun() - entry) }
+
+    /** Ends a yes the server never learned of, so a withdrawal from it has nobody to go to. */
+    private fun dropWaiting(waiting: Waiting) {
+        val entry = "${waiting.owner}|${waiting.id}"
+        if (entry !in begun()) {
+            Recipient.entries.forEach { resume("$entry|${it.name.lowercase()}") }
+        }
+        stopWaiting()
+    }
+
     private fun stopWaiting() {
         AnkiDroidApp.sharedPrefs().edit(commit = true) { remove(PREF_WAITING) }
         candidate = Candidate()
@@ -467,7 +487,7 @@ internal object AnkiquestDonation {
         val stored = storedId()
         if (stored != null && stored != waiting.id) {
             // The collection came with a decision made on another device.
-            stopWaiting()
+            dropWaiting(waiting)
             return
         }
         if (withCol { donationReviews() } == 0L) {
@@ -482,7 +502,7 @@ internal object AnkiquestDonation {
             if (withdrawn && decision.current() == Consent()) {
                 Recipient.entries.forEach { resume(donor, waiting.id, it) }
             }
-            stopWaiting()
+            dropWaiting(waiting)
             return
         }
         if (register(decision, Event.YES) != null) {
@@ -525,6 +545,7 @@ internal object AnkiquestDonation {
         }
         // Another collection must never get this ID.
         candidate = Candidate()
+        begin("${decision.session.donor.key}|$requested")
         // The server always enrolls both recipients. This player only read about AnkiQuest.
         if (campaign == null) {
             stop(decision.session.donor, requested, Recipient.CAMPAIGN)
@@ -619,8 +640,7 @@ internal object AnkiquestDonation {
     }
 
     /** Sends the withdrawals the server has not confirmed, and nothing else. Returns whether none is left. */
-    suspend fun withdrawPending(): Boolean =
-        changes.withLock { sendWithdrawals().isEmpty() }
+    suspend fun withdrawPending(): Boolean = changes.withLock { sendWithdrawals().isEmpty() }
 
     private suspend fun send(
         session: Session,
@@ -668,14 +688,16 @@ internal object AnkiquestDonation {
         prefs.edit(commit = true) { putStringSet(PREF_STOPPED, stops(prefs) + entry(donor, collection, recipient)) }
     }
 
-    @Synchronized
     private fun resume(
         donor: AnkiquestDonor,
         collection: String,
         recipient: Recipient,
-    ) {
+    ) = resume(entry(donor, collection, recipient))
+
+    @Synchronized
+    private fun resume(entry: String) {
         val prefs = AnkiDroidApp.sharedPrefs()
-        prefs.edit(commit = true) { putStringSet(PREF_STOPPED, stops(prefs) - entry(donor, collection, recipient)) }
+        prefs.edit(commit = true) { putStringSet(PREF_STOPPED, stops(prefs) - entry) }
     }
 
     /**
