@@ -52,6 +52,20 @@ of those examples, a key path in it or a JSON type at that path.
 
 ## When the server changes
 
+The required unit test job runs `AnkiquestApiContractTest` with the other
+tests. It then runs `.github/api_contract.py check`, which fails unless the
+report is complete and every test in the class ran and passed.
+
+The API contract check, which isn't required to merge, runs the class again.
+On a pull request or in the merge queue it repeats a failed run on the base
+commit with the same server data and names the tests that fail there too.
+Those are probably server changes, but the comparison never lets a failure
+pass: the same test can hide a regression.
+
+Values the server may change on its own, such as the default reminder limit,
+are not pinned in the contract test. `AnkiquestServerDefaultsTest` compares
+them with the app's fallbacks, only in the API contract check.
+
 A server change that breaks these tests is fixed in the same change, or
 Android is updated right after. CI on every pull request and on `master`
 fetches `master` again, so a breaking server merge turns them red until

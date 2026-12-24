@@ -56,4 +56,5 @@
     </plurals>
     <string name="ankiquest_rwkv_rebuild_title">RWKV wird vorbereitet: %1$d %%</string>
     <string name="ankiquest_rwkv_rebuild_text">%1$s von %2$s Wiederholungen nachgespielt. Bis dahin gilt die normale Reihenfolge.</string>
+    <string name="ankiquest_rwkv_review_waiting">%1$d · %2$d wartend</string>
 </resources>

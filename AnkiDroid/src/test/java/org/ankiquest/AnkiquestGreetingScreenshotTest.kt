@@ -14,6 +14,7 @@ import org.junit.Before
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowDialog
+import java.io.File
 
 /** Aki's greeting over the deck list, signed out and signed in, including large text. */
 class AnkiquestGreetingScreenshotTest : ScreenshotTest() {
@@ -28,6 +29,7 @@ class AnkiquestGreetingScreenshotTest : ScreenshotTest() {
     fun cleanup() {
         ShadowDialog.getShownDialogs().toList().forEach { it.dismiss() }
         BackupManagerTestUtilities.reset()
+        AnkiquestPacks.use(null)
         RuntimeEnvironment.setFontScale(1f)
     }
 
@@ -53,6 +55,13 @@ class AnkiquestGreetingScreenshotTest : ScreenshotTest() {
         RuntimeEnvironment.setFontScale(2f)
         open()
         captureScreen("greeting_200percent")
+    }
+
+    @Test
+    fun withoutPack() {
+        AnkiquestPacks.use(AnkiquestTestPacks.library(File(targetContext.filesDir, "no-packs")))
+        open()
+        captureScreen("greeting_without_pack")
     }
 
     private fun open() {

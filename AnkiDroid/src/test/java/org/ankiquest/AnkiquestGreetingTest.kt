@@ -23,11 +23,14 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.shadows.ShadowDialog
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.ichi2.anki.R as AnkiDroidR
 
 @RunWith(AndroidJUnit4::class)
 class AnkiquestGreetingTest : RobolectricTest() {
@@ -45,6 +48,7 @@ class AnkiquestGreetingTest : RobolectricTest() {
     fun cleanup() {
         ShadowDialog.getShownDialogs().toList().forEach { it.dismiss() }
         BackupManagerTestUtilities.reset()
+        AnkiquestPacks.use(null)
     }
 
     @Test
@@ -120,6 +124,29 @@ class AnkiquestGreetingTest : RobolectricTest() {
 
         assertEquals(View.VISIBLE, image.visibility)
         assertNotNull(image.drawable)
+    }
+
+    @Test
+    fun `without a downloaded companion the greeting shows the app's own picture of Aki`() {
+        AnkiquestPacks.use(AnkiquestTestPacks.library(File(targetContext.filesDir, "no-packs")))
+
+        val image = assertNotNull(awaitGreeting(open().get()).findViewById<ImageView>(R.id.ankiquest_greeting_image))
+
+        assertEquals(View.VISIBLE, image.visibility)
+        assertEquals(AnkiDroidR.drawable.aki_face, shadowOf(assertNotNull(image.drawable)).createdFromResId)
+        assertEquals(targetContext.getString(R.string.ankiquest_greeting_face), image.contentDescription)
+    }
+
+    @Test
+    fun `Aki waves once her companion arrives while she greets`() {
+        AnkiquestPacks.use(AnkiquestTestPacks.library(File(targetContext.filesDir, "no-packs")))
+        val image = assertNotNull(awaitGreeting(open().get()).findViewById<ImageView>(R.id.ankiquest_greeting_image))
+
+        AnkiquestTestPacks.installOfficial(targetContext)
+
+        val waving = targetContext.getString(R.string.ankiquest_greeting_image)
+        advanceRobolectricLooperUntil { image.contentDescription == waving }
+        assertNotEquals(AnkiDroidR.drawable.aki_face, shadowOf(assertNotNull(image.drawable)).createdFromResId)
     }
 
     @Test

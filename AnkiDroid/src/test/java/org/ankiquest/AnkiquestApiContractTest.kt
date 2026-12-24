@@ -24,7 +24,6 @@ import org.ankiquest.ui.R
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -719,8 +718,17 @@ class AnkiquestApiContractTest : RobolectricTest() {
     @Test
     fun `community reminders read the defaults and answer a save with what the server kept`() =
         runBlocking {
+            // The server may change its defaults: expect the ones it sent (AnkiquestServerDefaultsTest compares them).
+            val sent = JSONObject(example("reminders"))
             val defaults = AnkiquestCommunity.reminders(account)
-            assertEquals(AnkiquestCommunity.Reminders(emptySet(), hour = 20, quietStart = 22, quietEnd = 9, dailyLimit = 1), defaults)
+            for (reminder in AnkiquestCommunity.Reminder.entries) {
+                assertEquals(sent.getBoolean(reminder.key), reminder in defaults.enabled, reminder.key)
+            }
+            assertEquals(sent.getInt("reminder_hour"), defaults.hour)
+            assertEquals(sent.getInt("quiet_start"), defaults.quietStart)
+            assertEquals(sent.getInt("quiet_end"), defaults.quietEnd)
+            assertEquals(sent.getInt("daily_limit"), defaults.dailyLimit)
+
             val wanted =
                 AnkiquestCommunity.Reminders(
                     enabled =
@@ -736,7 +744,16 @@ class AnkiquestApiContractTest : RobolectricTest() {
                     dailyLimit = 2,
                 )
             assertEquals(wanted, AnkiquestCommunity.saveReminders(account, wanted))
-            assertTrue(requests.containsAll(listOf("GET /api/community/reminders/hill", "POST /api/community/reminders/hill")))
+
+            val calls = server.requests.filter { it.path == "/api/community/reminders/hill" }
+            assertEquals(listOf("GET", "POST"), calls.map { it.method })
+            assertEquals(setOf("Bearer hill-token"), calls.map { it.authorization }.toSet())
+            // Every field the app sends is one the server's recorded answer keeps.
+            val saved = JSONObject(calls.last().body)
+            val kept = JSONObject(example("reminders_save"))
+            for (key in saved.keys()) {
+                assertEquals(kept.get(key), saved.get(key), key)
+            }
         }
 
     @Test
@@ -784,8 +801,6 @@ class AnkiquestApiContractTest : RobolectricTest() {
     @Test
     fun `telling friends about a conquered card can be taken back`() =
         runBlocking {
-            // Servers before taking it back was possible have no such example.
-            assumeTrue(javaClass.classLoader?.getResource("$EXAMPLES/conquest_untell.json") != null)
             assertEquals(0, AnkiquestCommunity.untell(account, 1_793_097_000_000L))
             assertTrue(requests.contains("DELETE /api/conquests/hill/1793097000000/tell"))
         }

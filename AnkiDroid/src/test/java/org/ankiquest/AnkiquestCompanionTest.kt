@@ -2,7 +2,9 @@
 
 package org.ankiquest
 
+import android.app.Activity
 import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
 import android.widget.ImageView
 import androidx.core.content.edit
 import androidx.core.graphics.createBitmap
@@ -20,11 +22,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import org.ankiquest.ui.R as AnkiquestR
 
@@ -122,6 +126,39 @@ class AnkiquestCompanionTest : RobolectricTest() {
         assertNull(view.drawable)
         AnkiquestCompanion.show(view, AnkiquestPose.FACE, SIZE, Choice.NONE)
         assertFalse(view.isVisible)
+    }
+
+    @Test
+    fun `an empty picture on screen fills itself in when its pack arrives`() {
+        AnkiquestPacks.use(AnkiquestTestPacks.library(folder.newFolder()))
+        val view = onScreen()
+        AnkiquestCompanion.show(view, AnkiquestPose.FACE, SIZE, Choice.AKI)
+        assertNull(view.drawable)
+
+        AnkiquestTestPacks.installOfficial(targetContext)
+
+        advanceRobolectricLooperUntil { view.drawable != null }
+    }
+
+    @Test
+    fun `a view that shows something else by then is left alone`() {
+        AnkiquestPacks.use(AnkiquestTestPacks.library(folder.newFolder()))
+        val view = onScreen()
+        AnkiquestCompanion.show(view, AnkiquestPose.FACE, SIZE, Choice.AKI)
+        val photo = createBitmap(1, 1)
+        view.setImageBitmap(photo)
+
+        AnkiquestTestPacks.installOfficial(targetContext)
+        advanceRobolectricLooper()
+
+        assertSame(photo, (view.drawable as BitmapDrawable).bitmap)
+    }
+
+    private fun onScreen(): ImageView {
+        val controller = Robolectric.buildActivity(Activity::class.java).setup()
+        saveControllerForCleanup(controller)
+        val activity = controller.get()
+        return ImageView(activity).also(activity::setContentView)
     }
 
     @Test

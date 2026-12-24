@@ -7,6 +7,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -41,10 +42,12 @@ class AnkiquestFriendsSections(
     private val restored = savedState?.takeIf { it.getString(STATE_ACCOUNT) == HomeAccount.current()?.scope }
     private val initial = Destination.entries.firstOrNull { it.name == activity.intent.getStringExtra(EXTRA_SECTION) }
     private var pendingTarget = initial.takeIf { savedState == null }
-    private val feed = FeedSection(activity, restored, initial, undo)
+    val scroll = FriendsScroll(activity.findViewById(R.id.aq_feed_scroll))
+    private val feed = FeedSection(activity, scroll, restored, initial, undo)
     private val board =
         LeaderboardSection(
             activity,
+            scroll,
             restored,
             initial,
             activity.intent.getStringExtra(EXTRA_BOARD_PERIOD).takeIf { savedState == null },
@@ -121,9 +124,37 @@ class AnkiquestFriendsSections(
     }
 }
 
+/** Friends' one scroll position: a link's section first, then wherever the reader is. */
+class FriendsScroll(
+    private val view: NestedScrollView,
+) {
+    /** The heading a link asked for, until the page has scrolled to it. */
+    private var target: View? = null
+
+    val position get() = view.scrollY
+
+    fun show(heading: View) {
+        target = heading
+        heading.post {
+            val bounds = Rect(0, 0, heading.width, heading.height)
+            view.offsetDescendantRectToMyCoords(heading, bounds)
+            view.scrollTo(0, bounds.top)
+            target = null
+        }
+    }
+
+    /** Goes back to [position] after a render, unless a link's section is still to be shown. */
+    fun restore(position: Int) {
+        if (target == null) {
+            view.post { view.scrollTo(0, position) }
+        }
+    }
+}
+
 /** Expansion and filters survive parent rerenders; only expanded sections load. */
 internal abstract class FriendsSection(
     protected val activity: AppCompatActivity,
+    protected val scroll: FriendsScroll,
     target: AnkiquestFriendsSections.Destination,
     @StringRes title: Int,
     @StringRes loadingLabel: Int,
@@ -133,7 +164,6 @@ internal abstract class FriendsSection(
     initial: AnkiquestFriendsSections.Destination?,
 ) : ContextWrapper(activity) {
     protected val views = AnkiquestBoardViews(activity)
-    protected val scroll: NestedScrollView = activity.findViewById(R.id.aq_feed_scroll)
     protected val lifecycleScope get() = activity.lifecycleScope
     val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     protected val content =
@@ -184,13 +214,7 @@ internal abstract class FriendsSection(
         saveFilters(out)
     }
 
-    fun showHeader() {
-        heading.post {
-            val bounds = Rect(0, 0, heading.width, heading.height)
-            scroll.offsetDescendantRectToMyCoords(heading, bounds)
-            scroll.scrollTo(0, bounds.top)
-        }
-    }
+    fun showHeader() = scroll.show(heading)
 
     protected abstract fun reload()
 

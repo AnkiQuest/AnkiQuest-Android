@@ -8,18 +8,25 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
+import android.widget.TextView
 import androidx.appcompat.widget.ThemeUtils
 import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import androidx.fragment.app.DialogFragment
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import anki.deck_config.UpdateDeckConfigsRequest
 import anki.scheduler.CardAnswer.Rating
+import com.ichi2.anki.AbstractFlashcardViewer
+import com.ichi2.anki.CommonString
+import com.ichi2.anki.NavigationDrawerActivity
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.cardviewer.Gesture
 import com.ichi2.anki.cardviewer.TypeAnswerWebView
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.dialogs.tags.TagsDialog
+import com.ichi2.anki.libanki.CardId
+import com.ichi2.anki.libanki.sched.SetDueDateDays
 import com.ichi2.anki.preferences.reviewer.ViewerAction
 import com.ichi2.anki.preferences.reviewer.WhiteboardAction
 import com.ichi2.anki.previewer.CardViewerActivity
@@ -49,6 +56,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowToast
 import kotlin.reflect.jvm.jvmName
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -60,6 +68,7 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import anki.scheduler.RwkvReviewQueueScoresRequest.Score as ReviewScore
 
 @RunWith(AndroidJUnit4::class)
 class ReviewerFragmentTest : RobolectricTest() {
@@ -73,6 +82,27 @@ class ReviewerFragmentTest : RobolectricTest() {
     }
 
     @Test
+    fun `a completed shortcut hands off its message before finishing the study screen`() =
+        runTest {
+            editPreferences { putBoolean("new_congrats_screen", false) }
+            val cardId = addBasicNote().firstCard().id
+
+            withReviewer { controller ->
+                col.sched.suspendCards(listOf(cardId))
+                val activity = controller.get()
+                activity.intent.putExtra(NavigationDrawerActivity.EXTRA_STARTED_WITH_SHORTCUT, true)
+                val expected = activity.getString(CommonString.studyoptions_congrats_finished)
+
+                viewModel.finishResultFlow.emit(AbstractFlashcardViewer.RESULT_NO_MORE_CARDS)
+                advanceUntilIdle()
+                advanceRobolectricLooper()
+
+                assertTrue(activity.isFinishing)
+                assertEquals(expected, ShadowToast.getTextOfLatestToast())
+            }
+        }
+
+    @Test
     fun `recreated WebView retains keyboard support`() =
         runTest {
             addBasicWithTypingNote("front", "back")
@@ -83,6 +113,62 @@ class ReviewerFragmentTest : RobolectricTest() {
                 val replacement = assertIs<TypeAnswerWebView>(layout.getChildAt(0))
                 assertNotSame(original, replacement)
                 assertNotNull(shadowOf(replacement).getJavascriptInterface("AnkiDroidKeyboard"))
+            }
+        }
+
+    @Test
+    fun `the reviewer shows only ready cards and reports reviews still waiting for spacing`() =
+        runTest {
+            val deckId = col.decks.selected()
+            val options = col.decks.getDeckConfigsForUpdate(deckId)
+            val preset = options.allConfigList.single().config
+            val config =
+                preset.config
+                    .toBuilder()
+                    .setReviewsPerDay(20)
+                    .setRwkvReviewEnabled(true)
+                    .setRwkvReviewInstantOrderEnabled(true)
+                    .setRwkvReviewMinInterveningReviews(2)
+                    .setRwkvReviewMinElapsedSecs(0)
+            col.decks.updateDeckConfigs(
+                UpdateDeckConfigsRequest
+                    .newBuilder()
+                    .setTargetDeckId(deckId)
+                    .setLimits(options.currentDeck.limits)
+                    .setFsrsShortTermWithStepsEnabled(true)
+                    .addConfigs(preset.toBuilder().setConfig(config))
+                    .build(),
+            )
+            val first = addBasicNote("First").firstCard().id
+            val second = addBasicNote("Second").firstCard().id
+            col.sched.setDueDate(listOf(first, second), SetDueDateDays("0"))
+
+            // Supply scores without a model. The backend still decides eligibility and counts.
+            fun score(
+                cardId: CardId,
+                intervening: Int,
+            ) = ReviewScore
+                .newBuilder()
+                .setCardId(cardId)
+                .setRetrievability(0.2f)
+                .setInterveningReviews(intervening)
+                .build()
+
+            val held = score(first, 1)
+            col.backend.setRwkvReviewQueueScores(deckId, listOf(held, score(second, 1)))
+            val waiting =
+                col.backend.getQueuedCards(fetchLimit = 1, intradayLearningOnly = false, skipSchedulingStates = false)
+            assertEquals(2, waiting.rwkvWaitingReviewCount)
+            assertEquals(0, waiting.reviewCount)
+            assertTrue(waiting.cardsList.isEmpty())
+
+            col.backend.setRwkvReviewQueueScores(deckId, listOf(held, score(second, 2)))
+            withReviewer {
+                advanceRobolectricLooper()
+                val review = binding.studyCounts.findViewById<TextView>(R.id.review_count)
+                assertEquals(second, viewModel.getCardId())
+                assertEquals("1", viewModel.countsFlow.value.review)
+                assertEquals(getString(R.string.ankiquest_rwkv_review_waiting, 1, 1), review.text.toString())
             }
         }
 

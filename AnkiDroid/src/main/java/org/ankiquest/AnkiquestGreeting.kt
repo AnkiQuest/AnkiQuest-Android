@@ -17,6 +17,7 @@ import com.ichi2.anki.common.utils.android.isRobolectric
 import com.ichi2.anki.preferences.AnkiquestSettingsFragment
 import kotlinx.coroutines.launch
 import org.ankiquest.ui.R
+import com.ichi2.anki.R as AnkiDroidR
 
 /**
  * Aki introduces herself once per device, over the deck list, after upstream's own first-run screens.
@@ -76,7 +77,12 @@ internal class AnkiquestGreetingDialog : DialogFragment() {
         val context = requireContext()
         val view = requireActivity().layoutInflater.inflate(R.layout.dialog_ankiquest_greeting, null)
         val image = view.findViewById<ImageView>(R.id.ankiquest_greeting_image)
-        showArt(image, AnkiquestPose.WELCOME)
+        showAki(image)
+
+        // Her pack may arrive while she is greeting.
+        lifecycleScope.launch {
+            AnkiquestPacks.changes.collect { showAki(image) }
+        }
 
         // Signed-out players are offered the sign-in; signed-in players go straight to their decks.
         val builder = AlertDialog.Builder(context).setView(view)
@@ -99,10 +105,21 @@ internal class AnkiquestGreetingDialog : DialogFragment() {
 
     private fun account(): Account = if (HomeAccount.current()?.token?.isNotEmpty() == true) Account.SIGNED_IN else Account.SIGNED_OUT
 
-    private fun showArt(
-        image: ImageView,
-        pose: AnkiquestPose,
-    ) {
-        AnkiquestCompanion.show(image, pose, image.layoutParams.width, AnkiquestCompanion.Choice.AKI)
+    /** Aki waving, or her face from the app itself while her pack is not downloaded yet. */
+    private fun showAki(image: ImageView) {
+        val waving =
+            AnkiquestCompanion.bitmap(
+                image.context,
+                AnkiquestPose.WELCOME,
+                image.layoutParams.width,
+                AnkiquestCompanion.Choice.AKI,
+            )
+        if (waving == null) {
+            image.setImageResource(AnkiDroidR.drawable.aki_face)
+            image.contentDescription = getString(R.string.ankiquest_greeting_face)
+            return
+        }
+        image.setImageBitmap(waving)
+        image.contentDescription = getString(R.string.ankiquest_greeting_image)
     }
 }

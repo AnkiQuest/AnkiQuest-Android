@@ -298,6 +298,14 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                     }
                 }.isEnabled = !changing
         }
+        val current = account ?: return
+        if (AnkiquestReports.available(current)) {
+            AnkiquestReports.Source.profile(current, p.user)?.let { source ->
+                views.button(content, getString(R.string.aq_reports_title), enabled = !changing) {
+                    AnkiquestReportDialog(this, current, source).show()
+                }
+            }
+        }
     }
 
     /**

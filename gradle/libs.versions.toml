@@ -78,7 +78,7 @@ androidxWebkit = "1.16.0"
 # https://developer.android.com/jetpack/androidx/releases/work
 androidxWork = "2.12.0"
 # https://github.com/AnkiQuest/Anki-Android-Backend/
-ankiBackend = '0.1.77-anki26.09.4-ankiquest.12' # Also update expectedPolicy in PageWebViewClientAssetTest
+ankiBackend = '0.1.77-anki26.11-ankiquest.13' # Also update gradle/verification-metadata.xml, and expectedPolicy in PageWebViewClientAssetTest
 autoService = "1.1.1"
 autoServiceAnnotations = "1.1.1"
 # https://github.com/skydoves/ColorPickerView/releases
@@ -100,7 +100,7 @@ javaSemver = "0.10.2"
 jetbrainsAnnotations = "26.1.0"
 json = "20260814"
 # https://github.com/google/guava/releases
-guava = "33.7.2-android"
+guava = "33.8.0-android"
 # https://github.com/java-native-access/jna/releases; the shared rules' Kotlin bindings call through it
 jna = "5.19.1"
 # https://github.com/sigstore/sigstore-java/releases; verifies the shared rules' release attestation at build time

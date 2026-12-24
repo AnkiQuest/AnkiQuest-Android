@@ -106,6 +106,9 @@ internal object AnkiquestTestPacks {
     /** Installs the official companions, at full size, in [context]'s application, as if it had downloaded them. */
     fun installOfficial(context: Context) = AnkiquestPackFixture.install(context, fullSize, officialIndex())
 
+    /** Installs Aki alone with the index of all of them, as a first download that broke off after her. */
+    fun installFirst(context: Context) = AnkiquestPackFixture.install(context, fullSize.take(1), officialIndex())
+
     /** A release index that lists the companions [ids] in their order, with the app's own pose names. */
     private fun index(vararg ids: String): ByteArray {
         val (roots, others) = AnkiquestPose.entries.partition { it.chain().count() == 1 }

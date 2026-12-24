@@ -29,6 +29,8 @@ import com.ichi2.anki.android.input.shortcut
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.snackbar.showSnackbar
+import com.ichi2.anki.study.StudyCompletionUi
+import com.ichi2.anki.study.currentDeckStudyState
 import com.ichi2.anki.widgets.DeckAdapter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -93,6 +95,27 @@ object AnkiquestDeckPickerHooks {
             val prefs = activity.sharedPrefs()
             val owner = HomeAccount.fingerprint(prefs.all)
             val summary = AnkiquestStudySession.finish()
+
+            fun afterSummary() {
+                activity.launchCatchingTask {
+                    val waiting =
+                        if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
+                            withCol { currentDeckStudyState().takeIf { it.waitingForSpacing } }
+                        } else {
+                            null
+                        }
+                    if (waiting == null) {
+                        AnkiquestDeckShare.offer(activity)
+                    } else {
+                        activity.lifecycle.withResumed {
+                            if (owner == HomeAccount.fingerprint(prefs.all)) {
+                                StudyCompletionUi.showWaitingReviews(activity, waiting)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Keep the result with this host while paused; discard it after an account change.
             activity.lifecycle.withResumed {
                 if (owner != HomeAccount.fingerprint(prefs.all)) {
@@ -102,10 +125,10 @@ object AnkiquestDeckPickerHooks {
                     AnkiquestMomentCard.Session(
                         summary = summary?.takeIf { prefs.getBoolean(AnkiquestPreferences.PREF_SESSION_SUMMARY, true) },
                         onContinue = openReviewer,
-                        onClose = { activity.launchCatchingTask { AnkiquestDeckShare.offer(activity) } },
+                        onClose = { afterSummary() },
                     )
                 if (!AnkiquestMoments.present(activity, prefs, session = session)) {
-                    activity.launchCatchingTask { AnkiquestDeckShare.offer(activity) }
+                    afterSummary()
                 }
                 activity.fragment?.refreshInterface()
             }

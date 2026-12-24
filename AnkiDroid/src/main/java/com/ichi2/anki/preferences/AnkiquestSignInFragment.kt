@@ -17,6 +17,7 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
@@ -50,6 +51,8 @@ import org.ankiquest.AnkiquestHttpException
 import org.ankiquest.AnkiquestPasswordPrompt
 import org.ankiquest.AnkiquestPoll
 import org.ankiquest.AnkiquestPreferences
+import org.ankiquest.AnkiquestReportDialog
+import org.ankiquest.AnkiquestReports
 import org.ankiquest.AnkiquestServerUpdate
 import org.ankiquest.HomeAccount
 import org.ankiquest.HomeAccountChanged
@@ -73,6 +76,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
     private var canRename = false
     private var displayName: String? = null
     private var nameEditor: AlertDialog? = null
+    private var reports: AnkiquestReportDialog? = null
     private var status: String? = null
     private var generation = 0
     private var busy = false
@@ -92,6 +96,13 @@ class AnkiquestSignInFragment : SettingsFragment() {
     override fun initSubscreen() {
         requirePreference<Preference>(R.string.ankiquest_account_status_key).setOnPreferenceClickListener {
             refresh()
+            true
+        }
+        requirePreference<Preference>(R.string.aq_reports_key).setOnPreferenceClickListener {
+            val account = current() ?: return@setOnPreferenceClickListener true
+            val host = activity as? AppCompatActivity ?: return@setOnPreferenceClickListener true
+            reports?.close()
+            reports = AnkiquestReportDialog(host, account).also { it.show() }
             true
         }
         requirePreference<Preference>(R.string.ankiquest_change_username_key).setOnPreferenceClickListener {
@@ -214,6 +225,8 @@ class AnkiquestSignInFragment : SettingsFragment() {
     }
 
     override fun onDestroyView() {
+        reports?.close()
+        reports = null
         nameEditor?.dismiss()
         nameEditor = null
         super.onDestroyView()
@@ -248,6 +261,8 @@ class AnkiquestSignInFragment : SettingsFragment() {
         super.onSharedPreferenceChanged(sharedPreferences, key)
         if (key in setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)) {
             afterReauth = null
+            reports?.close()
+            reports = null
             nameEditor?.dismiss()
             refresh()
         }
@@ -417,6 +432,10 @@ class AnkiquestSignInFragment : SettingsFragment() {
             others.order = devices.orEmpty().size
             others.isEnabled = !busy && devices.orEmpty().any { !it.current }
             isVisible = devices != null
+        }
+        requirePreference<Preference>(R.string.aq_reports_key).apply {
+            isVisible = current()?.let(AnkiquestReports::available) == true
+            isEnabled = !busy
         }
         requirePreference<Preference>(R.string.ankiquest_export_key).isEnabled = !busy
         requirePreference<Preference>(R.string.ankiquest_delete_account_key).apply {

@@ -67,6 +67,7 @@ class AnkiquestFeedActivityTest : RobolectricTest() {
         assertTrue(feed.hasText("🎉 Cerro cheered: “Daily goal reached!”"))
         assertFalse(feed.hasText("“Daily goal reached!”"), "a cheer's body is in its heading")
         assertTrue(feed.hasText("Cerro replied"))
+        assertFalse(feed.hasText(feed.getString(R.string.aq_reports_title)))
         assertTrue(feed.hasText("Spanish is done for today."), "the message a reply answers is quoted")
         assertTrue(feed.hasText(feed.getString(R.string.aq_feed_reply_sent)))
         assertTrue(feed.hasText(feed.getString(R.string.aq_feed_needs_action_count, 1)))
@@ -81,6 +82,25 @@ class AnkiquestFeedActivityTest : RobolectricTest() {
                 it.contentDescription ==
                     feed.getString(R.string.aq_feed_card, "🎉 Cerro shared a win")
             }
+        }
+    }
+
+    @Test
+    fun `report appears only on an eligible row when enabled for the test account`() {
+        mockkObject(AnkiquestReports)
+        try {
+            every { AnkiquestReports.available(identity) } returns true
+            val messages =
+                AnkiquestFeed.parsePage(
+                    JSONObject(
+                        """{"items":[{"kind":"message","sender":"other","id":1},{"kind":"message","sender":"member","id":2}]}""",
+                    ),
+                )
+            coEvery { AnkiquestFeed.page(identity, any(), any(), any()) } returns messages
+            val feed = launch()
+            assertEquals(1, feed.views<TextView>().count { it.text.toString() == feed.getString(R.string.aq_reports_title) })
+        } finally {
+            unmockkObject(AnkiquestReports)
         }
     }
 

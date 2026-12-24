@@ -4,6 +4,7 @@
     <string name="ankiquest_greeting_title">Olá, sou a Aki!</string>
     <string name="ankiquest_greeting_text">O AnkiQuest acrescenta sequências, amigos e classificações ao Anki. Faço-te companhia enquanto estudas.</string>
     <string name="ankiquest_greeting_image">Aki a acenar</string>
+    <string name="ankiquest_greeting_face">Aki a sorrir</string>
     <string name="ankiquest_greeting_later">Mais tarde</string>
     <string name="ankiquest_greeting_study">Vamos estudar</string>
 </resources>
