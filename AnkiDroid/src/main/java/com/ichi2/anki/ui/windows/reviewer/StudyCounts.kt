@@ -32,8 +32,11 @@ data class StudyCounts(
     val learn: String get() = learnCount.toString()
     val review: String get() = reviewCount.toString()
 
+    /** Whether RWKV spacing holds reviews back. */
+    val hasWaiting: Boolean get() = rwkvWaitingReviewCount > 0
+
     fun reviewText(context: Context): String =
-        if (rwkvWaitingReviewCount > 0) {
+        if (hasWaiting) {
             context.getString(R.string.ankiquest_rwkv_review_waiting, reviewCount, rwkvWaitingReviewCount)
         } else {
             review

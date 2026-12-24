@@ -131,8 +131,10 @@ import com.ichi2.anki.settings.enums.DayTheme
 import com.ichi2.anki.snackbar.showSnackbar
 import com.ichi2.anki.startup.ensureStorageIsReady
 import com.ichi2.anki.ui.internationalization.sentenceCase
+import com.ichi2.anki.ui.windows.reviewer.ReviewCountPlace
 import com.ichi2.anki.ui.windows.reviewer.ReviewerFragment
 import com.ichi2.anki.ui.windows.reviewer.StudyCounts
+import com.ichi2.anki.ui.windows.reviewer.moveTo
 import com.ichi2.anki.utils.ext.cardStatsNoCardClean
 import com.ichi2.anki.utils.ext.flag
 import com.ichi2.anki.utils.ext.getLongOrNull
@@ -1526,7 +1528,8 @@ open class Reviewer :
         }
         newCount = SpannableString(counts.new.toString())
         lrnCount = SpannableString(counts.lrn.toString())
-        revCount = SpannableString(StudyCounts(queue).reviewText(this))
+        val studyCounts = StudyCounts(queue)
+        revCount = SpannableString(studyCounts.reviewText(this))
         if (prefHideDueCount) {
             revCount = SpannableString("???")
         }
@@ -1542,6 +1545,9 @@ open class Reviewer :
         textBarNew.text = newCount
         textBarLearn.text = lrnCount
         textBarReview.text = revCount
+        textBarReview.moveTo(
+            if (studyCounts.hasWaiting && !prefHideDueCount) ReviewCountPlace.BELOW_COUNTS else ReviewCountPlace.BESIDE_LEARNING,
+        )
     }
 
     override fun fillFlashcard() {
