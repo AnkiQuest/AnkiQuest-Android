@@ -51,6 +51,11 @@ import com.ichi2.anki.preferences.AnkiquestSettingsFragment
 import com.ichi2.anki.preferences.PreferencesActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -70,6 +75,11 @@ import org.json.JSONException
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_BAD_REQUEST
+import java.net.HttpURLConnection.HTTP_CLIENT_TIMEOUT
+import java.net.HttpURLConnection.HTTP_ENTITY_TOO_LARGE
+import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -81,7 +91,8 @@ import java.util.concurrent.TimeUnit
  * device at once, before the server knows, and is sent again until the server confirms it.
  *
  * The file goes to each recipient on its own, straight from this device, under that recipient's
- * consent. The campaign gets nothing unless the build names its address ([campaign]).
+ * consent. The campaign gets nothing unless the build names its address ([campaign]). Without it the
+ * app neither mentions the campaign nor leaves it enrolled.
  */
 internal object AnkiquestDonation {
     /** The server's name for the donation API; a server without it is never asked. */
@@ -95,25 +106,33 @@ internal object AnkiquestDonation {
 
     private const val PERIODIC_NAME = "ankiquestDonation"
     private const val NOW_NAME = "ankiquestDonationNow"
+
+    @VisibleForTesting
+    const val WITHDRAW_NAME = "ankiquestDonationWithdrawal"
     private const val PREF_STOPPED = "ankiquestDonationWithdrawals"
     private const val PREF_DONATED = "ankiquestDonationSent"
     private const val PREF_LAST_REVIEW = "ankiquestDonationLastReview"
     private const val PREF_FAILURES = "ankiquestDonationFailures"
     private const val PREF_FAILED_AT = "ankiquestDonationFailedAt"
+    private const val PREF_TOO_LARGE = "ankiquestDonationTooLarge"
     private const val DISCLOSURE_HEADER = "X-AnkiQuest-Disclosure"
     private const val REVIEWS_HEADER = "X-AnkiQuest-Reviews"
 
     /** The server's limit for the file. */
-    private const val MAX_BYTES = 150L * 1024 * 1024
+    @VisibleForTesting
+    var maxBytes = 150L * 1024 * 1024
     private const val CHUNK_BYTES = 64L * 1024
     private const val HTTP_TOO_MANY_REQUESTS = 429
     private val INTERVAL_MS = TimeUnit.DAYS.toMillis(30)
 
-    /** The campaign's donor hears of a failure on this many days in a row. */
+    /** The donor hears of a failure on this many days in a row. */
     private const val FAILURES = 3
 
-    /** The worker may try several times a day; a day's failures count once. */
-    private val FAILURE_INTERVAL_MS = TimeUnit.HOURS.toMillis(20)
+    /** How long a recipient is left alone after a failure that sending again would only repeat. */
+    private val RETRY_MS = TimeUnit.DAYS.toMillis(1)
+
+    /** Answers that say nothing about the file: a new sign-in or a moment later may change them. */
+    private val PASSING = setOf(HTTP_UNAUTHORIZED, HTTP_CLIENT_TIMEOUT, HTTP_TOO_MANY_REQUESTS)
 
     /** The campaign's page has this link only while the campaign runs. */
     private val CAMPAIGN_RUNS = Regex("https://www\\.dropbox\\.com/request/[A-Za-z0-9]+/?")
@@ -125,6 +144,8 @@ internal object AnkiquestDonation {
     private val RECHECK_NS = TimeUnit.SECONDS.toNanos(20)
 
     class Stopped : IOException("The donation was stopped")
+
+    private class TooLarge : IOException("The donation is too large")
 
     /** The collection's ID as last read, or the one it gets when the player says yes. */
     @Volatile
@@ -156,16 +177,27 @@ internal object AnkiquestDonation {
     /** What the server says now, or null when it cannot be verified. */
     suspend fun check(): Decision? = session()?.lookup()
 
-    /** Asks at [moment], after a fresh lookup, when the answers so far allow it. */
+    /**
+     * Asks at [moment] when the answers so far allow it. Without an ID in the collection nobody has
+     * agreed on any device, so the server is only asked about one that is there.
+     */
     suspend fun ask(
         activity: FragmentActivity,
         moment: Moment,
-    ) = AnkiquestDonationPrompt.ask(activity, moment, check())
+    ) = AnkiquestDonationPrompt.ask(activity, moment, question())
+
+    @VisibleForTesting
+    suspend fun question(): Decision? = if (campaignId() == null) session()?.undecided() else check()
 
     /** What the player agrees to, with the campaign's page as a link; [followLinks] makes it work. */
     fun disclosure(context: Context): CharSequence =
-        SpannableString(context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign)))
-            .also { Linkify.addLinks(it, Linkify.WEB_URLS) }
+        SpannableString(
+            if (campaign == null) {
+                context.getString(R.string.aq_donation_body_server)
+            } else {
+                context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign))
+            },
+        ).also { Linkify.addLinks(it, Linkify.WEB_URLS) }
 
     fun followLinks(dialog: AlertDialog) {
         dialog.findViewById<TextView>(android.R.id.message)?.movementMethod = LinkMovementMethod.getInstance()
@@ -184,7 +216,10 @@ internal object AnkiquestDonation {
             if (confirmed == null) {
                 showThemedToast(context, R.string.aq_donation_setting_unverified, false)
             } else {
-                now(context, NetworkType.UNMETERED)
+                now(context)
+            }
+            if (stops(AnkiDroidApp.sharedPrefs()).isNotEmpty()) {
+                withdrawLater(context)
             }
             after(confirmed)
         }
@@ -200,6 +235,10 @@ internal object AnkiquestDonation {
         // Null unless both recipients are withdrawn, which needs a new ID.
         val agreed = restart(decision) ?: decision
         val collection = agreed.session.activeId() ?: return null
+        if (agreed.current() == Consent()) {
+            // Left by an earlier yes the server never confirmed.
+            Recipient.entries.forEach { resume(agreed.session.account, collection, it) }
+        }
         AnkiquestDonationPublication.answer(collection, publish)
         val confirmed = enroll(agreed, event)
         if (confirmed == null) {
@@ -210,7 +249,7 @@ internal object AnkiquestDonation {
 
     /** The answer about publication, or null when the campaign gets nothing under [decision]. */
     suspend fun publication(decision: Decision): AnkiquestDonationPublication.Choice? {
-        if (decision.current()?.campaign !is RecipientConsent.Enrolled || stopped(decision, Recipient.CAMPAIGN)) {
+        if (campaign == null || decision.current()?.campaign !is RecipientConsent.Enrolled || stopped(decision, Recipient.CAMPAIGN)) {
             return null
         }
         return decision.session.activeId()?.let { AnkiquestDonationPublication.choice(it) }
@@ -221,7 +260,9 @@ internal object AnkiquestDonation {
         decision: Decision,
         allowed: Boolean,
     ) {
-        decision.session.activeId()?.let { AnkiquestDonationPublication.answer(it, allowed) }
+        val collection = decision.session.activeId() ?: return
+        // A no must not get lost when the settings close.
+        withContext(NonCancellable) { AnkiquestDonationPublication.answer(collection, allowed) }
     }
 
     /** The server's record after enrolling both recipients, or null when nothing was confirmed. */
@@ -250,10 +291,16 @@ internal object AnkiquestDonation {
                 refreshId()
                 return null
             }
-            decision.session
-                .enroll()
-                ?.takeIf { it.current() == wanted.consent }
-                ?.also { AnkiquestDonationPublication.claim(requested) }
+            // The server always enrolls both recipients. This player only read about AnkiQuest.
+            if (campaign == null) {
+                stop(decision.session.account, requested, Recipient.CAMPAIGN)
+            }
+            val confirmed = decision.session.enroll()?.takeIf { it.current() == wanted.consent } ?: return null
+            if (campaign == null) {
+                return send(decision.session, requested, Recipient.CAMPAIGN) ?: confirmed
+            }
+            AnkiquestDonationPublication.claim(requested)
+            confirmed
         }
 
     /** The ID the donor quotes to the campaign, once the collection has one. */
@@ -308,15 +355,19 @@ internal object AnkiquestDonation {
         val collection = session.activeId() ?: return null
         AnkiquestDonationPrompt.record(Answer.WITHDRAW, null, decision)
         stop(session.account, collection, recipient)
-        if (recipient == Recipient.CAMPAIGN) {
-            AnkiquestDonationPublication.clear(collection)
+        // Before anything that can wait: the player may close the screen or the app now.
+        withdrawLater(context)
+        return withContext(NonCancellable) {
+            if (recipient == Recipient.CAMPAIGN) {
+                AnkiquestDonationPublication.clear(collection)
+            }
+            changes.withLock { send(session, collection, recipient) }
         }
-        val confirmed = changes.withLock { send(session, collection, recipient) }
-        if (confirmed == null) {
-            now(context, NetworkType.CONNECTED)
-        }
-        return confirmed
     }
+
+    /** Sends the withdrawals the server has not confirmed, and nothing else. Returns whether none is left. */
+    suspend fun withdrawPending(): Boolean =
+        changes.withLock { sendWithdrawals(HomeAccount.current()?.takeIf { it.token.isNotEmpty() } ?: return true).isEmpty() }
 
     private suspend fun send(
         session: Session,
@@ -376,16 +427,17 @@ internal object AnkiquestDonation {
 
     /**
      * Sends the withdrawals of [account] the server has not confirmed, also those made under an ID
-     * the collection had before a sync. Returns whether none is left.
+     * the collection had before a sync. Returns the IDs that still have one.
      */
-    private suspend fun sendWithdrawals(account: HomeAccount): Boolean {
+    private suspend fun sendWithdrawals(account: HomeAccount): Set<String> {
         val prefix = "${account.notificationAccount}|"
         return stops(AnkiDroidApp.sharedPrefs())
             .filter { it.startsWith(prefix) }
             .map { it.removePrefix(prefix).split('|') }
-            .map { (collection, recipient) ->
-                send(Session(account) { collection }, collection, Recipient.valueOf(recipient.uppercase())) != null
-            }.all { it }
+            .filter { (collection, recipient) ->
+                send(Session(account) { collection }, collection, Recipient.valueOf(recipient.uppercase())) == null
+            }.map { (collection) -> collection }
+            .toSet()
     }
 
     private fun sentKey(
@@ -403,7 +455,8 @@ internal object AnkiquestDonation {
             // An export left by a killed process.
             directory.deleteRecursively()
             val session = session() ?: return Outcome.NOTHING_DUE
-            if (!sendWithdrawals(session.account)) {
+            // One under another ID has its own work and must not hold up this collection.
+            if (session.activeId() in sendWithdrawals(session.account)) {
                 return Outcome.FAILED
             }
             if (withCol { config.get<String>(COLLECTION_KEY) } == null) {
@@ -421,9 +474,6 @@ internal object AnkiquestDonation {
                     } catch (_: Stopped) {
                         Outcome.STOPPED
                     } catch (e: Exception) {
-                        if (recipient == Recipient.CAMPAIGN) {
-                            campaignFailed(context, session)
-                        }
                         failure = failure ?: e
                         Outcome.FAILED
                     } finally {
@@ -449,11 +499,16 @@ internal object AnkiquestDonation {
         if (TimeManager.time.intTimeMS() - prefs.getLong(key, 0L) in 0 until INTERVAL_MS) {
             return Outcome.NOTHING_DUE
         }
+        // A failure waits a day, whatever made this run start.
+        val failedAt = prefs.getLong(recipientKey(PREF_FAILED_AT, session, collection, recipient), 0)
+        if (TimeManager.time.intTimeMS() - failedAt in 0 until RETRY_MS) {
+            return Outcome.NOTHING_DUE
+        }
         if (!permits(session, recipient)) {
             return Outcome.STOPPED
         }
         val newest = if (recipient == Recipient.CAMPAIGN) newestReview() else 0
-        val lastKey = campaignKey(PREF_LAST_REVIEW, session, collection)
+        val lastKey = recipientKey(PREF_LAST_REVIEW, session, collection, recipient)
         if (recipient == Recipient.CAMPAIGN) {
             val last = prefs.getLong(lastKey, 0)
             if (newest <= last) {
@@ -467,6 +522,109 @@ internal object AnkiquestDonation {
                 return Outcome.NOTHING_DUE
             }
         }
+        return attempt(context, session, collection, recipient) {
+            val outcome = transfer(session, collection, recipient, directory)
+            if (outcome == Outcome.DONATED && recipient == Recipient.CAMPAIGN) {
+                prefs.edit { putLong(lastKey, newest) }
+            }
+            outcome
+        }
+    }
+
+    /**
+     * Runs [send], and remembers a failure that would only repeat, so the same file does not go out
+     * again and again. The attempt counts as failed from its start: Android may end it after about ten
+     * minutes, or the app with it.
+     */
+    private suspend fun attempt(
+        context: Context,
+        session: Session,
+        collection: String,
+        recipient: Recipient,
+        send: suspend () -> Outcome,
+    ): Outcome {
+        val prefs = AnkiDroidApp.sharedPrefs()
+        val sent = sentKey(session.account, collection, recipient)
+        val failures = recipientKey(PREF_FAILURES, session, collection, recipient)
+        val failedAt = recipientKey(PREF_FAILED_AT, session, collection, recipient)
+        val tooLarge = recipientKey(PREF_TOO_LARGE, session, collection, recipient)
+        val before = prefs.getInt(failures, 0)
+
+        fun forget() =
+            prefs.edit(commit = true) {
+                remove(failures)
+                remove(failedAt)
+            }
+
+        fun waitMonth(
+            text: Int,
+            large: Boolean,
+        ) {
+            forget()
+            prefs.edit(commit = true) {
+                putLong(sent, TimeManager.time.intTimeMS())
+                putBoolean(tooLarge, large)
+            }
+            tell(context, text)
+        }
+        prefs.edit(commit = true) {
+            putInt(failures, before + 1)
+            putLong(failedAt, TimeManager.time.intTimeMS())
+            remove(tooLarge)
+        }
+        try {
+            return send().also { forget() }
+        } catch (e: Exception) {
+            // An ended job shows as whatever the transfer failed with.
+            if (e is CancellationException || !currentCoroutineContext().isActive) {
+                if (before + 1 >= FAILURES) {
+                    waitMonth(R.string.aq_donation_paused, large = false)
+                }
+                throw e as? CancellationException ?: CancellationException("The donation was ended", e)
+            }
+            if (e is Stopped) {
+                forget()
+                throw e
+            }
+            val code = (e as? AnkiquestHttpException)?.code
+            when {
+                e is TooLarge || code == HTTP_ENTITY_TOO_LARGE -> {
+                    Timber.w(e, "ankiquest donation is too large")
+                    waitMonth(R.string.aq_donation_too_large, large = true)
+                    return Outcome.NOTHING_DUE
+                }
+                recipient == Recipient.CAMPAIGN -> if (before + 1 == FAILURES) tell(context, R.string.aq_donation_failed)
+                code != null && code in HTTP_BAD_REQUEST until HTTP_INTERNAL_ERROR && code !in PASSING ->
+                    if (before + 1 >= FAILURES) waitMonth(R.string.aq_donation_paused, large = false)
+                // The worker tries again soon.
+                else ->
+                    prefs.edit(commit = true) {
+                        putInt(failures, before)
+                        remove(failedAt)
+                    }
+            }
+            throw e
+        }
+    }
+
+    /** Whether the last file for [recipient] was refused for its size. */
+    fun tooLarge(
+        decision: Decision,
+        recipient: Recipient,
+    ): Boolean {
+        val collection = decision.session.activeId() ?: return false
+        return AnkiDroidApp.sharedPrefs().getBoolean(recipientKey(PREF_TOO_LARGE, decision.session, collection, recipient), false)
+    }
+
+    /** Exports the donation and sends it to [recipient]. */
+    private suspend fun transfer(
+        session: Session,
+        collection: String,
+        recipient: Recipient,
+        directory: File,
+    ): Outcome {
+        val key = sentKey(session.account, collection, recipient)
+        val prefs = AnkiDroidApp.sharedPrefs()
         directory.mkdirs()
         val file = File(directory, "donation.colpkg")
         val reviews =
@@ -474,9 +632,8 @@ internal object AnkiquestDonation {
                 exportDonation(file.absolutePath, collection)
                 donationReviews()
             }
-        if (file.length() > MAX_BYTES) {
-            Timber.w("AnkiQuest donation is too large: %d bytes", file.length())
-            return Outcome.STOPPED
+        if (file.length() > maxBytes) {
+            throw TooLarge()
         }
         if (!permits(session, recipient)) {
             return Outcome.STOPPED
@@ -493,24 +650,18 @@ internal object AnkiquestDonation {
                     prefs.edit { putLong(key, TimeManager.time.intTimeMS() - INTERVAL_MS + SERVER_INTERVAL_MS) }
                     return Outcome.NOTHING_DUE
                 }
-            Recipient.CAMPAIGN -> {
-                uploadToCampaign(session, collection, file)
-                prefs.edit {
-                    putLong(lastKey, newest)
-                    remove(campaignKey(PREF_FAILURES, session, collection))
-                    remove(campaignKey(PREF_FAILED_AT, session, collection))
-                }
-            }
+            Recipient.CAMPAIGN -> uploadToCampaign(session, collection, file)
         }
         prefs.edit { putLong(key, TimeManager.time.intTimeMS()) }
         return Outcome.DONATED
     }
 
-    private fun campaignKey(
+    private fun recipientKey(
         name: String,
         session: Session,
         collection: String,
-    ) = scopedKey(name, entry(session.account, collection, Recipient.CAMPAIGN))
+        recipient: Recipient,
+    ) = scopedKey(name, entry(session.account, collection, recipient))
 
     /** The newest graded review the export would hold, or 0. */
     private suspend fun newestReview(): Long =
@@ -548,35 +699,15 @@ internal object AnkiquestDonation {
 
     private fun standIn(broker: HttpUrl) = broker.host == "127.0.0.1"
 
-    /** Counts a day on which the campaign got nothing, and tells the player about the third in a row. */
-    private fun campaignFailed(
-        context: Context,
-        session: Session,
-    ) {
-        val collection = session.activeId() ?: return
-        val prefs = AnkiDroidApp.sharedPrefs()
-        val now = TimeManager.time.intTimeMS()
-        val at = campaignKey(PREF_FAILED_AT, session, collection)
-        if (now - prefs.getLong(at, 0) in 0 until FAILURE_INTERVAL_MS) {
-            return
-        }
-        val key = campaignKey(PREF_FAILURES, session, collection)
-        val failures = prefs.getInt(key, 0) + 1
-        prefs.edit {
-            putInt(key, failures)
-            putLong(at, now)
-        }
-        if (failures == FAILURES) {
-            tellFailed(context)
-        }
-    }
-
     @SuppressLint("MissingPermission") // canPostNotifications covers it.
-    private fun tellFailed(context: Context) {
+    private fun tell(
+        context: Context,
+        message: Int,
+    ) {
         if (!canPostNotifications(context)) {
             return
         }
-        val text = context.getString(R.string.aq_donation_failed)
+        val text = context.getString(message)
         val settings = PreferencesActivity.getIntent(context, AnkiquestSettingsFragment::class)
         val notification =
             NotificationCompat
@@ -612,7 +743,7 @@ internal object AnkiquestDonation {
                 .request(account, Decision.path(account, collection))
                 .header(DISCLOSURE_HEADER, AnkiquestDonationRule.DISCLOSURE.toString())
                 .header(REVIEWS_HEADER, reviews.toString())
-                .put(CheckedBody(session, collection, Recipient.SERVER, file))
+                .put(CheckedBody(session, collection, Recipient.SERVER, file, coroutineContext.job))
                 .build()
         AnkiquestApi.call(account, request, AnkiquestApi.Timeout.TRANSFER) { response ->
             val receipt = AnkiquestApi.jsonObject(response).getJSONObject("donation")
@@ -623,7 +754,7 @@ internal object AnkiquestDonation {
     }
 
     /**
-     * The campaign's broker, or null: this build sends the campaign nothing.
+     * The campaign's broker, or null: this build sends the campaign nothing and says nothing about it.
      */
     @VisibleForTesting
     internal var campaign: HttpUrl? = BuildConfig.ANKIQUEST_DONATION_CAMPAIGN.toHttpUrlOrNull()
@@ -664,7 +795,7 @@ internal object AnkiquestDonation {
             Request
                 .Builder()
                 .url(link)
-                .post(CheckedBody(session, collection, Recipient.CAMPAIGN, file, publish))
+                .post(CheckedBody(session, collection, Recipient.CAMPAIGN, file, coroutineContext.job, publish))
                 .build()
         AnkiquestApi.call(send, AnkiquestApi.Timeout.TRANSFER) { response ->
             if (!Regex("[0-9a-f]{64}").matches(AnkiquestApi.jsonObject(response).optString("content-hash"))) {
@@ -679,6 +810,7 @@ internal object AnkiquestDonation {
         private val collection: String,
         private val recipient: Recipient,
         private val file: File,
+        private val job: Job,
         private val publish: Boolean = false,
     ) : RequestBody() {
         override fun contentType() = "application/octet-stream".toMediaType()
@@ -693,6 +825,10 @@ internal object AnkiquestDonation {
             file.source().use { source ->
                 while (true) {
                     if (session.activeId() != collection || stopped(session.account, collection, recipient)) {
+                        throw Stopped()
+                    }
+                    // Android ended the work.
+                    if (!job.isActive) {
                         throw Stopped()
                     }
                     if (publish && !AnkiquestDonationPublication.ticked(collection)) {
@@ -713,8 +849,11 @@ internal object AnkiquestDonation {
         }
     }
 
-    /** Looks once a day, on an unmetered network, whether a donation is due. */
-    fun schedule(context: Context) =
+    /** Looks once a day, on an unmetered network, whether a donation is due. Withdrawals still waiting go out again. */
+    fun schedule(context: Context) {
+        if (stops(AnkiDroidApp.sharedPrefs()).isNotEmpty()) {
+            withdrawLater(context, ExistingWorkPolicy.KEEP)
+        }
         enqueue {
             val request =
                 PeriodicWorkRequestBuilder<AnkiquestDonationWorker>(1, TimeUnit.DAYS)
@@ -724,19 +863,30 @@ internal object AnkiquestDonation {
                 .getInstance(context)
                 .enqueueUniquePeriodicWork(PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         }
+    }
 
-    /** Donates, or repeats a withdrawal, as soon as a network of [type] allows. */
-    private fun now(
+    /** Donates as soon as there is an unmetered network. */
+    private fun now(context: Context) =
+        enqueue {
+            val request =
+                OneTimeWorkRequestBuilder<AnkiquestDonationWorker>()
+                    .setConstraints(network(NetworkType.UNMETERED))
+                    .build()
+            WorkManager
+                .getInstance(context)
+                .enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.REPLACE, request)
+        }
+
+    /** Sends the withdrawals over any network. Work of its own, so it neither uploads nor replaces a waiting upload. */
+    private fun withdrawLater(
         context: Context,
-        type: NetworkType,
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE,
     ) = enqueue {
         val request =
-            OneTimeWorkRequestBuilder<AnkiquestDonationWorker>()
-                .setConstraints(network(type))
+            OneTimeWorkRequestBuilder<AnkiquestWithdrawalWorker>()
+                .setConstraints(network(NetworkType.CONNECTED))
                 .build()
-        WorkManager
-            .getInstance(context)
-            .enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(WITHDRAW_NAME, policy, request)
     }
 
     private fun network(type: NetworkType) = Constraints.Builder().setRequiredNetworkType(type).build()
@@ -775,4 +925,12 @@ class AnkiquestDonationWorker(
             Timber.w(e, "ankiquest donation export refused")
             Result.failure()
         }
+}
+
+/** Repeats withdrawals until the server confirms them. */
+class AnkiquestWithdrawalWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = if (AnkiquestDonation.withdrawPending()) Result.success() else Result.retry()
 }

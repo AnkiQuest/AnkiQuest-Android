@@ -2,12 +2,18 @@
 
 package com.ichi2.anki.ankiquest
 
+import android.app.Notification
 import android.app.NotificationManager
+import android.content.Context
 import android.content.res.Configuration
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkManager
 import anki.scheduler.CardAnswer.Rating
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
@@ -27,8 +33,13 @@ import com.ichi2.anki.libanki.importCollectionPackage
 import com.ichi2.anki.notifications.NotificationId
 import com.ichi2.anki.setupNotificationChannels
 import io.mockk.every
+import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import net.ankiweb.rsdroid.BackendFactory
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -40,6 +51,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import java.io.File
+import java.net.HttpURLConnection.HTTP_BAD_REQUEST
+import java.net.HttpURLConnection.HTTP_ENTITY_TOO_LARGE
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAVAILABLE
@@ -87,6 +100,7 @@ class AnkiquestDonationTest : RobolectricTest() {
         AnkiquestDonationPublication.file().delete()
         AnkiquestCapabilities.forgetMemory()
         server = AnkiquestTestServer { request -> before(request) ?: answer(request) }
+        AnkiquestDonation.campaign = server.url.toHttpUrl()
         AnkiDroidApp.sharedPrefs().edit(commit = true) {
             putString(AnkiquestPreferences.PREF_URL, server.url)
             putString(AnkiquestPreferences.PREF_USER, "cerro")
@@ -224,6 +238,22 @@ class AnkiquestDonationTest : RobolectricTest() {
     }
 
     @Test
+    fun `the question names no ID to the server before a yes`() =
+        runBlocking {
+            addReviews()
+            val question = assertNotNull(AnkiquestDonation.question())
+            assertEquals(Consent(), question.current())
+            assertTrue(server.requests.none { "donations" in it.path })
+            assertEquals(Consent(enrolled, enrolled), assertNotNull(AnkiquestDonation.agree(question, Event.YES, false)).current())
+
+            // Once there is an ID, the server knows the answer.
+            assertEquals(Consent(enrolled, enrolled), assertNotNull(AnkiquestDonation.question()).current())
+            features = emptyList()
+            AnkiquestCapabilities.forgetMemory()
+            assertNull(AnkiquestDonation.question())
+        }
+
+    @Test
     fun `nothing is asked of a server without donations`() =
         runBlocking {
             features = emptyList()
@@ -272,11 +302,109 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertTrue(uploads.isEmpty())
         }
 
+    /** The one-time work [block] asks for, by its unique name. */
+    private suspend fun workOf(block: suspend () -> Unit): Map<String, OneTimeWorkRequest> {
+        val manager = mockk<WorkManager>()
+        val asked = mutableMapOf<String, OneTimeWorkRequest>()
+        mockkObject(WorkManager.Companion)
+        try {
+            every { WorkManager.getInstance(any()) } returns manager
+            every { manager.enqueueUniqueWork(any<String>(), any<ExistingWorkPolicy>(), any<OneTimeWorkRequest>()) } answers {
+                asked[firstArg()] = thirdArg()
+                mockk()
+            }
+            block()
+        } finally {
+            unmockkObject(WorkManager.Companion)
+        }
+        return asked
+    }
+
+    private fun assertWithdrawalWork(work: Map<String, OneTimeWorkRequest>) {
+        assertEquals(setOf(AnkiquestDonation.WITHDRAW_NAME), work.keys, "a waiting upload keeps its own work")
+        val spec = work.values.single().workSpec
+        assertEquals(AnkiquestWithdrawalWorker::class.java.name, spec.workerClassName)
+        assertEquals(NetworkType.CONNECTED, spec.constraints.requiredNetworkType)
+    }
+
+    @Test
+    fun `a withdrawal sent later never uploads`() =
+        runBlocking {
+            addReviews()
+            val decision = sayYes()
+            serveCampaign()
+            val answer = before
+            before = { TestResponse(HTTP_UNAVAILABLE) }
+            assertWithdrawalWork(workOf { assertNull(AnkiquestDonation.withdraw(targetContext, decision, Recipient.SERVER)) })
+            assertFalse(AnkiquestDonation.withdrawPending())
+
+            before = answer
+            assertTrue(AnkiquestDonation.withdrawPending())
+            assertFalse(rows.getValue(storedId()!!).server)
+            assertTrue(uploads.isEmpty() && linkRequests.isEmpty(), "the campaign's donation is due, but not here")
+        }
+
+    @Test
+    fun `a withdrawal goes on after its screen closes`() =
+        runBlocking {
+            addReviews()
+            val decision = agree(publish = true)
+            val id = assertNotNull(storedId())
+            val work =
+                workOf {
+                    var screen: Job? = null
+                    before = { request ->
+                        if (request.path.endsWith("/retraction/campaign")) screen?.cancel()
+                        null
+                    }
+                    screen =
+                        launch(start = CoroutineStart.LAZY) { AnkiquestDonation.withdraw(targetContext, decision, Recipient.CAMPAIGN) }
+                    screen.join()
+                    assertTrue(screen.isCancelled)
+                }
+            assertWithdrawalWork(work)
+            assertFalse(rows.getValue(id).campaign)
+            assertFalse(AnkiquestDonation.stopped(assertNotNull(AnkiquestDonation.check()), Recipient.CAMPAIGN), "confirmed")
+            assertNull(mark())
+        }
+
+    @Test
+    fun `a withdrawal still waiting goes out again when the app starts`() =
+        runBlocking {
+            addReviews()
+            val decision = sayYes()
+            assertTrue(workOf { AnkiquestDonation.schedule(targetContext) }.isEmpty())
+            before = { TestResponse(HTTP_UNAVAILABLE) }
+            AnkiquestDonation.withdraw(targetContext, decision, Recipient.SERVER)
+            assertWithdrawalWork(workOf { AnkiquestDonation.schedule(targetContext) })
+        }
+
+    @Test
+    fun `a withdrawal the server refuses holds up only its own ID`() =
+        runBlocking {
+            addReviews()
+            val old = sayYes()
+            val oldId = assertNotNull(storedId())
+            before = { if (oldId in it.path && "/retraction/" in it.path) TestResponse(HTTP_NOT_FOUND) else null }
+            assertNull(AnkiquestDonation.withdraw(targetContext, old, Recipient.SERVER))
+            assertEquals(Outcome.FAILED, run())
+
+            // Sync brings another device's donation.
+            val synced = "7e914fb3-d4da-4a56-a549-c61c502d707f"
+            rows[synced] = Row()
+            col.config.set(AnkiquestDonation.COLLECTION_KEY, synced)
+            assertEquals(Outcome.DONATED, run())
+            assertEquals("/api/donations/cerro/$synced", uploads.single().path)
+            assertFalse(AnkiquestDonation.withdrawPending(), "the old one is still tried")
+        }
+
     @Test
     fun `a remote withdrawal stops the upload`() =
         runBlocking {
             addReviews()
             sayYes()
+            // Only the server's own lookups count here.
+            AnkiquestDonation.campaign = null
             var lookups = 0
             before = { request ->
                 if (request.method == "GET" && "donations" in request.path && ++lookups == 2) {
@@ -385,6 +513,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertEquals(Choice.YES, choice())
             serveCampaign(receipt = "")
             assertTrue(runCatching { run() }.isFailure)
+            nextDay()
             serveCampaign()
             assertEquals(Outcome.DONATED, run())
             uploadAgain()
@@ -424,6 +553,24 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertEquals(listOf<String?>("no", "yes", "no", "yes"), answers)
         }
 
+    private fun assertUnticked() = assertFalse(AnkiquestDonationPublication.ticked(assertNotNull(storedId())))
+
+    @Test
+    fun `this device's own mark never locks its box`() =
+        runBlocking {
+            addReviews()
+            agree(publish = true)
+            val own = assertNotNull(mark())
+            publish(false)
+            // The app ended before the mark was removed, or a sync brings it back.
+            col.config.set(AnkiquestDonationPublication.MARK_KEY, own)
+            assertEquals(Choice.NO, choice())
+            assertFalse(AnkiquestDonationPublication.allows(assertNotNull(storedId())))
+            publish(true)
+            assertEquals(Choice.YES, choice())
+            assertEquals(own, mark())
+        }
+
     @Test
     fun `withdrawing from the campaign clears the answer`() =
         runBlocking {
@@ -432,7 +579,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             val serverOnly = assertNotNull(AnkiquestDonation.withdraw(targetContext, both, Recipient.CAMPAIGN))
             assertNull(choice(), "nothing to ask while the campaign gets nothing")
             assertNull(mark())
-            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertUnticked()
 
             val none = assertNotNull(AnkiquestDonation.withdraw(targetContext, serverOnly, Recipient.SERVER))
             assertNotNull(AnkiquestDonation.agree(none, Event.TURN_ON, false))
@@ -449,7 +596,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             before = { TestResponse(HTTP_UNAVAILABLE) }
             assertNull(AnkiquestDonation.withdraw(targetContext, both, Recipient.CAMPAIGN))
             assertNull(mark())
-            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertUnticked()
         }
 
     @Test
@@ -527,7 +674,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             publish(true)
             assertEquals(Choice.ELSEWHERE, choice(), "only the first device can change it")
             assertEquals(mark, mark())
-            assertFalse(file.exists())
+            assertUnticked()
             uploadAgain()
             assertEquals(listOf<String?>("no", "no"), answers)
 
@@ -565,7 +712,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             val decision = assertNotNull(AnkiquestDonation.check())
             before = { if (it.path.endsWith("/enrollment")) TestResponse(HTTP_UNAVAILABLE) else null }
             assertNull(AnkiquestDonation.agree(decision, Event.YES, true))
-            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertUnticked()
             assertNull(mark())
         }
 
@@ -602,6 +749,7 @@ class AnkiquestDonationTest : RobolectricTest() {
                 sayYes()
                 serveCampaign(receipt = "")
                 assertTrue(runCatching { run() }.isFailure)
+                nextDay()
                 serveCampaign()
                 assertEquals(Outcome.DONATED, run())
                 nextMonth()
@@ -617,6 +765,8 @@ class AnkiquestDonationTest : RobolectricTest() {
                 unmockkObject(AnkiquestUpdater)
             }
         }
+
+    private fun nextDay() = (TimeManager.time as MockTime).addD(1)
 
     private fun nextMonth() = (TimeManager.time as MockTime).addD(31)
 
@@ -694,6 +844,30 @@ class AnkiquestDonationTest : RobolectricTest() {
         }
     }
 
+    private fun inLanguage(language: String): Context {
+        val configuration = Configuration(targetContext.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+        return targetContext.createConfigurationContext(configuration)
+    }
+
+    @Test
+    fun `every setting's title fits in every language`() {
+        val titles =
+            listOf(
+                R.string.aq_donation_server,
+                R.string.aq_donation_campaign,
+                R.string.aq_donation_public_setting,
+                R.string.aq_donation_id,
+                R.string.aq_donation_earlier,
+                R.string.aq_donation_page,
+            )
+        for (language in listOf("en", "de", "es", "fr", "pt")) {
+            val context = inLanguage(language)
+            for (title in titles.map(context::getString)) {
+                assertTrue(title.length <= 41, "$language: $title")
+            }
+        }
+    }
+
     @Test
     fun `the box shows the campaign's wording in full`() {
         // From section 4 of the campaign's integration page. Other wording needs another name for X-Campaign-Consent-Text.
@@ -735,9 +909,68 @@ class AnkiquestDonationTest : RobolectricTest() {
         runBlocking {
             addReviews()
             sayYes()
+            AnkiquestDonation.campaign = null
             assertEquals(Outcome.DONATED, run())
             assertTrue(linkRequests.isEmpty())
         }
+
+    @Test
+    fun `without an address a yes covers only AnkiQuest`() =
+        runBlocking {
+            addReviews()
+            AnkiquestDonation.campaign = null
+            assertEquals(Consent(enrolled, optedOut), agree(publish = false).current())
+            assertEquals(listOf(true to false), rows.values.map { it.server to it.campaign })
+            assertEquals(Outcome.DONATED, run())
+
+            // A later build with the address still sends it nothing.
+            serveCampaign()
+            nextMonth()
+            addReviews()
+            assertEquals(Outcome.DONATED, run())
+            assertTrue(linkRequests.isEmpty())
+        }
+
+    @Test
+    fun `without an address the campaign is withdrawn even when an answer is lost`() =
+        runBlocking {
+            addReviews()
+            AnkiquestDonation.campaign = null
+            for (lost in listOf("/retraction/campaign", "/enrollment")) {
+                rows.clear()
+                col.config.remove(AnkiquestDonation.COLLECTION_KEY)
+                val decision = assertNotNull(AnkiquestDonation.check())
+                before = { request ->
+                    if (request.path.endsWith(lost)) {
+                        if (lost == "/enrollment") answer(request)
+                        TestResponse(HTTP_UNAVAILABLE)
+                    } else {
+                        null
+                    }
+                }
+                AnkiquestDonation.agree(decision, Event.YES, false)
+                assertEquals(true, rows.values.single().campaign, lost)
+                before = { null }
+                assertTrue(AnkiquestDonation.withdrawPending())
+                assertEquals(listOf(true to false), rows.values.map { it.server to it.campaign }, lost)
+            }
+        }
+
+    @Test
+    fun `without an address no language mentions the campaign`() {
+        AnkiquestDonation.campaign = null
+        for (language in listOf("en", "de", "es", "fr", "pt")) {
+            val context = inLanguage(language)
+            val paragraphs = AnkiquestDonation.disclosure(context).split("\n\n")
+            assertEquals(3, paragraphs.size, language)
+            for (text in paragraphs + context.getString(R.string.aq_donation_setting_summary_server)) {
+                for (word in listOf("Schoreels", "RWKV", "Dropbox", "ampa", "%1")) {
+                    assertFalse(word in text, "$language: $word")
+                }
+            }
+            assertTrue("AnkiQuest" in paragraphs[0] && "AnkiQuest" in paragraphs[1] && "13" in paragraphs[2], language)
+        }
+    }
 
     @Test
     fun `a withdrawal stops one transfer`() =
@@ -783,12 +1016,118 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertTrue(campaignFiles.isEmpty())
             assertEquals(1, uploads.size, "the server still got its donation")
 
+            nextDay()
             serveCampaign(receipt = "")
             assertTrue(runCatching { run() }.isFailure)
             assertEquals(1, campaignFiles.size)
 
+            // Only the receipt may be missing, so the file waits a day before it goes out again.
             serveCampaign()
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertEquals(1, campaignFiles.size)
+            nextDay()
             assertEquals(Outcome.DONATED, run(), "the campaign is tried again, the server is not")
             assertEquals(1, uploads.size)
+        }
+
+    /** Answers the server's upload with [status]. */
+    private fun refuseUpload(status: Int) {
+        before = { if (it.method == "PUT" && it.path.count { c -> c == '/' } == 4) TestResponse(status) else null }
+    }
+
+    private fun told(): String? {
+        val manager = assertNotNull(targetContext.getSystemService<NotificationManager>())
+        val told = shadowOf(manager).getNotification(NotificationId.ANKIQUEST_DONATION_FAILED) ?: return null
+        manager.cancelAll()
+        return told.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+    }
+
+    @Test
+    fun `a donation that is too large waits a month and says so`() =
+        runBlocking {
+            setupNotificationChannels(targetContext)
+            addReviews()
+            sayYes()
+            refuseUpload(HTTP_ENTITY_TOO_LARGE)
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertEquals(targetContext.getString(R.string.aq_donation_too_large), told())
+            assertTrue(AnkiquestDonation.tooLarge(assertNotNull(AnkiquestDonation.check()), Recipient.SERVER))
+            nextDay()
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertEquals(1, uploads.size, "not sent again the next day")
+
+            // The same when only this device knows the size.
+            nextMonth()
+            val limit = AnkiquestDonation.maxBytes
+            AnkiquestDonation.maxBytes = 1
+            try {
+                assertEquals(Outcome.NOTHING_DUE, run())
+                assertEquals(targetContext.getString(R.string.aq_donation_too_large), told())
+                nextDay()
+                run()
+                assertNull(told())
+                assertEquals(1, uploads.size)
+            } finally {
+                AnkiquestDonation.maxBytes = limit
+            }
+
+            nextMonth()
+            before = { null }
+            assertEquals(Outcome.DONATED, run())
+            assertFalse(AnkiquestDonation.tooLarge(assertNotNull(AnkiquestDonation.check()), Recipient.SERVER))
+        }
+
+    @Test
+    fun `a file the server refuses waits a day, and a month after the third time`() =
+        runBlocking {
+            setupNotificationChannels(targetContext)
+            addReviews()
+            sayYes()
+            refuseUpload(HTTP_BAD_REQUEST)
+            for (day in 1..3) {
+                assertTrue(runCatching { run() }.isFailure)
+                assertEquals(Outcome.NOTHING_DUE, run())
+                assertEquals(day, uploads.size)
+                assertEquals(if (day == 3) targetContext.getString(R.string.aq_donation_paused) else null, told())
+                nextDay()
+            }
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertEquals(3, uploads.size)
+        }
+
+    @Test
+    fun `a server out of reach is tried again soon`() =
+        runBlocking {
+            addReviews()
+            sayYes()
+            refuseUpload(HTTP_UNAVAILABLE)
+            assertTrue(runCatching { run() }.isFailure)
+            before = { null }
+            assertEquals(Outcome.DONATED, run())
+        }
+
+    @Test
+    fun `an upload Android ends waits a day, and a month after the third time`() =
+        runBlocking {
+            setupNotificationChannels(targetContext)
+            addReviews()
+            sayYes()
+            for (day in 1..3) {
+                val work = launch(Dispatchers.IO, CoroutineStart.LAZY) { run() }
+                before = { request ->
+                    if (request.method == "PUT") work.cancel()
+                    null
+                }
+                work.join()
+                assertTrue(work.isCancelled)
+                before = { null }
+                assertEquals(Outcome.NOTHING_DUE, run())
+                assertEquals(day, uploads.size)
+                assertEquals(if (day == 3) targetContext.getString(R.string.aq_donation_paused) else null, told())
+                nextDay()
+            }
+            assertEquals(Outcome.NOTHING_DUE, run())
+            nextMonth()
+            assertEquals(Outcome.DONATED, run())
         }
 }
