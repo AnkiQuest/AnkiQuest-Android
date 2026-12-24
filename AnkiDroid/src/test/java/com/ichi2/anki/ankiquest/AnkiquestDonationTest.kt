@@ -4,6 +4,7 @@ package com.ichi2.anki.ankiquest
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Context
 import android.content.res.Configuration
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.content.edit
@@ -821,6 +822,30 @@ class AnkiquestDonationTest : RobolectricTest() {
                 assertTrue(fact in paragraphs[2], "$language: $fact")
             }
             assertTrue("13" in paragraphs[3], language)
+        }
+    }
+
+    private fun inLanguage(language: String): Context {
+        val configuration = Configuration(targetContext.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+        return targetContext.createConfigurationContext(configuration)
+    }
+
+    @Test
+    fun `every setting's title fits in every language`() {
+        val titles =
+            listOf(
+                R.string.aq_donation_server,
+                R.string.aq_donation_campaign,
+                R.string.aq_donation_public_setting,
+                R.string.aq_donation_id,
+                R.string.aq_donation_earlier,
+                R.string.aq_donation_page,
+            )
+        for (language in listOf("en", "de", "es", "fr", "pt")) {
+            val context = inLanguage(language)
+            for (title in titles.map(context::getString)) {
+                assertTrue(title.length <= 41, "$language: $title")
+            }
         }
     }
 

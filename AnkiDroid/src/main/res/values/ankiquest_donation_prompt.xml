@@ -39,5 +39,5 @@
     <string name="aq_donation_public_setting" maxLength="41">Publication by the campaign</string>
     <string name="aq_donation_public_yes">The campaign may publish new uploads from this device</string>
     <string name="aq_donation_public_no">The campaign may not publish new uploads from this device</string>
-    <string name="aq_donation_public_elsewhere">You allowed publication on another device. You can only change that there. Uploads from this device are not published. To stop all uploads from here, turn off the donation to Jonathan Schoreels.</string>
+    <string name="aq_donation_public_elsewhere">You allowed publication on another device. You can only change that there. Uploads from this device are not published. To stop all uploads, turn off the donation to Jonathan Schoreels. That stops it on all your devices.</string>
 </resources>
