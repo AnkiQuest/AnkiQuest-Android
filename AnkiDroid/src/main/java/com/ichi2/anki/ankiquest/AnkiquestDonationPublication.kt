@@ -15,6 +15,8 @@ import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.R
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
@@ -46,6 +48,9 @@ internal object AnkiquestDonationPublication {
     private const val COLLECTION = "collection"
     private const val WORDING = "text"
     private const val MARK = "mark"
+
+    /** The wording of a device that has not ticked, or no longer. */
+    private const val NO_TEXT = ""
 
     enum class Choice { NO, YES, ELSEWHERE }
 
@@ -110,7 +115,7 @@ internal object AnkiquestDonationPublication {
         }
         val mark = tick()?.mark?.takeIf { it.startsWith("$collection|") } ?: "$collection|${UUID.randomUUID()}"
         try {
-            write(JSONObject().put(COLLECTION, collection).put(WORDING, TEXT).put(MARK, mark))
+            write(content(collection, TEXT, mark))
         } catch (e: IOException) {
             Timber.w(e, "ankiquest could not keep the publication answer")
             clear(collection)
@@ -136,22 +141,42 @@ internal object AnkiquestDonationPublication {
     /** No from now on: first here, then for every device that syncs. */
     suspend fun clear(collection: String) {
         forget(collection)
-        withCol {
-            if (config.get<String>(MARK_KEY)?.startsWith("$collection|") == true) {
-                config.remove(MARK_KEY)
+        withContext(NonCancellable) {
+            withCol {
+                if (config.get<String>(MARK_KEY)?.startsWith("$collection|") == true) {
+                    config.remove(MARK_KEY)
+                }
             }
         }
     }
 
-    @Synchronized
-    private fun write(tick: JSONObject) = file().writeText(tick.toString())
+    private fun content(
+        collection: String,
+        text: String,
+        mark: String,
+    ) = JSONObject().put(COLLECTION, collection).put(WORDING, text).put(MARK, mark).toString()
 
+    @Synchronized
+    private fun write(tick: String) = file().writeText(tick)
+
+    /**
+     * Unticks. The file keeps this device's mark: a sync can bring it back into the collection, and
+     * then it must not pass for another device's.
+     */
     @Synchronized
     private fun forget(collection: String) {
         val file = file()
-        val other = tick()?.let { it.collection != collection } == true
-        if (!other && file.exists() && !file.delete()) {
-            file.writeText("")
+        val own = tick()
+        if (own?.collection != null && own.collection != collection || !file.exists()) {
+            return
+        }
+        try {
+            file.writeText(own?.let { content(collection, NO_TEXT, it.mark) }.orEmpty())
+        } catch (e: IOException) {
+            Timber.w(e, "ankiquest could not untick the publication answer")
+            if (!file.delete()) {
+                throw e
+            }
         }
     }
 

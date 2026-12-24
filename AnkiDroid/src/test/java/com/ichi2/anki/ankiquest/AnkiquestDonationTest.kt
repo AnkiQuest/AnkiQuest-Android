@@ -533,6 +533,24 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertEquals(listOf<String?>("no", "yes", "no", "yes"), answers)
         }
 
+    private fun assertUnticked() = assertFalse(AnkiquestDonationPublication.ticked(assertNotNull(storedId())))
+
+    @Test
+    fun `this device's own mark never locks its box`() =
+        runBlocking {
+            addReviews()
+            agree(publish = true)
+            val own = assertNotNull(mark())
+            publish(false)
+            // The app ended before the mark was removed, or a sync brings it back.
+            col.config.set(AnkiquestDonationPublication.MARK_KEY, own)
+            assertEquals(Choice.NO, choice())
+            assertFalse(AnkiquestDonationPublication.allows(assertNotNull(storedId())))
+            publish(true)
+            assertEquals(Choice.YES, choice())
+            assertEquals(own, mark())
+        }
+
     @Test
     fun `withdrawing from the campaign clears the answer`() =
         runBlocking {
@@ -541,7 +559,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             val serverOnly = assertNotNull(AnkiquestDonation.withdraw(targetContext, both, Recipient.CAMPAIGN))
             assertNull(choice(), "nothing to ask while the campaign gets nothing")
             assertNull(mark())
-            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertUnticked()
 
             val none = assertNotNull(AnkiquestDonation.withdraw(targetContext, serverOnly, Recipient.SERVER))
             assertNotNull(AnkiquestDonation.agree(none, Event.TURN_ON, false))
@@ -558,7 +576,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             before = { TestResponse(HTTP_UNAVAILABLE) }
             assertNull(AnkiquestDonation.withdraw(targetContext, both, Recipient.CAMPAIGN))
             assertNull(mark())
-            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertUnticked()
         }
 
     @Test
@@ -636,7 +654,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             publish(true)
             assertEquals(Choice.ELSEWHERE, choice(), "only the first device can change it")
             assertEquals(mark, mark())
-            assertFalse(file.exists())
+            assertUnticked()
             uploadAgain()
             assertEquals(listOf<String?>("no", "no"), answers)
 
@@ -674,7 +692,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             val decision = assertNotNull(AnkiquestDonation.check())
             before = { if (it.path.endsWith("/enrollment")) TestResponse(HTTP_UNAVAILABLE) else null }
             assertNull(AnkiquestDonation.agree(decision, Event.YES, true))
-            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertUnticked()
             assertNull(mark())
         }
 
