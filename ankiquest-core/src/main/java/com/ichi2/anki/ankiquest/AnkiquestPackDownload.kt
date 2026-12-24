@@ -30,7 +30,8 @@ sealed interface PackUpdate {
 /**
  * Downloads the companion packs of the latest Art release that are newer than the installed
  * ones. Its `packs.json` is taken over HTTPS from GitHub. Each pack must match the index's size and SHA-256 and pass the reader's checks
- * before any of them is installed.
+ * before any of them is installed. Only a library without an official companion takes one pack
+ * ahead of the others, so there is something to show soon.
  */
 internal class AnkiquestPackDownload(
     private val library: AnkiquestPackLibrary,
@@ -38,22 +39,29 @@ internal class AnkiquestPackDownload(
 ) {
     /**
      * Brings the downloaded packs up to the latest release. Throws [PackRefused] when the release breaks a
-     * rule and [IOException] when the network fails; nothing is installed then. One update runs
+     * rule and [IOException] when the network fails; nothing is installed then, but for a first
+     * pack: [shown]'s, or the index's first. One update runs
      * at a time, so a second caller waits and then finds the packs installed.
      */
     @Synchronized
-    fun update(): PackUpdate {
+    fun update(shown: String): PackUpdate {
         val bytes = fetch.get(LATEST_INDEX, MAX_INDEX)
         val index = PackIndex.parse(bytes.decodeToString())
 
-        // Only packs newer than what is installed, all checked before any is kept.
+        // Only packs newer than what is installed.
         val wanted = index.companions.filter { it.version > library.installedVersion(it.id) }
         if (wanted.isEmpty() && (library.index()?.version ?: 0) >= index.version) {
             return PackUpdate.UpToDate
         }
-        val packs = wanted.map { download(index, it) }
-        library.installDownloaded(packs, bytes)
-        return PackUpdate.Updated(packs.map { it.info.id })
+
+        // The first pack goes in with the index, which names its poses and the packs still missing.
+        val first = if (library.hasOfficial()) null else wanted.firstOrNull { it.id == shown } ?: wanted.firstOrNull()
+        first?.let { library.installDownloaded(listOf(download(index, it)), bytes) }
+
+        // The others are all checked before any is kept.
+        val rest = (wanted - listOfNotNull(first).toSet()).map { download(index, it) }
+        library.installDownloaded(rest, bytes)
+        return PackUpdate.Updated(wanted.map { it.id })
     }
 
     /** [entry]'s pack, checked against the index and the pack rules. */
