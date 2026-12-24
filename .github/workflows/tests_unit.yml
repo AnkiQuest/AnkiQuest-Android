@@ -197,7 +197,7 @@ jobs:
       - name: Fetch AnkiQuest-Server data
         if: needs.changes.outputs.code != 'false'
         shell: bash
-        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data'
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref 931ff988da3c52f4520575f0ef2258a78206f83b'
 
       - name: Set up Codecov
         id: codecov
@@ -209,6 +209,11 @@ jobs:
           # The pinned Codecov CLI's native parser does not support Python 3.15.
           python-version: '3.13'
           update-environment: false
+
+      - name: Take the unpublished shared rules
+        uses: ./.github/actions/unpublished-rules
+        with:
+          token: ${{ github.token }}
 
       - name: Configure JDK
         if: needs.changes.outputs.code != 'false'
@@ -246,7 +251,7 @@ jobs:
         id: affected_modules
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         env:
-          ORG_GRADLE_PROJECT_ciTestBase: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          ORG_GRADLE_PROJECT_ciTestBase: ""
           ORG_GRADLE_PROJECT_ciTestPrHead: ${{ github.event.pull_request.head.sha }}
         with:
           timeout_minutes: 10
