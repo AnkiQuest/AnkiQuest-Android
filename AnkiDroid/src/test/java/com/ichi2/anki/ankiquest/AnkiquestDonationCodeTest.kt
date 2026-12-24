@@ -79,13 +79,13 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
     @Before
     fun start() {
         AnkiquestDonationPrompt.exported = Export.AVAILABLE
-        AnkiquestDonation.campaign = null
         AnkiquestCapabilities.forgetMemory()
         codes.delete()
         AnkiquestDonationPublication.file().delete()
         AnkiquestDonationCodes.forgetMemory()
         AnkiquestDonationCodes.seal = Mirror
         server = AnkiquestTestServer { request -> before(request) ?: answer(request) }
+        AnkiquestDonation.campaign = server.url.toHttpUrl()
         AnkiDroidApp.sharedPrefs().edit(commit = true) { putString(AnkiquestPreferences.PREF_URL, server.url) }
     }
 
@@ -435,7 +435,7 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             AnkiquestDonation.publish(waiting, true)
             withdraw(Recipient.CAMPAIGN)
             assertNull(AnkiquestDonation.publication(check()))
-            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertFalse(AnkiquestDonationPublication.ticked(assertNotNull(AnkiquestDonation.code()).id))
             assertNull(mark())
             withdraw(Recipient.SERVER)
 
@@ -471,7 +471,7 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             agree(publish = true)
             val code = assertNotNull(AnkiquestDonation.code())
             assertTrue(AnkiquestDonation.withdrawSaved(code.id, code.code, setOf(Recipient.CAMPAIGN)))
-            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertFalse(AnkiquestDonationPublication.ticked(code.id))
             assertNull(mark())
         }
 

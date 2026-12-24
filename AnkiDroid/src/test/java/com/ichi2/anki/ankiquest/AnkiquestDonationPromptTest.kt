@@ -5,10 +5,12 @@ package com.ichi2.anki.ankiquest
 import android.content.Intent
 import android.text.Spanned
 import android.text.style.URLSpan
+import android.view.View
 import android.widget.CheckBox
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
+import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.DeckPicker
@@ -32,8 +34,10 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,6 +73,12 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
     @Before
     fun newRun() {
         AnkiquestDonationPrompt.exported = Export.MISSING
+        AnkiquestDonation.campaign = "https://campaign.example".toHttpUrl()
+    }
+
+    @After
+    fun forgetCampaign() {
+        AnkiquestDonation.campaign = null
     }
 
     private fun cases(section: String): List<JSONObject> =
@@ -411,6 +421,24 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             dialog.findViewById<TextView>(R.id.ankiquest_donation_public_scope)!!.text.toString(),
         )
         assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+
+        // A build without the campaign's address asks only about AnkiQuest.
+        AnkiquestDonation.campaign = null
+        val serverOnly = showPrompt(host)
+        assertEquals(
+            targetContext.getString(R.string.aq_donation_body_server),
+            serverOnly.findViewById<TextView>(android.R.id.message)?.text.toString(),
+        )
+        for (part in listOf(
+            R.id.ankiquest_donation_public_scope,
+            R.id.ankiquest_donation_public,
+            R.id.ankiquest_donation_public_help,
+        )) {
+            assertFalse(serverOnly.findViewById<View>(part)!!.isVisible)
+        }
+        serverOnly.dismiss()
+        advanceRobolectricLooper()
+        AnkiquestDonation.campaign = "https://campaign.example".toHttpUrl()
 
         // Yes requests both recipients. Until confirmation, nothing is saved.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()

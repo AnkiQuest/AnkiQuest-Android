@@ -14,7 +14,9 @@ import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Consent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Moment
 import io.mockk.every
 import io.mockk.mockk
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import kotlin.test.assertFalse
@@ -25,8 +27,16 @@ import kotlin.test.assertTrue
 class AnkiquestDonationScreenshotTest : ScreenshotTest() {
     private enum class TextSize { NORMAL, LARGE }
 
+    @Before
+    fun nameCampaign() {
+        AnkiquestDonation.campaign = "https://campaign.example".toHttpUrl()
+    }
+
     @After
-    fun resetFontScale() = RuntimeEnvironment.setFontScale(1f)
+    fun reset() {
+        AnkiquestDonation.campaign = null
+        RuntimeEnvironment.setFontScale(1f)
+    }
 
     @Test
     fun question() = capture(TextSize.NORMAL)

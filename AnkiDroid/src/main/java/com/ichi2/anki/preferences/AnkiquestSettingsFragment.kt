@@ -817,8 +817,11 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     ) {
         val consent = decision?.current()
         val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
+        val campaign = AnkiquestDonation.campaign != null
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible = campaign
         for ((key, recipient) in DONATION_SWITCHES) {
             val donation = requirePreference<SwitchPreferenceCompat>(key)
+            donation.isVisible = campaign || recipient == Recipient.SERVER
             if (decision == null || consent == null) {
                 donation.isEnabled = false
                 donation.isChecked = false
@@ -835,9 +838,18 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             // A withdrawal the server has not confirmed yet already counts here, and so does a yes that waits for reviews.
             val donating = { of: Recipient -> AnkiquestDonation.donating(decision, of) }
             donation.isChecked = donating(recipient)
+            // Another device can have enrolled the campaign too: then it can be withdrawn here.
+            donation.isVisible = donation.isVisible || donating(recipient)
             // Enrolling covers both recipients, so one alone cannot be turned on again.
             donation.isEnabled = donating(recipient) || Recipient.entries.none(donating)
-            donation.setSummary(AnkiDroidR.string.aq_donation_setting_summary)
+            val tooLarge = donating(recipient) && AnkiquestDonation.tooLarge(decision, recipient)
+            donation.setSummary(
+                when {
+                    tooLarge -> AnkiDroidR.string.aq_donation_too_large
+                    campaign || recipient == Recipient.CAMPAIGN -> AnkiDroidR.string.aq_donation_setting_summary
+                    else -> AnkiDroidR.string.aq_donation_setting_summary_server
+                },
+            )
             donation.setOnPreferenceChangeListener { _, enabled ->
                 if (enabled == true) {
                     askToDonate(decision)
