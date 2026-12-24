@@ -177,11 +177,17 @@ internal object AnkiquestDonation {
     /** What the server says now, or null when it cannot be verified. */
     suspend fun check(): Decision? = session()?.lookup()
 
-    /** Asks at [moment], after a fresh lookup, when the answers so far allow it. */
+    /**
+     * Asks at [moment] when the answers so far allow it. Without an ID in the collection nobody has
+     * agreed on any device, so the server is only asked about one that is there.
+     */
     suspend fun ask(
         activity: FragmentActivity,
         moment: Moment,
-    ) = AnkiquestDonationPrompt.ask(activity, moment, check())
+    ) = AnkiquestDonationPrompt.ask(activity, moment, question())
+
+    @VisibleForTesting
+    suspend fun question(): Decision? = if (campaignId() == null) session()?.undecided() else check()
 
     /** What the player agrees to, with the campaign's page as a link; [followLinks] makes it work. */
     fun disclosure(context: Context): CharSequence =

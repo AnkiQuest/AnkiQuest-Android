@@ -117,6 +117,14 @@ internal object AnkiquestDonationPrompt {
                 return Decision(account.notificationAccount, this, consent) { latest === request && activeId() == requested }
             }
 
+            /** For an ID the collection doesn't have yet: nobody can have decided about it, and no request names it. */
+            fun undecided(): Decision? {
+                val requested = activeId() ?: return null
+                val request = Any()
+                latest = request
+                return Decision(account.notificationAccount, this, Consent()) { latest === request && activeId() == requested }
+            }
+
             /** Enroll both recipients under the disclosure shown. The answer is the server's new record. */
             suspend fun enroll(): Decision? =
                 lookup { account, id ->

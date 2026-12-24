@@ -238,6 +238,22 @@ class AnkiquestDonationTest : RobolectricTest() {
     }
 
     @Test
+    fun `the question names no ID to the server before a yes`() =
+        runBlocking {
+            addReviews()
+            val question = assertNotNull(AnkiquestDonation.question())
+            assertEquals(Consent(), question.current())
+            assertTrue(server.requests.none { "donations" in it.path })
+            assertEquals(Consent(enrolled, enrolled), assertNotNull(AnkiquestDonation.agree(question, Event.YES, false)).current())
+
+            // Once there is an ID, the server knows the answer.
+            assertEquals(Consent(enrolled, enrolled), assertNotNull(AnkiquestDonation.question()).current())
+            features = emptyList()
+            AnkiquestCapabilities.forgetMemory()
+            assertNull(AnkiquestDonation.question())
+        }
+
+    @Test
     fun `nothing is asked of a server without donations`() =
         runBlocking {
             features = emptyList()
