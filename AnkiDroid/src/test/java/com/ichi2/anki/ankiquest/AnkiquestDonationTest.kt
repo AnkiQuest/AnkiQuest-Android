@@ -8,6 +8,10 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
+import androidx.work.WorkManager
 import anki.scheduler.CardAnswer.Rating
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
@@ -27,6 +31,7 @@ import com.ichi2.anki.libanki.importCollectionPackage
 import com.ichi2.anki.notifications.NotificationId
 import com.ichi2.anki.setupNotificationChannels
 import io.mockk.every
+import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import kotlinx.coroutines.runBlocking
@@ -270,6 +275,48 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertEquals(Outcome.STOPPED, run())
             assertFalse(rows.getValue(storedId()!!).server)
             assertTrue(uploads.isEmpty())
+        }
+
+    /** The one-time work [block] asks for, by its unique name. */
+    private suspend fun workOf(block: suspend () -> Unit): Map<String, OneTimeWorkRequest> {
+        val manager = mockk<WorkManager>()
+        val asked = mutableMapOf<String, OneTimeWorkRequest>()
+        mockkObject(WorkManager.Companion)
+        try {
+            every { WorkManager.getInstance(any()) } returns manager
+            every { manager.enqueueUniqueWork(any<String>(), any<ExistingWorkPolicy>(), any<OneTimeWorkRequest>()) } answers {
+                asked[firstArg()] = thirdArg()
+                mockk()
+            }
+            block()
+        } finally {
+            unmockkObject(WorkManager.Companion)
+        }
+        return asked
+    }
+
+    private fun assertWithdrawalWork(work: Map<String, OneTimeWorkRequest>) {
+        assertEquals(setOf(AnkiquestDonation.WITHDRAW_NAME), work.keys, "a waiting upload keeps its own work")
+        val spec = work.values.single().workSpec
+        assertEquals(AnkiquestWithdrawalWorker::class.java.name, spec.workerClassName)
+        assertEquals(NetworkType.CONNECTED, spec.constraints.requiredNetworkType)
+    }
+
+    @Test
+    fun `a withdrawal sent later never uploads`() =
+        runBlocking {
+            addReviews()
+            val decision = sayYes()
+            serveCampaign()
+            val answer = before
+            before = { TestResponse(HTTP_UNAVAILABLE) }
+            assertWithdrawalWork(workOf { assertNull(AnkiquestDonation.withdraw(targetContext, decision, Recipient.SERVER)) })
+            assertFalse(AnkiquestDonation.withdrawPending())
+
+            before = answer
+            assertTrue(AnkiquestDonation.withdrawPending())
+            assertFalse(rows.getValue(storedId()!!).server)
+            assertTrue(uploads.isEmpty() && linkRequests.isEmpty(), "the campaign's donation is due, but not here")
         }
 
     @Test

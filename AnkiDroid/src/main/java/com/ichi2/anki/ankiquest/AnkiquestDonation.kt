@@ -95,6 +95,9 @@ internal object AnkiquestDonation {
 
     private const val PERIODIC_NAME = "ankiquestDonation"
     private const val NOW_NAME = "ankiquestDonationNow"
+
+    @VisibleForTesting
+    const val WITHDRAW_NAME = "ankiquestDonationWithdrawal"
     private const val PREF_STOPPED = "ankiquestDonationWithdrawals"
     private const val PREF_DONATED = "ankiquestDonationSent"
     private const val PREF_LAST_REVIEW = "ankiquestDonationLastReview"
@@ -184,7 +187,7 @@ internal object AnkiquestDonation {
             if (confirmed == null) {
                 showThemedToast(context, R.string.aq_donation_setting_unverified, false)
             } else {
-                now(context, NetworkType.UNMETERED)
+                now(context)
             }
             after(confirmed)
         }
@@ -313,10 +316,13 @@ internal object AnkiquestDonation {
         }
         val confirmed = changes.withLock { send(session, collection, recipient) }
         if (confirmed == null) {
-            now(context, NetworkType.CONNECTED)
+            withdrawLater(context)
         }
         return confirmed
     }
+
+    /** Sends the withdrawals the server has not confirmed, and nothing else. Returns whether none is left. */
+    suspend fun withdrawPending(): Boolean = changes.withLock { sendWithdrawals(HomeAccount.current() ?: return true) }
 
     private suspend fun send(
         session: Session,
@@ -725,18 +731,28 @@ internal object AnkiquestDonation {
                 .enqueueUniquePeriodicWork(PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         }
 
-    /** Donates, or repeats a withdrawal, as soon as a network of [type] allows. */
-    private fun now(
+    /** Donates as soon as there is an unmetered network. */
+    private fun now(context: Context) =
+        enqueue {
+            val request =
+                OneTimeWorkRequestBuilder<AnkiquestDonationWorker>()
+                    .setConstraints(network(NetworkType.UNMETERED))
+                    .build()
+            WorkManager
+                .getInstance(context)
+                .enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.REPLACE, request)
+        }
+
+    /** Sends the withdrawals over any network. Work of its own, so it neither uploads nor replaces a waiting upload. */
+    private fun withdrawLater(
         context: Context,
-        type: NetworkType,
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE,
     ) = enqueue {
         val request =
-            OneTimeWorkRequestBuilder<AnkiquestDonationWorker>()
-                .setConstraints(network(type))
+            OneTimeWorkRequestBuilder<AnkiquestWithdrawalWorker>()
+                .setConstraints(network(NetworkType.CONNECTED))
                 .build()
-        WorkManager
-            .getInstance(context)
-            .enqueueUniqueWork(NOW_NAME, ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(WITHDRAW_NAME, policy, request)
     }
 
     private fun network(type: NetworkType) = Constraints.Builder().setRequiredNetworkType(type).build()
@@ -775,4 +791,12 @@ class AnkiquestDonationWorker(
             Timber.w(e, "ankiquest donation export refused")
             Result.failure()
         }
+}
+
+/** Repeats withdrawals until the server confirms them. */
+class AnkiquestWithdrawalWorker(
+    context: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = if (AnkiquestDonation.withdrawPending()) Result.success() else Result.retry()
 }
