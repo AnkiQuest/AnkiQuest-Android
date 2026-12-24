@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_reports_title">Report</string>
+    <string name="aq_reports_spam">Spam</string>
+    <string name="aq_reports_harassment">Harassment</string>
+    <string name="aq_reports_other">Other</string>
+    <string name="aq_reports_send">Send report</string>
+    <string name="aq_reports_sent">Report sent</string>
+    <string name="aq_reports_withdraw">Withdraw report</string>
+    <string name="aq_reports_withdrawn">Report withdrawn</string>
+    <string name="aq_reports_notice">The server stores your username. Operators see the selected item, its author and your reason. Reporting does not mute anyone. Reports are deleted 30 days after resolution or 90 days after submission, whichever comes first.</string>
+    <string name="aq_reports_error">Could not complete the report action. Try again.</string>
+    <string name="aq_reports_key" translatable="false">ankiquestReports</string>
+    <string name="aq_reports_history" maxLength="41">Your reports</string>
+    <string name="aq_reports_empty">No reports to withdraw.</string>
+    <string name="aq_reports_confirm">Withdraw this report?</string>
+    <string name="aq_reports_loading">Loading…</string>
+</resources>

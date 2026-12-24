@@ -2369,7 +2369,7 @@ open class DeckPicker :
         if (study.isEmptyRegularDeck) {
             showEmptyDeckSnackbar()
             updateUi()
-        } else {
+        } else if (!StudyCompletionUi.showWaitingReviews(this, study)) {
             StudyCompletionUi.openCongratsPage(this)
         }
     }
