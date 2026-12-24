@@ -30,18 +30,9 @@ plugins {
     id("idea")
 }
 
-repositories {
-    // Robolectric from Google's mirror of Maven Central: see settings.gradle.kts
-    maven {
-        url = uri("https://maven-central.storage-download.googleapis.com/maven2")
-        content { includeGroup("org.robolectric") }
-    }
-    google()
-    mavenCentral()
-    maven { url = uri("https://jitpack.io") }
-}
-
 keeper {
+    // Its own repository would hide the ones in settings.gradle.kts, which lists it instead
+    automaticR8RepoManagement.set(false)
     traceReferences {
         // Silence missing definitions
         arguments.set(listOf("--map-diagnostics:MissingDefinitionsDiagnostic", "error", "none"))
