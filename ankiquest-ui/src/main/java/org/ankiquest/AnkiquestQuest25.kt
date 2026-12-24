@@ -4,7 +4,7 @@ package org.ankiquest
 
 import android.appwidget.AppWidgetProvider
 
-// TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+// TODO(quest-29): remove all but the widget providers and launcher icons; quest-26 compatibility
 
 /**
  * The names quest-25 registered under the package AnkiQuest's code had then. Placed widgets, launcher

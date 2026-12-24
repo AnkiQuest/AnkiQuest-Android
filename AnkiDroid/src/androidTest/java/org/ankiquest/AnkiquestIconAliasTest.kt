@@ -90,7 +90,6 @@ class AnkiquestIconAliasTest {
     private companion object {
         const val AKI = "aki"
 
-        // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
         const val ALIAS_PACKAGE = AnkiquestQuest25.PACKAGE
         const val PREFS = "ankiquest_icon_alias_test"
 

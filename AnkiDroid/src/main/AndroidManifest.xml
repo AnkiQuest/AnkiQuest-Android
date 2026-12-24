@@ -561,8 +561,7 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
-        <!-- quest-25 placed widgets on this provider name; a renamed provider loses them. -->
-        <!-- ankiquest-packages: keep-begin. TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27 -->
+        <!-- ankiquest-packages: keep-begin. Permanent: Android deletes placed widgets when their provider name goes. -->
         <receiver
             android:name="com.ichi2.anki.ankiquest.AnkiquestWidget"
             android:label="@string/ankiquest_widget_label"
@@ -578,8 +577,7 @@
         <receiver
             android:name="org.ankiquest.AnkiquestWidgetRefreshReceiver"
             android:exported="false" />
-        <!-- quest-25 placed widgets on this provider name; a renamed provider loses them. -->
-        <!-- ankiquest-packages: keep-begin. TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27 -->
+        <!-- ankiquest-packages: keep-begin. Permanent: Android deletes placed widgets when their provider name goes. -->
         <receiver
             android:name="com.ichi2.anki.ankiquest.AnkiquestTransparentWidget"
             android:label="@string/ankiquest_widget_transparent_label"
@@ -592,8 +590,7 @@
                 android:resource="@xml/widget_provider_ankiquest_transparent" />
         </receiver>
         <!-- ankiquest-packages: keep-end -->
-        <!-- quest-25 placed widgets on this provider name; a renamed provider loses them. -->
-        <!-- ankiquest-packages: keep-begin. TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27 -->
+        <!-- ankiquest-packages: keep-begin. Permanent: Android deletes placed widgets when their provider name goes. -->
         <receiver
             android:name="com.ichi2.anki.ankiquest.AnkiquestStreakWidget"
             android:label="@string/ankiquest_streak_widget_label"
@@ -606,8 +603,7 @@
                 android:resource="@xml/widget_provider_ankiquest_streak" />
         </receiver>
         <!-- ankiquest-packages: keep-end -->
-        <!-- quest-25 placed widgets on this provider name; a renamed provider loses them. -->
-        <!-- ankiquest-packages: keep-begin. TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27 -->
+        <!-- ankiquest-packages: keep-begin. Permanent: Android deletes placed widgets when their provider name goes. -->
         <receiver
             android:name="com.ichi2.anki.ankiquest.AnkiquestClearStreakWidget"
             android:label="@string/ankiquest_streak_clear_label"
@@ -623,7 +619,7 @@
 
         <!-- quest-25's names for its receivers and activities: notifications already shown and placed
              widgets send intents to them. -->
-        <!-- ankiquest-packages: keep-begin. TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27 -->
+        <!-- ankiquest-packages: keep-begin. TODO(quest-29): remove; quest-26 compatibility, kept for quest-27 and quest-28 -->
         <receiver
             android:name="com.ichi2.anki.ankiquest.AnkiquestWidgetRefreshReceiver"
             android:exported="false" />

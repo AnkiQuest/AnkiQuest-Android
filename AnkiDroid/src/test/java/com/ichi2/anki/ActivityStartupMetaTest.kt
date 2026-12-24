@@ -40,7 +40,7 @@ class ActivityStartupMetaTest : AndroidTest {
                 // activity aliases
                 .filter { it != "com.ichi2.anki.AnkiCardContextMenuAction" }
                 .filter { it != "com.ichi2.anki.CardBrowserDeepLink" }
-                // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+                // TODO(quest-29): remove; quest-26 compatibility, kept for quest-27 and quest-28
                 .filter { !it.startsWith("${AnkiquestQuest25.PACKAGE}.") }
                 // ACRA-specific
                 .filter { it != "com.ichi2.anki.analytics.AnkiDroidCrashReportDialog" }

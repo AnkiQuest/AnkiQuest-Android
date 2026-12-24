@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+// TODO(quest-29): remove all but the widget providers and launcher icons; quest-26 compatibility
 // quest-25's receivers and workers under the names it registered: widgets placed, notifications
 // shown and work queued by quest-25 name these classes. See org.ankiquest.AnkiquestQuest25.
 

@@ -102,7 +102,7 @@ class ExternalEntryPointsUndecidedStorageTest : RobolectricTest() {
             // the widget host redraws the widgets
             "com.ichi2.widget.AddNoteWidget",
             "com.ichi2.widget.AnkiDroidWidgetSmall",
-            // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+            // TODO(quest-29): remove; quest-26 compatibility, kept for quest-27 and quest-28
             "${AnkiquestQuest25.PACKAGE}.AnkiquestWidget",
             "${AnkiquestQuest25.PACKAGE}.AnkiquestTransparentWidget",
             "${AnkiquestQuest25.PACKAGE}.AnkiquestStreakWidget",

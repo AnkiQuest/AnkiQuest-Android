@@ -16,8 +16,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// TODO(quest-28): remove once updates from quest-25 are no longer supported.
-
 /**
  * Run with -e quest25Widgets record on quest-25 after placing all four widgets.
  * Keep the test APK installed, upgrade the target in place and run with -e quest25Widgets verify.

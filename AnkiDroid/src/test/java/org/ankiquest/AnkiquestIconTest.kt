@@ -174,7 +174,6 @@ class AnkiquestIconTest : RobolectricTest() {
     @Test
     fun `the quest manifest declares every icon`() {
         val manifest = File("src/quest/AndroidManifest.xml").readText()
-        // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
         val declared =
             Regex(
                 Regex.escape(AnkiquestQuest25.PACKAGE) + "\\.(AnkiquestIcon\\w+)",

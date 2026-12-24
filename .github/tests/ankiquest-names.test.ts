@@ -21,7 +21,7 @@ const KEEP_MARKER = "ankiquest-packages: keep";
 const KEEP_BEGIN = "ankiquest-packages: keep-begin";
 const KEEP_END = "ankiquest-packages: keep-end";
 
-// TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+// TODO(quest-29): remove all but the widget providers and launcher icons; quest-26 compatibility
 // The old names that still resolve for installs updated from quest-25 (quest25-upgrade.test.ts):
 // its components, workers and notification actions, plus the poll worker's stored name and the
 // quest-24 bridge path. Nothing else may name the old package, and only the shim file may live in it.

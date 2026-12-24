@@ -71,7 +71,6 @@ internal object AnkiquestDiagnostics {
 
     private fun widgets(context: Context): String {
         val manager = getAppWidgetManager(context) ?: return "unavailable"
-        // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
         val providers =
             mapOf(
                 "streak" to AnkiquestQuest25.provider(AnkiquestStreakWidget::class.java),

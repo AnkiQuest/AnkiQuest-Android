@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+// TODO(quest-29): remove all but the widget providers and launcher icons; quest-26 compatibility
 
 /**
  * An install updated from quest-25 (492995ef88) still has widgets, notifications and queued work

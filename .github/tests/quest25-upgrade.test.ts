@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
-// quest-25 (492995ef88) registered AnkiQuest's components under the package its code had then. Placed
+// TODO(quest-29): remove all but the widget providers and launcher icons; quest-26 compatibility
+// quest-25 (492995ef88) and quest-26 (1815c50843) registered AnkiQuest's components under the package its code had then. Placed
 // widgets, launcher icons, shown notifications and queued replies name them, so every one of them
 // still resolves after the package move. AnkiquestQuest25UpgradeTest checks the same on Android.
 const assert = require("node:assert/strict");
@@ -15,7 +15,11 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 // Joined, so tools/ankiquest-packages does not rewrite the names this test is about.
 const OLD = ["com", "ichi2", "anki", "ankiquest"].join(".");
 const NEW = "org.ankiquest";
-const TAG = "quest-25";
+// The old-name releases an install can update from: the tags and the activities quest-26 had dropped.
+const RELEASES = [
+    { tag: "quest-25", retired: true },
+    { tag: "quest-26", retired: false },
+];
 const SHIMS = `AnkiDroid/src/main/java/${OLD.replaceAll(".", "/")}/AnkiquestQuest25.kt`;
 
 // Every AnkiQuest component quest-25's main and quest manifests declare, by kind.
@@ -82,14 +86,16 @@ const main = elements(read("AnkiDroid/src/main/AndroidManifest.xml"));
 const quest = elements(read("AnkiDroid/src/quest/AndroidManifest.xml"));
 const declared = (kind, name, list = main) => list.find((element) => element.kind === kind && element.name === name);
 
-test("the names match the quest-25 tag, where the checkout has it", (t) => {
+for (const { tag, retired } of RELEASES) test(`the names match the ${tag} tag`, (t) => {
     let tagged;
     try {
         tagged = ["main", "quest"].map((set) =>
-            execFileSync("git", ["show", `${TAG}:AnkiDroid/src/${set}/AndroidManifest.xml`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }),
+            execFileSync("git", ["show", `${tag}:AnkiDroid/src/${set}/AndroidManifest.xml`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }),
         );
     } catch {
-        t.skip(`${TAG} is not fetched`);
+        // CI fetches the tags; without them there it would check nothing.
+        assert.ok(!process.env.CI, `${tag} is not fetched`);
+        t.skip(`${tag} is not fetched`);
         return;
     }
     const names = (kinds) =>
@@ -99,7 +105,14 @@ test("the names match the quest-25 tag, where the checkout has it", (t) => {
             .map((element) => element.name.slice(OLD.length + 1))
             .sort();
     assert.deepEqual(names(["receiver"]), [...QUEST25.receivers].sort());
-    assert.deepEqual(names(["activity", "activity-alias"]), [...QUEST25.activities, ...QUEST25.retiredActivities, ...QUEST25.launcherAliases].sort());
+    assert.deepEqual(names(["activity", "activity-alias"]), [...QUEST25.activities, ...(retired ? QUEST25.retiredActivities : []), ...QUEST25.launcherAliases].sort());
+
+    // Every worker class is stored by name with the work it was queued for.
+    const workers = execFileSync("git", ["grep", "-hoE", "^class \\w+Worker\\(", tag, "--", `AnkiDroid/src/main/java/${OLD.replaceAll(".", "/")}`], { cwd: root, encoding: "utf8" })
+        .trim()
+        .split("\n")
+        .map((line) => line.replace(/^class (\w+)\($/, "$1"));
+    assert.deepEqual(workers.sort(), [...QUEST25.workers].sort());
 });
 
 test("quest-25's widget providers and receivers are still declared under their names", () => {

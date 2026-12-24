@@ -50,7 +50,7 @@ class ExternalEntryPointsTest : RobolectricTest() {
                 EntryPoint.Receiver("com.ichi2.anki.receiver.SdCardReceiver"),
                 EntryPoint.Receiver("com.ichi2.widget.AddNoteWidget"),
                 EntryPoint.Receiver("com.ichi2.widget.AnkiDroidWidgetSmall"),
-                // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+                // TODO(quest-29): remove; quest-26 compatibility, kept for quest-27 and quest-28
                 EntryPoint.Receiver("${AnkiquestQuest25.PACKAGE}.AnkiquestWidget"),
                 EntryPoint.Receiver("${AnkiquestQuest25.PACKAGE}.AnkiquestTransparentWidget"),
                 EntryPoint.Receiver("${AnkiquestQuest25.PACKAGE}.AnkiquestStreakWidget"),

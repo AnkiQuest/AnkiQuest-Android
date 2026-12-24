@@ -65,8 +65,7 @@ open class AnkiquestWidget : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle,
     ) {
-        // The provider is the quest-25 subclass; this class itself draws the same style.
-        // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+        // The provider is the subclass under the old name; this class itself draws the same style.
         val style = styles.first { it.provider == javaClass || it.provider.superclass == javaClass }
         redraw(context, appWidgetManager, style, appWidgetId)
     }
@@ -165,8 +164,8 @@ open class AnkiquestWidget : AppWidgetProvider() {
             @LayoutRes val lockLayout: Int,
         )
 
-        // Each style is drawn by the provider under its quest-25 name, where placed widgets live.
-        // TODO(quest-28): remove; quest-25 compatibility, kept for quest-26 and quest-27
+        // Permanent: Android deletes placed widgets when their provider name goes,
+        // so each style is drawn by the provider under its old name.
         val styles =
             listOf(
                 Style(
