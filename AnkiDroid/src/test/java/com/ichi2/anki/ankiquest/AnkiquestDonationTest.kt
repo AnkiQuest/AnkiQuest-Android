@@ -2,6 +2,7 @@
 
 package com.ichi2.anki.ankiquest
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.res.Configuration
 import android.database.sqlite.SQLiteDatabase
@@ -35,6 +36,7 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -48,6 +50,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import java.io.File
+import java.net.HttpURLConnection.HTTP_BAD_REQUEST
+import java.net.HttpURLConnection.HTTP_ENTITY_TOO_LARGE
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAVAILABLE
@@ -489,6 +493,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertEquals(Choice.YES, choice())
             serveCampaign(receipt = "")
             assertTrue(runCatching { run() }.isFailure)
+            nextDay()
             serveCampaign()
             assertEquals(Outcome.DONATED, run())
             uploadAgain()
@@ -706,6 +711,7 @@ class AnkiquestDonationTest : RobolectricTest() {
                 sayYes()
                 serveCampaign(receipt = "")
                 assertTrue(runCatching { run() }.isFailure)
+                nextDay()
                 serveCampaign()
                 assertEquals(Outcome.DONATED, run())
                 nextMonth()
@@ -721,6 +727,8 @@ class AnkiquestDonationTest : RobolectricTest() {
                 unmockkObject(AnkiquestUpdater)
             }
         }
+
+    private fun nextDay() = (TimeManager.time as MockTime).addD(1)
 
     private fun nextMonth() = (TimeManager.time as MockTime).addD(31)
 
@@ -887,12 +895,118 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertTrue(campaignFiles.isEmpty())
             assertEquals(1, uploads.size, "the server still got its donation")
 
+            nextDay()
             serveCampaign(receipt = "")
             assertTrue(runCatching { run() }.isFailure)
             assertEquals(1, campaignFiles.size)
 
+            // Only the receipt may be missing, so the file waits a day before it goes out again.
             serveCampaign()
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertEquals(1, campaignFiles.size)
+            nextDay()
             assertEquals(Outcome.DONATED, run(), "the campaign is tried again, the server is not")
             assertEquals(1, uploads.size)
+        }
+
+    /** Answers the server's upload with [status]. */
+    private fun refuseUpload(status: Int) {
+        before = { if (it.method == "PUT" && it.path.count { c -> c == '/' } == 4) TestResponse(status) else null }
+    }
+
+    private fun told(): String? {
+        val manager = assertNotNull(targetContext.getSystemService<NotificationManager>())
+        val told = shadowOf(manager).getNotification(NotificationId.ANKIQUEST_DONATION_FAILED) ?: return null
+        manager.cancelAll()
+        return told.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+    }
+
+    @Test
+    fun `a donation that is too large waits a month and says so`() =
+        runBlocking {
+            setupNotificationChannels(targetContext)
+            addReviews()
+            sayYes()
+            refuseUpload(HTTP_ENTITY_TOO_LARGE)
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertEquals(targetContext.getString(R.string.aq_donation_too_large), told())
+            assertTrue(AnkiquestDonation.tooLarge(assertNotNull(AnkiquestDonation.check()), Recipient.SERVER))
+            nextDay()
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertEquals(1, uploads.size, "not sent again the next day")
+
+            // The same when only this device knows the size.
+            nextMonth()
+            val limit = AnkiquestDonation.maxBytes
+            AnkiquestDonation.maxBytes = 1
+            try {
+                assertEquals(Outcome.NOTHING_DUE, run())
+                assertEquals(targetContext.getString(R.string.aq_donation_too_large), told())
+                nextDay()
+                run()
+                assertNull(told())
+                assertEquals(1, uploads.size)
+            } finally {
+                AnkiquestDonation.maxBytes = limit
+            }
+
+            nextMonth()
+            before = { null }
+            assertEquals(Outcome.DONATED, run())
+            assertFalse(AnkiquestDonation.tooLarge(assertNotNull(AnkiquestDonation.check()), Recipient.SERVER))
+        }
+
+    @Test
+    fun `a file the server refuses waits a day, and a month after the third time`() =
+        runBlocking {
+            setupNotificationChannels(targetContext)
+            addReviews()
+            sayYes()
+            refuseUpload(HTTP_BAD_REQUEST)
+            for (day in 1..3) {
+                assertTrue(runCatching { run() }.isFailure)
+                assertEquals(Outcome.NOTHING_DUE, run())
+                assertEquals(day, uploads.size)
+                assertEquals(if (day == 3) targetContext.getString(R.string.aq_donation_paused) else null, told())
+                nextDay()
+            }
+            assertEquals(Outcome.NOTHING_DUE, run())
+            assertEquals(3, uploads.size)
+        }
+
+    @Test
+    fun `a server out of reach is tried again soon`() =
+        runBlocking {
+            addReviews()
+            sayYes()
+            refuseUpload(HTTP_UNAVAILABLE)
+            assertTrue(runCatching { run() }.isFailure)
+            before = { null }
+            assertEquals(Outcome.DONATED, run())
+        }
+
+    @Test
+    fun `an upload Android ends waits a day, and a month after the third time`() =
+        runBlocking {
+            setupNotificationChannels(targetContext)
+            addReviews()
+            sayYes()
+            for (day in 1..3) {
+                val work = launch(Dispatchers.IO, CoroutineStart.LAZY) { run() }
+                before = { request ->
+                    if (request.method == "PUT") work.cancel()
+                    null
+                }
+                work.join()
+                assertTrue(work.isCancelled)
+                before = { null }
+                assertEquals(Outcome.NOTHING_DUE, run())
+                assertEquals(day, uploads.size)
+                assertEquals(if (day == 3) targetContext.getString(R.string.aq_donation_paused) else null, told())
+                nextDay()
+            }
+            assertEquals(Outcome.NOTHING_DUE, run())
+            nextMonth()
+            assertEquals(Outcome.DONATED, run())
         }
 }

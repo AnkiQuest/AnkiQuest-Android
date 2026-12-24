@@ -750,7 +750,8 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             donation.isChecked = donating(recipient)
             // Enrolling covers both recipients, so one alone cannot be turned on again.
             donation.isEnabled = donating(recipient) || Recipient.entries.none(donating)
-            donation.setSummary(AnkiDroidR.string.aq_donation_setting_summary)
+            val tooLarge = donating(recipient) && AnkiquestDonation.tooLarge(decision, recipient)
+            donation.setSummary(if (tooLarge) AnkiDroidR.string.aq_donation_too_large else AnkiDroidR.string.aq_donation_setting_summary)
             donation.setOnPreferenceChangeListener { _, enabled ->
                 if (enabled == true) {
                     askToDonate(decision)
