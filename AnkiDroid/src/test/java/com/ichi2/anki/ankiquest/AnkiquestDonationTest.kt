@@ -100,6 +100,7 @@ class AnkiquestDonationTest : RobolectricTest() {
         AnkiquestDonationPublication.file().delete()
         AnkiquestCapabilities.forgetMemory()
         server = AnkiquestTestServer { request -> before(request) ?: answer(request) }
+        AnkiquestDonation.campaign = server.url.toHttpUrl()
         AnkiDroidApp.sharedPrefs().edit(commit = true) {
             putString(AnkiquestPreferences.PREF_URL, server.url)
             putString(AnkiquestPreferences.PREF_USER, "cerro")
@@ -386,6 +387,8 @@ class AnkiquestDonationTest : RobolectricTest() {
         runBlocking {
             addReviews()
             sayYes()
+            // Only the server's own lookups count here.
+            AnkiquestDonation.campaign = null
             var lookups = 0
             before = { request ->
                 if (request.method == "GET" && "donations" in request.path && ++lookups == 2) {
@@ -890,9 +893,68 @@ class AnkiquestDonationTest : RobolectricTest() {
         runBlocking {
             addReviews()
             sayYes()
+            AnkiquestDonation.campaign = null
             assertEquals(Outcome.DONATED, run())
             assertTrue(linkRequests.isEmpty())
         }
+
+    @Test
+    fun `without an address a yes covers only AnkiQuest`() =
+        runBlocking {
+            addReviews()
+            AnkiquestDonation.campaign = null
+            assertEquals(Consent(enrolled, optedOut), agree(publish = false).current())
+            assertEquals(listOf(true to false), rows.values.map { it.server to it.campaign })
+            assertEquals(Outcome.DONATED, run())
+
+            // A later build with the address still sends it nothing.
+            serveCampaign()
+            nextMonth()
+            addReviews()
+            assertEquals(Outcome.DONATED, run())
+            assertTrue(linkRequests.isEmpty())
+        }
+
+    @Test
+    fun `without an address the campaign is withdrawn even when an answer is lost`() =
+        runBlocking {
+            addReviews()
+            AnkiquestDonation.campaign = null
+            for (lost in listOf("/retraction/campaign", "/enrollment")) {
+                rows.clear()
+                col.config.remove(AnkiquestDonation.COLLECTION_KEY)
+                val decision = assertNotNull(AnkiquestDonation.check())
+                before = { request ->
+                    if (request.path.endsWith(lost)) {
+                        if (lost == "/enrollment") answer(request)
+                        TestResponse(HTTP_UNAVAILABLE)
+                    } else {
+                        null
+                    }
+                }
+                AnkiquestDonation.agree(decision, Event.YES, false)
+                assertEquals(true, rows.values.single().campaign, lost)
+                before = { null }
+                assertTrue(AnkiquestDonation.withdrawPending())
+                assertEquals(listOf(true to false), rows.values.map { it.server to it.campaign }, lost)
+            }
+        }
+
+    @Test
+    fun `without an address no language mentions the campaign`() {
+        AnkiquestDonation.campaign = null
+        for (language in listOf("en", "de", "es", "fr", "pt")) {
+            val context = inLanguage(language)
+            val paragraphs = AnkiquestDonation.disclosure(context).split("\n\n")
+            assertEquals(3, paragraphs.size, language)
+            for (text in paragraphs + context.getString(R.string.aq_donation_setting_summary_server)) {
+                for (word in listOf("Schoreels", "RWKV", "Dropbox", "ampa", "%1")) {
+                    assertFalse(word in text, "$language: $word")
+                }
+            }
+            assertTrue("AnkiQuest" in paragraphs[0] && "AnkiQuest" in paragraphs[1] && "13" in paragraphs[2], language)
+        }
+    }
 
     @Test
     fun `a withdrawal stops one transfer`() =

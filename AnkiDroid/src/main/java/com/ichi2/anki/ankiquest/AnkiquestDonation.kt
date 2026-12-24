@@ -91,7 +91,8 @@ import java.util.concurrent.TimeUnit
  * device at once, before the server knows, and is sent again until the server confirms it.
  *
  * The file goes to each recipient on its own, straight from this device, under that recipient's
- * consent. The campaign gets nothing unless the build names its address ([campaign]).
+ * consent. The campaign gets nothing unless the build names its address ([campaign]). Without it the
+ * app neither mentions the campaign nor leaves it enrolled.
  */
 internal object AnkiquestDonation {
     /** The server's name for the donation API; a server without it is never asked. */
@@ -184,8 +185,13 @@ internal object AnkiquestDonation {
 
     /** What the player agrees to, with the campaign's page as a link; [followLinks] makes it work. */
     fun disclosure(context: Context): CharSequence =
-        SpannableString(context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign)))
-            .also { Linkify.addLinks(it, Linkify.WEB_URLS) }
+        SpannableString(
+            if (campaign == null) {
+                context.getString(R.string.aq_donation_body_server)
+            } else {
+                context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign))
+            },
+        ).also { Linkify.addLinks(it, Linkify.WEB_URLS) }
 
     fun followLinks(dialog: AlertDialog) {
         dialog.findViewById<TextView>(android.R.id.message)?.movementMethod = LinkMovementMethod.getInstance()
@@ -206,6 +212,9 @@ internal object AnkiquestDonation {
             } else {
                 now(context)
             }
+            if (stops(AnkiDroidApp.sharedPrefs()).isNotEmpty()) {
+                withdrawLater(context)
+            }
             after(confirmed)
         }
     }
@@ -220,6 +229,10 @@ internal object AnkiquestDonation {
         // Null unless both recipients are withdrawn, which needs a new ID.
         val agreed = restart(decision) ?: decision
         val collection = agreed.session.activeId() ?: return null
+        if (agreed.current() == Consent()) {
+            // Left by an earlier yes the server never confirmed.
+            Recipient.entries.forEach { resume(agreed.session.account, collection, it) }
+        }
         AnkiquestDonationPublication.answer(collection, publish)
         val confirmed = enroll(agreed, event)
         if (confirmed == null) {
@@ -230,7 +243,7 @@ internal object AnkiquestDonation {
 
     /** The answer about publication, or null when the campaign gets nothing under [decision]. */
     suspend fun publication(decision: Decision): AnkiquestDonationPublication.Choice? {
-        if (decision.current()?.campaign !is RecipientConsent.Enrolled || stopped(decision, Recipient.CAMPAIGN)) {
+        if (campaign == null || decision.current()?.campaign !is RecipientConsent.Enrolled || stopped(decision, Recipient.CAMPAIGN)) {
             return null
         }
         return decision.session.activeId()?.let { AnkiquestDonationPublication.choice(it) }
@@ -272,10 +285,16 @@ internal object AnkiquestDonation {
                 refreshId()
                 return null
             }
-            decision.session
-                .enroll()
-                ?.takeIf { it.current() == wanted.consent }
-                ?.also { AnkiquestDonationPublication.claim(requested) }
+            // The server always enrolls both recipients. This player only read about AnkiQuest.
+            if (campaign == null) {
+                stop(decision.session.account, requested, Recipient.CAMPAIGN)
+            }
+            val confirmed = decision.session.enroll()?.takeIf { it.current() == wanted.consent } ?: return null
+            if (campaign == null) {
+                return send(decision.session, requested, Recipient.CAMPAIGN) ?: confirmed
+            }
+            AnkiquestDonationPublication.claim(requested)
+            confirmed
         }
 
     /** The ID the donor quotes to the campaign, once the collection has one. */
@@ -729,7 +748,7 @@ internal object AnkiquestDonation {
     }
 
     /**
-     * The campaign's broker, or null: this build sends the campaign nothing.
+     * The campaign's broker, or null: this build sends the campaign nothing and says nothing about it.
      */
     @VisibleForTesting
     internal var campaign: HttpUrl? = BuildConfig.ANKIQUEST_DONATION_CAMPAIGN.toHttpUrlOrNull()

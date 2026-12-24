@@ -154,7 +154,7 @@ internal object AnkiquestDonationPublication {
         collection: String,
         text: String,
         mark: String,
-    ) = JSONObject().put(COLLECTION, collection).put(WORDING, text).put(MARK, mark).toString()
+    ) = JSONObject(mapOf(COLLECTION to collection, WORDING to text, MARK to mark)).toString()
 
     @Synchronized
     private fun write(tick: String) = file().writeText(tick)
@@ -167,7 +167,7 @@ internal object AnkiquestDonationPublication {
     private fun forget(collection: String) {
         val file = file()
         val own = tick()
-        if (own?.collection != null && own.collection != collection || !file.exists()) {
+        if (!file.exists() || (own != null && own.collection != collection)) {
             return
         }
         try {
@@ -180,7 +180,10 @@ internal object AnkiquestDonationPublication {
         }
     }
 
-    /** [message], if any, and the box with its whole explanation, in one scrolling view. */
+    /**
+     * [message], if any, and the box with its whole explanation, in one scrolling view. Without the
+     * campaign's address there is nothing to publish, so there is no box.
+     */
     @SuppressLint("InflateParams") // A dialog's content has no parent yet.
     fun question(
         context: Context,
@@ -194,6 +197,13 @@ internal object AnkiquestDonationPublication {
                 isVisible = message != null
             }
             findViewById<TextView>(R.id.ankiquest_donation_public_scope).setText(scope)
+            for (part in listOf(
+                R.id.ankiquest_donation_public_scope,
+                R.id.ankiquest_donation_public,
+                R.id.ankiquest_donation_public_help,
+            )) {
+                findViewById<View>(part).isVisible = AnkiquestDonation.campaign != null
+            }
             findViewById<CheckBox>(R.id.ankiquest_donation_public).isChecked = ticked
         }
 
