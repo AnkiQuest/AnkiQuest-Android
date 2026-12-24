@@ -358,6 +358,25 @@ class AnkiquestDonationTest : RobolectricTest() {
         }
 
     @Test
+    fun `a withdrawal the server refuses holds up only its own ID`() =
+        runBlocking {
+            addReviews()
+            val old = sayYes()
+            val oldId = assertNotNull(storedId())
+            before = { if (oldId in it.path && "/retraction/" in it.path) TestResponse(HTTP_NOT_FOUND) else null }
+            assertNull(AnkiquestDonation.withdraw(targetContext, old, Recipient.SERVER))
+            assertEquals(Outcome.FAILED, run())
+
+            // Sync brings another device's donation.
+            val synced = "7e914fb3-d4da-4a56-a549-c61c502d707f"
+            rows[synced] = Row()
+            col.config.set(AnkiquestDonation.COLLECTION_KEY, synced)
+            assertEquals(Outcome.DONATED, run())
+            assertEquals("/api/donations/cerro/$synced", uploads.single().path)
+            assertFalse(AnkiquestDonation.withdrawPending(), "the old one is still tried")
+        }
+
+    @Test
     fun `a remote withdrawal stops the upload`() =
         runBlocking {
             addReviews()

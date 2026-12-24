@@ -325,7 +325,8 @@ internal object AnkiquestDonation {
     }
 
     /** Sends the withdrawals the server has not confirmed, and nothing else. Returns whether none is left. */
-    suspend fun withdrawPending(): Boolean = changes.withLock { sendWithdrawals(HomeAccount.current() ?: return true) }
+    suspend fun withdrawPending(): Boolean =
+        changes.withLock { sendWithdrawals(HomeAccount.current()?.takeIf { it.token.isNotEmpty() } ?: return true).isEmpty() }
 
     private suspend fun send(
         session: Session,
@@ -385,16 +386,17 @@ internal object AnkiquestDonation {
 
     /**
      * Sends the withdrawals of [account] the server has not confirmed, also those made under an ID
-     * the collection had before a sync. Returns whether none is left.
+     * the collection had before a sync. Returns the IDs that still have one.
      */
-    private suspend fun sendWithdrawals(account: HomeAccount): Boolean {
+    private suspend fun sendWithdrawals(account: HomeAccount): Set<String> {
         val prefix = "${account.notificationAccount}|"
         return stops(AnkiDroidApp.sharedPrefs())
             .filter { it.startsWith(prefix) }
             .map { it.removePrefix(prefix).split('|') }
-            .map { (collection, recipient) ->
-                send(Session(account) { collection }, collection, Recipient.valueOf(recipient.uppercase())) != null
-            }.all { it }
+            .filter { (collection, recipient) ->
+                send(Session(account) { collection }, collection, Recipient.valueOf(recipient.uppercase())) == null
+            }.map { (collection) -> collection }
+            .toSet()
     }
 
     private fun sentKey(
@@ -412,7 +414,8 @@ internal object AnkiquestDonation {
             // An export left by a killed process.
             directory.deleteRecursively()
             val session = session() ?: return Outcome.NOTHING_DUE
-            if (!sendWithdrawals(session.account)) {
+            // One under another ID has its own work and must not hold up this collection.
+            if (session.activeId() in sendWithdrawals(session.account)) {
                 return Outcome.FAILED
             }
             if (withCol { config.get<String>(COLLECTION_KEY) } == null) {
