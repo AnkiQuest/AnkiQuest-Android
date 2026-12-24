@@ -280,6 +280,12 @@ jobs:
           ORG_GRADLE_PROJECT_ciTestModules: ${{ steps.affected_modules.outputs.modules }}
         run: ./gradlew :AnkiDroid:jacocoCiUnitTestReports --daemon
 
+      # AnkiQuest: Gradle also succeeds when a contract test is skipped or missing
+      - name: Check the API contract results
+        if: needs.changes.outputs.code != 'false' && (steps.affected_modules.outputs.modules == '*' || contains(steps.affected_modules.outputs.modules, ':AnkiDroid'))
+        shell: bash
+        run: python3 .github/api_contract.py check testPlayDebugUnitTest
+
       - name: Test the self-updating build
         if: needs.changes.outputs.code != 'false' && matrix.iteration == 1 && matrix.os == 'ubuntu-latest'
         run: >
