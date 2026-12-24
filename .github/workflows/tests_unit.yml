@@ -12,17 +12,16 @@ on:
         description: "Which operating systems to run tests on"
         required: true
         type: choice
-        # If you alter system names in default + options here, also alter osArray below to match
-        default: '["windows-latest", "macos-latest", "ubuntu-latest"]'
+        # If you alter system names in default + options here, also update the fixed matrix below
+        default: '["windows-latest", "ubuntu-latest"]'
         options:
-          - '["windows-latest", "macos-latest", "ubuntu-latest"]'
+          - '["windows-latest", "ubuntu-latest"]'
           - '["windows-latest"]'
-          - '["macos-latest"]'
           - '["ubuntu-latest"]'
-  # Nightly run of the full three-OS matrix
+  # Nightly run of the full matrix
   schedule:
     - cron: "42 0 * * *"
-  # PRs and the merge queue run ubuntu only, see osArray below
+  # PRs and the merge queue run Ubuntu only, see the unit matrix below
   pull_request:
   push:
     branches:
@@ -49,6 +48,7 @@ jobs:
   # AnkiDroid/src/main/assets/ankiquest/release-notes.md ships in the APK and a unit test reads it.
   # The same list is in every ankiquest_*.yml that skips documentation (.github/tests/docs-only.test.ts).
   changes:
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -74,9 +74,9 @@ jobs:
             LICENSES/**
             docs/**
 
-  # We want to generate our matrix dynamically
-  # Initial job generates the matrix as a JSON, and following job will use deserialize and use the result
+  # Only manual dispatch can choose systems or repeat runs.
   matrix_prep:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.build-matrix.outputs.result }}
@@ -87,45 +87,18 @@ jobs:
           INPUTS: ${{ toJSON(inputs) }}
         with:
           script: |
-            // by default, we will include all 3 platforms we test on
-            // "macos-latest" follows GitHub's current default macOS image, so the job keeps getting a machine
-            // as older images are retired; it is Apple Silicon
-            // if you alter this, also alter it above in the workflow_dispatch options list
-            let osArray = ["ubuntu-latest", "macos-latest", "windows-latest"]
-            
-            // by default, we will run one iteration on each selected system
-            let iterationArray = [1]
-
-            // PRs and the merge queue run on ubuntu only: upstream code is already tested on all three
-            // systems upstream, and pushes to master/ankiquest plus the nightly run keep the full matrix here
-            if (context.eventName === "pull_request" || context.eventName === "merge_group") {
-              osArray = ["ubuntu-latest"]
+            const inputs = JSON.parse(process.env.INPUTS)
+            const osArray = JSON.parse(inputs.operatingSystems)
+            const maxIterations = 85
+            const iterations = Number(inputs.iterations)
+            if (!Number.isInteger(iterations) || iterations < 1 || iterations > maxIterations) {
+              throw new Error("iterations must be a whole number from 1 to " + maxIterations)
             }
-            
-            // workflow dispatch will be a drop-down of different options
-            if (context.eventName === "workflow_dispatch") {
-              const inputs = JSON.parse(process.env.INPUTS)
-              osArray = JSON.parse(inputs['operatingSystems'])
-              console.log('inputs is: ' + JSON.stringify(inputs))
-              console.log('osArray is: ' + osArray)
-              
-              const iterationInput = inputs.iterations
-              console.log('iterations input is: ' + iterationInput)
-              // this will expand for example with input 5 => [1, 2, 3, 4, 5]
-              iterationArray = []
-              for (let i = 1; i <= iterationInput; i++) {
-                iterationArray.push(i);
-              }
-              console.log('iterationArray is: ' + iterationArray)
-            }
+            const iterationArray = Array.from({ length: iterations }, (_, i) => i + 1)
 
             let includeArray = [];
             for(const os of osArray) {
-              // we do this work to define 'name' so we don't need to update branch protection rules
-              // if the os changes, the name is used in the expanded workflow run name, which is then
-              // used as a "required check" on branch protection merge rules, this keeps it stable
-              // even if "macos-15" changes to "macos-26" in the future so we just change the list here
-              // but don't have to go into organization settings / protection rules etc etc
+              // Keep the required check name stable across runner image changes.
               includeArray.push({"os": os, "name": os.split('-')[0]});
             }
             return {
@@ -138,22 +111,30 @@ jobs:
           MATRIX: ${{ steps.build-matrix.outputs.result }}
         run: echo "$MATRIX"
 
-  # This uses the matrix generated from the matrix-prep stage
-  # it will run unit tests on whatever OS combinations are desired
+  # Normal runs have a fixed matrix and don't allocate a matrix preparation runner.
   unit:
     name: JUnit Tests (${{ matrix.name }} run ${{ matrix.iteration }})
     needs: [changes, matrix_prep]
     # Never skipped: a skipped matrix job reports under its unexpanded name, which leaves the
     # required "JUnit Tests (ubuntu run 1)" pending. Documentation-only changes skip the steps
     # instead. A failed changes job leaves the output empty, so the tests still run.
-    if: ${{ !cancelled() && needs.matrix_prep.result == 'success' }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || (needs.matrix_prep.result == 'success' && needs.matrix_prep.outputs.matrix != '')) }}
     # Reserve time outside the test step for setup, test reports and cache uploads.
-    timeout-minutes: ${{ matrix.name == 'macos' && 125 || 90 }}
+    timeout-minutes: 90
     env:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     strategy:
       fail-fast: false
-      matrix: ${{fromJson(needs.matrix_prep.outputs.matrix)}}
+      # Upstream already tests each platform. Keep Ubuntu on PRs and merge
+      # groups, and cover Windows too on master and in nightly runs. No macOS:
+      # nobody develops on it and the backend has no macOS library.
+      matrix: >-
+        ${{ fromJSON(
+          github.event_name == 'workflow_dispatch' && needs.matrix_prep.outputs.matrix
+          || ((github.event_name == 'pull_request' || github.event_name == 'merge_group')
+               && '{"os":["ubuntu-latest"],"include":[{"os":"ubuntu-latest","name":"ubuntu"}],"iteration":[1]}'
+               || '{"os":["ubuntu-latest","windows-latest"],"include":[{"os":"ubuntu-latest","name":"ubuntu"},{"os":"windows-latest","name":"windows"}],"iteration":[1]}')
+        ) }}
     runs-on: ${{ matrix.os }}
     #env:
     #  CODACY_TOKEN: ${{ secrets.CODACY_TOKEN }}
@@ -240,7 +221,7 @@ jobs:
 
       - name: Setup Gradle
         if: needs.changes.outputs.code != 'false'
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         timeout-minutes: 10
         with:
           # The gradle-cache action below caches the dependencies, one entry per job group
@@ -255,7 +236,7 @@ jobs:
           group: unit
 
       - name: Robolectric SDK cache
-        # Linux only; macOS and Windows keep the SDK jars in their Gradle cache
+        # Linux only; Windows keeps the SDK jars in their Gradle cache
         if: needs.changes.outputs.code != 'false' && runner.os == 'Linux'
         uses: ./.github/actions/robolectric-sdk-cache
 
@@ -293,12 +274,17 @@ jobs:
         # update workflows/README.md when modifying this step
       - name: Run Unit Tests
         if: needs.changes.outputs.code != 'false'
-        # Full macOS runs were still executing tests at 80 minutes (46455531089, 46279604370).
         # Windows needs about 71 minutes (44883059552).
-        timeout-minutes: ${{ matrix.name == 'macos' && 110 || 80 }}
+        timeout-minutes: 80
         env:
           ORG_GRADLE_PROJECT_ciTestModules: ${{ steps.affected_modules.outputs.modules }}
         run: ./gradlew :AnkiDroid:jacocoCiUnitTestReports --daemon
+
+      # AnkiQuest: Gradle also succeeds when a contract test is skipped or missing
+      - name: Check the API contract results
+        if: needs.changes.outputs.code != 'false' && (steps.affected_modules.outputs.modules == '*' || contains(steps.affected_modules.outputs.modules, ':AnkiDroid'))
+        shell: bash
+        run: python3 .github/api_contract.py check testPlayDebugUnitTest
 
       - name: Test the self-updating build
         if: needs.changes.outputs.code != 'false' && matrix.iteration == 1 && matrix.os == 'ubuntu-latest'

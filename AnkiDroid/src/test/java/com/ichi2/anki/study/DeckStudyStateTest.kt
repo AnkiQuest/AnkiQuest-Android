@@ -16,6 +16,19 @@ import kotlin.time.Duration.Companion.seconds
 
 class DeckStudyStateTest : JvmTest() {
     @Test
+    fun `waiting reviews do not make a deck studyable or hide ready cards`() {
+        val empty = col.currentDeckStudyState()
+        assertFalse(empty.waitingForSpacing)
+        val waiting = empty.copy(rwkvWaitingReviewCount = 3)
+        assertTrue(waiting.waitingForSpacing)
+        assertEquals(StudyAvailability.NoCardsAvailable, waiting.availability)
+        assertFalse(waiting.copy(newCardsAvailable = 1).waitingForSpacing)
+        assertFalse(waiting.copy(learningCardsAvailable = 1).waitingForSpacing)
+        assertFalse(waiting.copy(reviewCardsAvailable = 1).waitingForSpacing)
+        assertFalse(waiting.copy(rwkvWaitingReviewCount = 0).waitingForSpacing)
+    }
+
+    @Test
     fun `hidden Default retains its identity and empty regular deck state`() {
         addDeck("Other")
         assertNull(col.sched.deckDueTree().find(DEFAULT_DECK_ID))

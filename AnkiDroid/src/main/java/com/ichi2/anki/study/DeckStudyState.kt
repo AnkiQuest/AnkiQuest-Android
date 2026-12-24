@@ -24,6 +24,7 @@ data class DeckStudyState(
     val learningCardsAvailable: Int,
     val reviewCardsAvailable: Int,
     val congratulations: CongratsInfoResponse,
+    val rwkvWaitingReviewCount: Int = 0,
 ) {
     val availability: StudyAvailability
         get() =
@@ -32,6 +33,9 @@ data class DeckStudyState(
             } else {
                 StudyAvailability.NoCardsAvailable
             }
+
+    val waitingForSpacing: Boolean
+        get() = availability == StudyAvailability.NoCardsAvailable && rwkvWaitingReviewCount > 0
 
     val isEmptyRegularDeck: Boolean get() = kind == DeckKind.Regular && cardCount == 0
 
@@ -53,7 +57,7 @@ enum class StudyAvailability {
 /** Read under the collection lock so identity, contents and scheduling refer to the same deck. */
 fun Collection.currentDeckStudyState(): DeckStudyState {
     val deck = decks.current()
-    val counts = sched.counts()
+    val (counts, waiting) = sched.studyQueueCounts()
     return DeckStudyState(
         deckId = deck.id,
         kind = if (deck.isFiltered) DeckKind.Filtered else DeckKind.Regular,
@@ -62,5 +66,6 @@ fun Collection.currentDeckStudyState(): DeckStudyState {
         learningCardsAvailable = counts.lrn,
         reviewCardsAvailable = counts.rev,
         congratulations = sched.congratulationsInfo(),
+        rwkvWaitingReviewCount = waiting,
     )
 }

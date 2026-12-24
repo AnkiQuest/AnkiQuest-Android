@@ -1,6 +1,7 @@
 # Draft recipe for gitlab.com/fdroid/fdroiddata, stored there as
-# metadata/<applicationId>.yml. Not submitted: F-Droid gets the package #420
-# introduces, signed with the AnkiQuest key alone (README.md here, "Submitting").
+# metadata/<applicationId>.yml. Not submitted. The first build is provisional:
+# it must be a tagged release that downloads companion packs at run time.
+# See README.md, "Submitting", before removing the disable reason.
 # The Gradle inputs must stay those of the "F-Droid APK" step in
 # .github/workflows/publish.yml; .github/tests/fdroid.test.ts checks it.
 Categories:
@@ -26,11 +27,13 @@ Binaries: https://github.com/AnkiQuest/AnkiQuest-Android/releases/download/fdroi
 AllowedAPKSigningKeys: b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d
 
 Builds:
-  # The first release F-Droid gets; fill in its tag and the versionName in
-  # AnkiDroid/build.gradle.kts at that tag.
-  - versionName: 2.26.0alpha15
-    versionCode: 50025000
-    commit: quest-25
+  # Provisional first build. quest-25 and quest-26 still bundled pinned art;
+  # their build inputs do not match this recipe. Replace the three values
+  # and CurrentVersion/CurrentVersionCode with those of the actual release.
+  - versionName: 2.26.0alpha18
+    versionCode: 50027000
+    disable: pending release and reproduction checks
+    commit: quest-27
     subdir: AnkiDroid
     gradle:
       - full
@@ -55,6 +58,8 @@ Builds:
       - ankiquest=true
       - customName=AnkiQuest
       - ankiquestUpdates=none
+      # At submission add ankiquestRulesTag=rules-<N> using the tag recorded
+      # inside the signed APK, not the newest rules release available then.
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^quest-[0-9]+$
@@ -63,5 +68,5 @@ UpdateCheckMode: Tags ^quest-[0-9]+$
 UpdateCheckData: '|quest-([0-9]+)|AnkiDroid/build.gradle.kts|versionName = "(.*)"'
 VercodeOperation:
   - 50000000 + %c * 1000
-CurrentVersion: 2.26.0alpha15
-CurrentVersionCode: 50025000
+CurrentVersion: 2.26.0alpha18
+CurrentVersionCode: 50027000

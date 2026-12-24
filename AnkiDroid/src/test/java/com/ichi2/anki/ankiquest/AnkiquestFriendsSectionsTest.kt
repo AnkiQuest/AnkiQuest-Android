@@ -3,10 +3,15 @@
 package com.ichi2.anki.ankiquest
 
 import android.content.Intent
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.TextView
 import androidx.core.view.allViews
+import androidx.core.view.doOnAttach
 import androidx.core.view.isVisible
+import androidx.core.widget.NestedScrollView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.material.chip.Chip
 import com.ichi2.anki.RobolectricTest
@@ -25,6 +30,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.IOException
@@ -105,6 +111,35 @@ class AnkiquestFriendsSectionsTest : RobolectricTest() {
         assertNull(shadowOf(screen).nextStartedActivity)
         coVerify { AnkiquestFeed.page(identity, any(), any(), any()) }
         coVerify { AnkiquestBoards.leaderboard(identity, AnkiquestBoards.Period.WEEK) }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h320dp")
+    fun `a refresh before the first scroll keeps a leaderboard link at its heading`() {
+        val controller =
+            Robolectric
+                .buildActivity(AnkiquestFriendsActivity::class.java, AnkiquestFriendsSections.boardIntent(targetContext))
+                .create()
+        saveControllerForCleanup(controller)
+        val screen = controller.get()
+        val heading =
+            screen.window.decorView.allViews
+                .filterIsInstance<TextView>()
+                .first { it.text == screen.getString(R.string.ankiquest_dashboard_title) && it.isClickable }
+        // The link's scroll is posted when the heading is attached; the refresh runs just before it.
+        heading.doOnAttach {
+            Handler(Looper.getMainLooper()).postAtFrontOfQueue {
+                screen.findViewById<View>(AnkiDroidR.id.aq_feed_refresh).performClick()
+            }
+        }
+        controller.start().resume().visible()
+        awaitSections(screen)
+
+        val scroll = screen.findViewById<NestedScrollView>(AnkiDroidR.id.aq_feed_scroll)
+        val bounds = Rect(0, 0, heading.width, heading.height)
+        scroll.offsetDescendantRectToMyCoords(heading, bounds)
+        assertTrue(bounds.top > 0)
+        assertEquals(bounds.top, scroll.scrollY)
     }
 
     @Test

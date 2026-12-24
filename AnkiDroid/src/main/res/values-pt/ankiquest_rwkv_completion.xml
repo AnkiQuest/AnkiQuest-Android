@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ankiquest_rwkv_spacing_title">Revisões em espera (%1$d)</string>
+    <string name="ankiquest_rwkv_spacing_explanation">O RWKV dá um intervalo entre estas revisões. Nenhum cartão está disponível agora. Tente novamente mais tarde.</string>
+    <string name="ankiquest_rwkv_spacing_options">Mais opções</string>
+</resources>

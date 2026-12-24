@@ -36,11 +36,13 @@ import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 
 internal class LeaderboardSection(
     activity: AppCompatActivity,
+    scroll: FriendsScroll,
     saved: Bundle?,
     initial: AnkiquestFriendsSections.Destination?,
     launchPeriod: String?,
 ) : FriendsSection(
         activity,
+        scroll,
         AnkiquestFriendsSections.Destination.LEADERBOARD,
         R.string.ankiquest_dashboard_title,
         R.string.aq_board_loading,
@@ -49,7 +51,7 @@ internal class LeaderboardSection(
         saved,
         initial,
     ) {
-    private enum class Scope { FRIENDS, GROUP, GLOBAL }
+    private enum class Scope { FRIENDS, GROUP, GLOBAL, KNOWN }
 
     private enum class Refresh { CACHED, FRESH }
 
@@ -84,6 +86,8 @@ internal class LeaderboardSection(
 
         data object Global : Selection
 
+        data object Known : Selection
+
         data class Group(
             val id: Long?,
         ) : Selection
@@ -100,8 +104,10 @@ internal class LeaderboardSection(
             when (selection) {
                 Selection.Friends -> Scope.FRIENDS
                 Selection.Global -> Scope.GLOBAL
+                Selection.Known -> Scope.KNOWN
                 is Selection.Group -> Scope.GROUP
             }
+    private val isRanked get() = scope == Scope.GLOBAL || scope == Scope.KNOWN
     private var rows: AnkiquestBoards.Leaderboard? = null
     private var weekEnds: Long? = null
     private var loading = false
@@ -121,6 +127,7 @@ internal class LeaderboardSection(
         selection =
             when (saved?.getString(STATE_SCOPE)) {
                 Scope.GLOBAL.name -> Selection.Global
+                Scope.KNOWN.name -> Selection.Known
                 Scope.GROUP.name -> Selection.Group(saved.getLong(STATE_GROUP).takeIf { it > 0 })
                 else -> Selection.Friends
             }
@@ -196,10 +203,15 @@ internal class LeaderboardSection(
                 var groupDenied = false
                 val problem =
                     boardAttempt {
+                        if (scope == Scope.KNOWN && !AnkiquestBoards.hasKnown(current)) {
+                            selection = Selection.Friends
+                            rows = null
+                        }
                         val source =
                             when (scope) {
                                 Scope.FRIENDS -> AnkiquestBoards.Source.Friends
                                 Scope.GLOBAL -> AnkiquestBoards.Source.Global
+                                Scope.KNOWN -> AnkiquestBoards.Source.Known
                                 Scope.GROUP -> {
                                     val chosen = availableGroups.firstOrNull { it.id == group }
                                     if (chosen == null) {
@@ -243,7 +255,7 @@ internal class LeaderboardSection(
                     }
                 loading = false
                 render()
-                if (scope == Scope.GLOBAL && (hides == Hides.Unknown || refresh == Refresh.FRESH)) {
+                if (isRanked && (hides == Hides.Unknown || refresh == Refresh.FRESH)) {
                     loadHidden(current)
                 }
                 if (problem == null) loadPictures(current)
@@ -292,7 +304,7 @@ internal class LeaderboardSection(
         }
 
     private fun hideOwner(current: HomeAccount): Boolean =
-        scope == Scope.GLOBAL && content.isShown && AnkiquestPostStudyPrompts.resumed(activity) &&
+        isRanked && content.isShown && AnkiquestPostStudyPrompts.resumed(activity) &&
             account?.scope == current.scope && HomeAccount.current()?.scope == current.scope
 
     /** Save once, then reload the selected period so the server keeps ownership of rank gaps. */
@@ -344,7 +356,7 @@ internal class LeaderboardSection(
                     return@launch
                 }
                 hides = next
-                if (scope == Scope.GLOBAL) {
+                if (isRanked) {
                     rows = null
                     load()
                 } else {
@@ -395,7 +407,7 @@ internal class LeaderboardSection(
     }
 
     private fun render() {
-        val position = scroll.scrollY
+        val position = scroll.position
         content.removeAllViews()
         progress.isVisible = loading && content.isVisible
         status?.let { line ->
@@ -445,7 +457,7 @@ internal class LeaderboardSection(
                 render()
             }
         }
-        if (scope == Scope.GLOBAL) {
+        if (isRanked) {
             hiddenControls(current)
         }
         views.section(content, getString(R.string.aq_board_xp_in, getString(periodPhrase(period))))
@@ -466,7 +478,7 @@ internal class LeaderboardSection(
                 if (!loading) empty(lock.text)
             }
             board.isEmpty() -> if (!loading) empty(R.string.aq_board_empty)
-            board.all { it.xp == 0L } && scope != Scope.GLOBAL -> if (!loading) empty(R.string.aq_board_no_xp)
+            board.all { it.xp == 0L } && !isRanked -> if (!loading) empty(R.string.aq_board_no_xp)
             else -> {
                 standing(current, board)
                 board.forEachIndexed { index, row -> row(row.rank ?: (index + 1), row, row.user == current.user, board.first().xp) }
@@ -480,7 +492,7 @@ internal class LeaderboardSection(
         views.button(content, getString(R.string.aq_calendar_title)) {
             startActivity(AnkiquestHost.current.intent(this, AnkiquestScreen.Calendar))
         }
-        scroll.post { scroll.scrollTo(0, position) }
+        scroll.restore(position)
     }
 
     private fun hiddenControls(current: HomeAccount) {
@@ -538,7 +550,7 @@ internal class LeaderboardSection(
         }
     }
 
-    /** All three scopes stay visible at large text sizes instead of hiding the active choice offscreen. */
+    /** All scopes stay visible at large text sizes instead of hiding the active choice offscreen. */
     private fun scopeChoices() {
         val choices = ChipGroup(this).apply { isSingleSelection = true }
         val labels =
@@ -546,8 +558,12 @@ internal class LeaderboardSection(
                 Scope.FRIENDS to R.string.ankiquest_nav_friends,
                 Scope.GROUP to R.string.aq_board_scope_group,
                 Scope.GLOBAL to R.string.ankiquest_widget_who_global,
+                Scope.KNOWN to R.string.aq_board_known,
             )
         for ((choice, label) in labels) {
+            if (choice == Scope.KNOWN && account?.let { AnkiquestBoards.hasKnown(it) } != true) {
+                continue
+            }
             choices.addView(
                 Chip(this).apply {
                     text = getString(label)
@@ -568,6 +584,7 @@ internal class LeaderboardSection(
                                 when (choice) {
                                     Scope.FRIENDS -> Selection.Friends
                                     Scope.GLOBAL -> Selection.Global
+                                    Scope.KNOWN -> Selection.Known
                                     Scope.GROUP -> Selection.Group(availableGroups.firstOrNull()?.id)
                                 }
                             rows = null
@@ -625,7 +642,7 @@ internal class LeaderboardSection(
     ) {
         // Large text needs the full card width for study status and XP.
         // A private action needs its own width instead of squeezing the player's name and streak.
-        val hiding = scope == Scope.GLOBAL && !mine && !row.hasToday && hiddenReady() != null
+        val hiding = isRanked && !mine && !row.hasToday && hiddenReady() != null
         val stacked = resources.configuration.fontScale >= STACKED_TEXT_SCALE || hiding
         val panel = views.card(content, tinted = mine, horizontal = !stacked)
         val identity =

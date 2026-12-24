@@ -22,6 +22,7 @@ import com.ichi2.anki.ankiquest.SharedPack
 import com.ichi2.utils.openInputStreamSafe
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -32,7 +33,7 @@ import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
  * AnkiQuest-Art release, "Import companion" adds a pack the player picks, and "Show a companion to
  * friends" uploads an imported one (AnkiQuest-Server docs/companion-packs.md). Create it while
  * [fragment] is being created, since it registers for the file picker's result. [changed] runs
- * after a download or import, so the screen shows the companions now installed.
+ * whenever the installed packs change, a background download included.
  */
 internal class AnkiquestPackSettings(
     private val fragment: SettingsFragment,
@@ -64,6 +65,12 @@ internal class AnkiquestPackSettings(
         }
         showInstalled()
         showShared()
+        fragment.lifecycleScope.launch {
+            AnkiquestPacks.changes.drop(1).collect {
+                showInstalled()
+                changed()
+            }
+        }
     }
 
     private fun shareEntry() = fragment.requirePreference<Preference>(R.string.ankiquest_packs_share_key)
@@ -196,7 +203,6 @@ internal class AnkiquestPackSettings(
                 }
             if (fragment.isAdded) {
                 showInstalled()
-                changed()
                 tell(message)
             }
         }
@@ -226,7 +232,6 @@ internal class AnkiquestPackSettings(
                 }
             if (fragment.isAdded) {
                 showInstalled()
-                changed()
                 tell(message)
             }
         }

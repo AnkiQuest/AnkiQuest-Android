@@ -2,9 +2,10 @@
 
 package com.ichi2.anki.ankiquest
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.updateAndGet
 import timber.log.Timber
 import java.io.InputStream
-import java.util.concurrent.atomic.AtomicLong
 
 /** Where an installed pack came from (docs/packs.md, "Where packs come from"). */
 enum class PackOrigin {
@@ -42,7 +43,7 @@ class AnkiquestPackLibrary internal constructor(
     private val imported: PackFolder,
 ) {
     /** How often the installed packs changed; numbers the copies read since, see [InstalledPack.key]. */
-    private var copy = copies.incrementAndGet()
+    private var copy = changes.updateAndGet { it + 1 }
 
     /** What the folders held when last read; null until read or after a change. */
     private var snapshot: Snapshot? = null
@@ -76,6 +77,16 @@ class AnkiquestPackLibrary internal constructor(
                     .orEmpty()
                     .map { it.id }
         }
+
+    /** Whether any official companion is installed. */
+    internal fun hasOfficial(): Boolean = read().official.isNotEmpty()
+
+    /** Whether every companion of the installed index has its pack; false until a first download is finished. */
+    fun complete(): Boolean {
+        val snapshot = read()
+        val installed = snapshot.official.map { it.info.id }
+        return snapshot.index != null && snapshot.index.companions.all { it.id in installed }
+    }
 
     /** The version of the official pack installed for [id], or 0. */
     internal fun installedVersion(id: String): Int =
@@ -146,7 +157,7 @@ class AnkiquestPackLibrary internal constructor(
     @Synchronized
     internal fun changed() {
         snapshot = null
-        copy = copies.incrementAndGet()
+        copy = changes.updateAndGet { it + 1 }
     }
 
     @Synchronized
@@ -205,7 +216,8 @@ class AnkiquestPackLibrary internal constructor(
             }
         }
 
-    private companion object {
-        val copies = AtomicLong()
+    internal companion object {
+        /** Counts every change to the installed packs, over all libraries. */
+        val changes = MutableStateFlow(0L)
     }
 }

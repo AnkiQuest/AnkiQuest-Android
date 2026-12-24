@@ -11,7 +11,6 @@ import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.webkit.WebViewCompat
 import com.ichi2.anki.analytics.AnkiDroidCrashReportDialog
-import com.ichi2.anki.analytics.AnkiDroidUsageAnalytics
 import com.ichi2.anki.ankiquest.AnkiquestCrashAdministrator
 import com.ichi2.anki.ankiquest.AnkiquestCrashReports
 import com.ichi2.anki.ankiquest.AnkiquestPreferences
@@ -341,7 +340,6 @@ private object AcraCrashReporter : CrashReporter {
         deleteLimiterData(ctx)
         AnkiquestCrashAdministrator.forget(ctx)
         // We also need to re-chain our UncaughtExceptionHandlers
-        AnkiDroidUsageAnalytics.reinitialize(ctx.applicationContext)
         ThrowableFilterService.reInitialize()
     }
 

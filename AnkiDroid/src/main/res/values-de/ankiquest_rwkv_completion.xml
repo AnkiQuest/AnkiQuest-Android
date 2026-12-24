@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ankiquest_rwkv_spacing_title">Wartende Wiederholungen (%1$d)</string>
+    <string name="ankiquest_rwkv_spacing_explanation">RWKV verteilt diese Wiederholungen zeitlich. Im Moment ist keine Karte fällig. Versuche es später erneut.</string>
+    <string name="ankiquest_rwkv_spacing_options">Weitere Optionen</string>
+</resources>
