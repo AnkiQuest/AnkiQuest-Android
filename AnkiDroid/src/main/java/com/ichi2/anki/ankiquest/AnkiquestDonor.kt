@@ -19,6 +19,7 @@ import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -172,6 +173,8 @@ internal object AnkiquestDonationCodes {
             unreadable(e)
         } catch (e: GeneralSecurityException) {
             unreadable(e)
+        } catch (e: ProviderException) {
+            unreadable(e)
         } catch (e: JSONException) {
             unreadable(e)
         }
@@ -202,6 +205,10 @@ internal object AnkiquestDonationCodes {
             unreadable(e)
             false
         } catch (e: GeneralSecurityException) {
+            unreadable(e)
+            false
+        } catch (e: ProviderException) {
+            // The Keystore's own failures are unchecked.
             unreadable(e)
             false
         }

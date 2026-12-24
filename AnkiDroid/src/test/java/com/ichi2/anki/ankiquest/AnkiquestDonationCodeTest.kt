@@ -28,6 +28,7 @@ import com.ichi2.testutils.BackupManagerTestUtilities
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import java.security.ProviderException
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
@@ -466,6 +467,23 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             AnkiquestAccountSettings.signOutHere(assertNotNull(HomeAccount.current()))
             assertEquals(1, signOuts.size)
             assertFalse(left.exists())
+        }
+
+    @Test
+    fun `a failing Keystore stops the donation, not the app`(): Unit =
+        runBlocking {
+            addReviews()
+            AnkiquestDonationCodes.seal =
+                object : AnkiquestDonationCodes.Seal {
+                    override fun seal(plain: ByteArray) = throw ProviderException("Keystore")
+
+                    override fun open(sealed: ByteArray) = throw ProviderException("Keystore")
+                }
+            assertNull(sayYes())
+            assertTrue(enrollments.isEmpty())
+            codes.writeBytes(byteArrayOf(1))
+            restart()
+            assertNull(AnkiquestDonation.code())
         }
 
     @Test
