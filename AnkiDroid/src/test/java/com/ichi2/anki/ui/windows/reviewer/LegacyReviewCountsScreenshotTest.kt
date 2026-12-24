@@ -54,6 +54,10 @@ class LegacyReviewCountsScreenshotTest : ScreenshotTest() {
         assertEquals(review.text.length, layout.getLineEnd(layout.lineCount - 1))
         for (line in 0 until layout.lineCount) {
             assertEquals(0, layout.getEllipsisCount(line))
+            if (line > 0) {
+                val start = layout.getLineStart(line)
+                assertTrue(review.text[start - 1].isWhitespace(), "line $line starts inside a word of '${review.text}'")
+            }
         }
     }
 }
