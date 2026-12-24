@@ -35,6 +35,7 @@ import com.ichi2.anki.ankiquest.AnkiquestDeckSharing.Mode
 import com.ichi2.anki.ankiquest.AnkiquestDeckSharing.Setting
 import com.ichi2.anki.ankiquest.AnkiquestDonation
 import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt
+import com.ichi2.anki.ankiquest.AnkiquestDonationPublication.Choice
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule
 import com.ichi2.anki.ankiquest.AnkiquestNotifier
 import com.ichi2.anki.ankiquest.AnkiquestOptimizeReminder
@@ -503,6 +504,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
         consent: AnkiquestDonationRule.Consent,
         campaignId: String? = null,
         earlierIds: List<String> = emptyList(),
+        publication: Choice? = null,
         test: (AnkiquestDonationPrompt.Decision) -> Unit,
     ) {
         val decision = mockk<AnkiquestDonationPrompt.Decision> { every { current() } returns consent }
@@ -513,7 +515,9 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             coEvery { AnkiquestDonation.withdraw(any(), any(), any()) } returns decision
             coEvery { AnkiquestDonation.campaignId() } returns campaignId
             coEvery { AnkiquestDonation.earlierIds() } returns earlierIds
-            justRun { AnkiquestDonation.accept(any(), any(), any(), any()) }
+            justRun { AnkiquestDonation.accept(any(), any(), any(), any(), any()) }
+            coEvery { AnkiquestDonation.publication(any()) } returns publication
+            coJustRun { AnkiquestDonation.publish(any(), any()) }
             coJustRun { AnkiquestDonation.ask(any(), any()) }
             test(decision)
         } finally {
@@ -644,11 +648,66 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
                 AnkiquestDonation.disclosure(targetContext).toString(),
                 dialog.findViewById<TextView>(android.R.id.message)!!.text.toString(),
             )
-            coVerify(exactly = 0) { AnkiquestDonation.accept(any(), any(), any(), any()) }
+            assertFalse(dialog.findViewById<CheckBox>(AnkiDroidR.id.ankiquest_donation_public)!!.isChecked)
+            coVerify(exactly = 0) { AnkiquestDonation.accept(any(), any(), any(), any(), any()) }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
-            coVerify(exactly = 1) { AnkiquestDonation.accept(any(), decision, AnkiquestDonationRule.Event.TURN_ON, any()) }
+            coVerify(exactly = 1) { AnkiquestDonation.accept(any(), decision, AnkiquestDonationRule.Event.TURN_ON, false, any()) }
+
+            donation.performClick()
+            val again = ShadowDialog.getLatestDialog() as AlertDialog
+            again.findViewById<CheckBox>(AnkiDroidR.id.ankiquest_donation_public)!!.performClick()
+            again.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            coVerify(exactly = 1) { AnkiquestDonation.accept(any(), decision, AnkiquestDonationRule.Event.TURN_ON, true, any()) }
         }
+
+    @Test
+    fun `the answer about publication shows its whole text and changes both ways`() {
+        for ((choice, summary) in listOf(
+            Choice.NO to AnkiDroidR.string.aq_donation_public_no,
+            Choice.YES to AnkiDroidR.string.aq_donation_public_yes,
+        )) {
+            withDonation(AnkiquestDonationRule.Consent(donating, donating), publication = choice) { decision ->
+                val setting = open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_public_key)
+                assertTrue(setting.isVisible && setting.isEnabled)
+                assertEquals(targetContext.getString(summary), setting.summary)
+
+                setting.performClick()
+                val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+                val box = dialog.findViewById<CheckBox>(AnkiDroidR.id.ankiquest_donation_public)!!
+                assertEquals(choice == Choice.YES, box.isChecked)
+                assertEquals(
+                    targetContext.getString(AnkiDroidR.string.aq_donation_public_help),
+                    dialog.findViewById<TextView>(AnkiDroidR.id.ankiquest_donation_public_help)!!.text.toString(),
+                )
+                box.performClick()
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                coVerify(exactly = 0) { AnkiquestDonation.publish(any(), any()) }
+
+                setting.performClick()
+                val second = ShadowDialog.getLatestDialog() as AlertDialog
+                second.findViewById<CheckBox>(AnkiDroidR.id.ankiquest_donation_public)!!.performClick()
+                second.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                coVerify(exactly = 1) { AnkiquestDonation.publish(decision, choice == Choice.NO) }
+            }
+        }
+    }
+
+    @Test
+    fun `publication cannot be changed on a second device or without a donation`() {
+        withDonation(AnkiquestDonationRule.Consent(donating, donating), publication = Choice.ELSEWHERE) {
+            val setting = open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_public_key)
+            assertTrue(setting.isVisible)
+            assertFalse(setting.isEnabled)
+            assertEquals(targetContext.getString(AnkiDroidR.string.aq_donation_public_elsewhere), setting.summary)
+        }
+        withDonation(AnkiquestDonationRule.Consent()) {
+            assertFalse(open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_public_key).isVisible)
+        }
+    }
 
     @Test
     fun `old consent on the device cannot enable either switch or retract anything`() {

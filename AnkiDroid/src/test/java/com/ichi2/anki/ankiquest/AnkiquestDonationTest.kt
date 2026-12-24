@@ -11,8 +11,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import anki.scheduler.CardAnswer.Rating
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
+import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestDonation.Outcome
+import com.ichi2.anki.ankiquest.AnkiquestDonationPublication.Choice
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Consent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Event
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Export
@@ -50,14 +52,16 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The campaign logs which app and [version] sent a file, and may not publish it. */
+/** The campaign logs which app and [version] sent a file, and the answer [sharing] with the wording it was given under. */
 internal fun assertCampaignHeaders(
     ask: TestRequest,
     version: String,
+    sharing: String = "no",
 ) {
     assertEquals(listOf("ankiquest-android"), ask.headers["X-Campaign-Client"])
     assertEquals(listOf(version), ask.headers["X-Campaign-Client-Version"])
-    assertEquals(listOf("no"), ask.headers["X-Campaign-Public-Sharing"])
+    assertEquals(listOf(sharing), ask.headers["X-Campaign-Public-Sharing"])
+    assertEquals(listOf("dx-consent-v4"), ask.headers["X-Campaign-Consent-Text"])
 }
 
 /** Consent, withdrawal and upload against a server that keeps the records docs/mobile-api.md describes. */
@@ -80,6 +84,7 @@ class AnkiquestDonationTest : RobolectricTest() {
     @Before
     fun startServer() {
         AnkiquestDonationPrompt.exported = Export.AVAILABLE
+        AnkiquestDonationPublication.file().delete()
         AnkiquestCapabilities.forgetMemory()
         server = AnkiquestTestServer { request -> before(request) ?: answer(request) }
         AnkiDroidApp.sharedPrefs().edit(commit = true) {
@@ -350,8 +355,241 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertEquals(Outcome.DONATED, run())
             assertEquals(2, campaignFiles.size)
             assertEquals(List(2) { listOf("no") }, linkRequests.map { it.headers["X-Campaign-Public-Sharing"] })
-            // It would name a publication wording, and the app shows none.
-            assertTrue(linkRequests.none { it.headers.containsKey("X-Campaign-Consent-Text") })
+            assertEquals(List(2) { listOf("dx-consent-v4") }, linkRequests.map { it.headers["X-Campaign-Consent-Text"] })
+        }
+
+    private suspend fun agree(publish: Boolean) =
+        assertNotNull(AnkiquestDonation.agree(assertNotNull(AnkiquestDonation.check()), Event.YES, publish))
+
+    private suspend fun choice() = AnkiquestDonation.publication(assertNotNull(AnkiquestDonation.check()))
+
+    private suspend fun publish(allowed: Boolean) = AnkiquestDonation.publish(assertNotNull(AnkiquestDonation.check()), allowed)
+
+    private fun mark(): String? = col.config.get<String>(AnkiquestDonationPublication.MARK_KEY)
+
+    /** The answers the campaign got so far, oldest first. */
+    private val answers get() = linkRequests.map { it.headers["X-Campaign-Public-Sharing"]?.single() }
+
+    /** One more monthly upload. */
+    private suspend fun uploadAgain() {
+        nextMonth()
+        addReviews()
+        assertEquals(Outcome.DONATED, run())
+    }
+
+    @Test
+    fun `a ticked box allows the first, the repeated and the monthly upload`() =
+        runBlocking {
+            addReviews()
+            agree(publish = true)
+            assertEquals(Choice.YES, choice())
+            serveCampaign(receipt = "")
+            assertTrue(runCatching { run() }.isFailure)
+            serveCampaign()
+            assertEquals(Outcome.DONATED, run())
+            uploadAgain()
+            assertEquals(3, linkRequests.size)
+            linkRequests.forEach { assertCampaignHeaders(it, BuildConfig.VERSION_NAME, "yes") }
+            val names = campaignFiles.flatMap { it.headers.keys }
+            assertTrue(names.none { it.startsWith("X-Campaign", ignoreCase = true) }, "the answer is for the campaign, not its storage")
+        }
+
+    @Test
+    fun `an empty box donates all the same`() =
+        runBlocking {
+            addReviews()
+            agree(publish = false)
+            serveCampaign()
+            assertEquals(Outcome.DONATED, run())
+            assertEquals(Choice.NO, choice())
+            assertNull(mark())
+            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertEquals(listOf<String?>("no"), answers)
+        }
+
+    @Test
+    fun `the answer can change both ways, for later uploads`() =
+        runBlocking {
+            addReviews()
+            agree(publish = false)
+            serveCampaign()
+            run()
+            publish(true)
+            uploadAgain()
+            publish(false)
+            assertNull(mark(), "another device may be chosen now")
+            uploadAgain()
+            publish(true)
+            uploadAgain()
+            assertEquals(listOf<String?>("no", "yes", "no", "yes"), answers)
+        }
+
+    @Test
+    fun `withdrawing from the campaign clears the answer`() =
+        runBlocking {
+            addReviews()
+            val both = agree(publish = true)
+            val serverOnly = assertNotNull(AnkiquestDonation.withdraw(targetContext, both, Recipient.CAMPAIGN))
+            assertNull(choice(), "nothing to ask while the campaign gets nothing")
+            assertNull(mark())
+            assertFalse(AnkiquestDonationPublication.file().exists())
+
+            val none = assertNotNull(AnkiquestDonation.withdraw(targetContext, serverOnly, Recipient.SERVER))
+            assertNotNull(AnkiquestDonation.agree(none, Event.TURN_ON, false))
+            serveCampaign()
+            assertEquals(Outcome.DONATED, run())
+            assertEquals(listOf<String?>("no"), answers)
+        }
+
+    @Test
+    fun `an offline withdrawal clears the answer at once`() =
+        runBlocking {
+            addReviews()
+            val both = agree(publish = true)
+            before = { TestResponse(HTTP_UNAVAILABLE) }
+            assertNull(AnkiquestDonation.withdraw(targetContext, both, Recipient.CAMPAIGN))
+            assertNull(mark())
+            assertFalse(AnkiquestDonationPublication.file().exists())
+        }
+
+    @Test
+    fun `withdrawing only from the server keeps the answer about the campaign's copy`() =
+        runBlocking {
+            addReviews()
+            val both = agree(publish = true)
+            AnkiquestDonation.withdraw(targetContext, both, Recipient.SERVER)
+            serveCampaign()
+            run()
+            assertEquals(listOf<String?>("yes"), answers)
+        }
+
+    @Test
+    fun `a missing, unreadable, older or foreign answer is a no`() =
+        runBlocking {
+            addReviews()
+            agree(publish = true)
+            serveCampaign()
+            val file = AnkiquestDonationPublication.file()
+            val stored = JSONObject(file.readText())
+            val bad =
+                listOf(
+                    null,
+                    "",
+                    "{",
+                    "true",
+                    "{}",
+                    JSONObject(stored.toString()).put("text", "dx-consent-v3").toString(),
+                    JSONObject(stored.toString()).put("text", true).toString(),
+                    JSONObject(stored.toString()).put("mark", "another").toString(),
+                    JSONObject(stored.toString()).put("collection", "7e914fb3-d4da-4a56-a549-c61c502d707f").toString(),
+                )
+            for ((index, text) in bad.withIndex()) {
+                if (text == null) file.delete() else file.writeText(text)
+                assertNotEquals(Choice.YES, choice(), text)
+                if (index == 0) run() else uploadAgain()
+                assertEquals("no", answers.last(), text)
+            }
+            assertEquals(bad.size, answers.size)
+
+            file.writeText(stored.toString())
+            val key = AnkiquestDonationPublication.MARK_KEY
+            val marks =
+                mapOf<String, () -> Unit>(
+                    "none" to { col.config.remove(key) },
+                    "null" to { col.config.set(key, JSONObject.NULL) },
+                    "an object" to { col.config.set(key, JSONObject().put("collection", storedId())) },
+                    "a boolean" to { col.config.set(key, true) },
+                    "empty" to { col.config.set(key, "") },
+                    "another" to { col.config.set(key, "another") },
+                )
+            for ((mark, store) in marks) {
+                store()
+                assertEquals(Choice.NO, choice(), mark)
+                uploadAgain()
+                assertEquals("no", answers.last(), mark)
+            }
+        }
+
+    @Test
+    fun `a second device never repeats or replaces the yes of the first`() =
+        runBlocking {
+            addReviews()
+            agree(publish = true)
+            serveCampaign()
+            val file = AnkiquestDonationPublication.file()
+            val first = file.readText()
+            val mark = assertNotNull(mark())
+
+            // The second device has the synced collection and nothing else.
+            file.delete()
+            assertEquals(Choice.ELSEWHERE, choice())
+            run()
+            publish(true)
+            assertEquals(Choice.ELSEWHERE, choice(), "only the first device can change it")
+            assertEquals(mark, mark())
+            assertFalse(file.exists())
+            uploadAgain()
+            assertEquals(listOf<String?>("no", "no"), answers)
+
+            // Taken back on the first device: nobody says yes any more.
+            file.writeText(first)
+            publish(false)
+            file.delete()
+            assertEquals(Choice.NO, choice())
+            uploadAgain()
+            assertEquals("no", answers.last())
+        }
+
+    @Test
+    fun `a withdrawal on the second device ends the first device's yes`() =
+        runBlocking {
+            addReviews()
+            val both = agree(publish = true)
+            serveCampaign()
+            val file = AnkiquestDonationPublication.file()
+            val first = file.readText()
+            file.delete()
+            AnkiquestDonation.withdraw(targetContext, both, Recipient.CAMPAIGN)
+
+            file.writeText(first)
+            assertNull(choice())
+            assertFalse(AnkiquestDonationPublication.allows(assertNotNull(storedId())))
+            run()
+            assertTrue(linkRequests.isEmpty())
+        }
+
+    @Test
+    fun `an enrollment that fails leaves a no`() =
+        runBlocking {
+            addReviews()
+            val decision = assertNotNull(AnkiquestDonation.check())
+            before = { if (it.path.endsWith("/enrollment")) TestResponse(HTTP_UNAVAILABLE) else null }
+            assertNull(AnkiquestDonation.agree(decision, Event.YES, true))
+            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertNull(mark())
+        }
+
+    @Test
+    fun `a yes taken back during an upload stops the file`() =
+        runBlocking {
+            addReviews()
+            agree(publish = true)
+            serveCampaign()
+            val answer = before
+            before = { request ->
+                if (request.path == "/v1/upload-link") {
+                    AnkiquestDonationPublication.file().delete()
+                }
+                answer(request)
+            }
+            run()
+            assertEquals(listOf<String?>("yes"), answers)
+            assertTrue(campaignFiles.isEmpty())
+
+            before = answer
+            assertEquals(Outcome.DONATED, run())
+            assertEquals("no", answers.last())
+            assertEquals(1, campaignFiles.size)
         }
 
     @Test
@@ -454,6 +692,42 @@ class AnkiquestDonationTest : RobolectricTest() {
             }
             assertTrue("13" in paragraphs[3], language)
         }
+    }
+
+    @Test
+    fun `the box shows the campaign's wording in full`() {
+        // From section 4 of the campaign's integration page. Other wording needs another name for X-Campaign-Consent-Text.
+        val help =
+            "Optional. Without this box, your uploads are used only to train models and are never shared. " +
+                "If you tick it, the campaign may publish the review history and scheduling structure of your uploads " +
+                "in a public dataset that anyone can download and reuse, under the MIT License. " +
+                "The published copy follows the campaign’s revlog-only rules: it keeps your reviews and each card’s scheduling data, " +
+                "but no card or field text, tags, names of decks, presets, note types, fields or templates, and no media. " +
+                "A history of review times can still identify you to someone who has your own Anki statistics, " +
+                "such as a screenshot of your review heatmap. Published releases are permanent. " +
+                "Your choice applies to each upload: leaving the box unticked keeps that upload out of the public dataset " +
+                "and does not change your earlier uploads. To withdraw uploads you already allowed, " +
+                "DM @SoundJona on Discord with your campaign ID: they are then left out of future releases, " +
+                "but copies already downloaded can’t be recalled. You must be 13 or older, or have a parent’s permission. " +
+                "The campaign is run by @SoundJona; contact details are on the campaign page."
+        assertEquals("dx-consent-v4", AnkiquestDonationPublication.TEXT)
+        val texts =
+            listOf("en", "de", "es", "fr", "pt").associateWith { language ->
+                val configuration = Configuration(targetContext.resources.configuration)
+                configuration.setLocale(Locale.forLanguageTag(language))
+                val context = targetContext.createConfigurationContext(configuration)
+                val label = context.getString(R.string.aq_donation_public)
+                val text = context.getString(R.string.aq_donation_public_help)
+                for (fact in listOf("MIT", "revlog-only", "Anki", "@SoundJona", "Discord", "13")) {
+                    assertTrue(fact in text, "$language: $fact")
+                }
+                for (scope in listOf(R.string.aq_donation_public_scope, R.string.aq_donation_public_device)) {
+                    assertTrue("RWKV" in context.getString(scope) && "AnkiQuest" in context.getString(scope), language)
+                }
+                label to text
+            }
+        assertEquals("Also publish my review history in a public dataset" to help, texts["en"])
+        assertEquals(texts.size, texts.values.toSet().size, "every language has its own text")
     }
 
     @Test

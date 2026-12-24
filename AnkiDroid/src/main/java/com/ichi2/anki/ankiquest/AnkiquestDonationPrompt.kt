@@ -382,10 +382,16 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
         AlertDialog
             .Builder(requireContext())
             .setTitle(R.string.aq_donation_title)
-            .setMessage(AnkiquestDonation.disclosure(requireContext()))
-            .setPositiveButton(R.string.aq_donation_yes) { _, _ ->
+            .setView(
+                AnkiquestDonationPublication.question(
+                    requireContext(),
+                    AnkiquestDonation.disclosure(requireContext()),
+                    R.string.aq_donation_public_scope,
+                ),
+            ).setPositiveButton(R.string.aq_donation_yes) { _, _ ->
+                val publish = AnkiquestDonationPublication.ticked(dialog as? AlertDialog)
                 record(Answer.YES)
-                decision?.let { AnkiquestDonation.accept(requireContext().applicationContext, it, Event.YES) }
+                decision?.let { AnkiquestDonation.accept(requireContext().applicationContext, it, Event.YES, publish) }
             }.setNegativeButton(R.string.aq_donation_no) { _, _ -> record(Answer.NO) }
             .setNeutralButton(R.string.aq_donation_not_now) { _, _ -> record(Answer.NOT_NOW) }
             .create()
