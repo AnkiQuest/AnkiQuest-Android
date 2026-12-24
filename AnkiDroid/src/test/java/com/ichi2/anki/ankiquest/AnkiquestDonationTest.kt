@@ -34,6 +34,9 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import net.ankiweb.rsdroid.BackendFactory
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -317,6 +320,41 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertTrue(AnkiquestDonation.withdrawPending())
             assertFalse(rows.getValue(storedId()!!).server)
             assertTrue(uploads.isEmpty() && linkRequests.isEmpty(), "the campaign's donation is due, but not here")
+        }
+
+    @Test
+    fun `a withdrawal goes on after its screen closes`() =
+        runBlocking {
+            addReviews()
+            val decision = agree(publish = true)
+            val id = assertNotNull(storedId())
+            val work =
+                workOf {
+                    var screen: Job? = null
+                    before = { request ->
+                        if (request.path.endsWith("/retraction/campaign")) screen?.cancel()
+                        null
+                    }
+                    screen =
+                        launch(start = CoroutineStart.LAZY) { AnkiquestDonation.withdraw(targetContext, decision, Recipient.CAMPAIGN) }
+                    screen.join()
+                    assertTrue(screen.isCancelled)
+                }
+            assertWithdrawalWork(work)
+            assertFalse(rows.getValue(id).campaign)
+            assertFalse(AnkiquestDonation.stopped(assertNotNull(AnkiquestDonation.check()), Recipient.CAMPAIGN), "confirmed")
+            assertNull(mark())
+        }
+
+    @Test
+    fun `a withdrawal still waiting goes out again when the app starts`() =
+        runBlocking {
+            addReviews()
+            val decision = sayYes()
+            assertTrue(workOf { AnkiquestDonation.schedule(targetContext) }.isEmpty())
+            before = { TestResponse(HTTP_UNAVAILABLE) }
+            AnkiquestDonation.withdraw(targetContext, decision, Recipient.SERVER)
+            assertWithdrawalWork(workOf { AnkiquestDonation.schedule(targetContext) })
         }
 
     @Test

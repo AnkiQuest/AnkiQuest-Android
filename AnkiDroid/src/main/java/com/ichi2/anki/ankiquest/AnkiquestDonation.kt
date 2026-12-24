@@ -51,6 +51,7 @@ import com.ichi2.anki.preferences.AnkiquestSettingsFragment
 import com.ichi2.anki.preferences.PreferencesActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -224,7 +225,9 @@ internal object AnkiquestDonation {
         decision: Decision,
         allowed: Boolean,
     ) {
-        decision.session.activeId()?.let { AnkiquestDonationPublication.answer(it, allowed) }
+        val collection = decision.session.activeId() ?: return
+        // A no must not get lost when the settings close.
+        withContext(NonCancellable) { AnkiquestDonationPublication.answer(collection, allowed) }
     }
 
     /** The server's record after enrolling both recipients, or null when nothing was confirmed. */
@@ -311,14 +314,14 @@ internal object AnkiquestDonation {
         val collection = session.activeId() ?: return null
         AnkiquestDonationPrompt.record(Answer.WITHDRAW, null, decision)
         stop(session.account, collection, recipient)
-        if (recipient == Recipient.CAMPAIGN) {
-            AnkiquestDonationPublication.clear(collection)
+        // Before anything that can wait: the player may close the screen or the app now.
+        withdrawLater(context)
+        return withContext(NonCancellable) {
+            if (recipient == Recipient.CAMPAIGN) {
+                AnkiquestDonationPublication.clear(collection)
+            }
+            changes.withLock { send(session, collection, recipient) }
         }
-        val confirmed = changes.withLock { send(session, collection, recipient) }
-        if (confirmed == null) {
-            withdrawLater(context)
-        }
-        return confirmed
     }
 
     /** Sends the withdrawals the server has not confirmed, and nothing else. Returns whether none is left. */
@@ -719,8 +722,11 @@ internal object AnkiquestDonation {
         }
     }
 
-    /** Looks once a day, on an unmetered network, whether a donation is due. */
-    fun schedule(context: Context) =
+    /** Looks once a day, on an unmetered network, whether a donation is due. Withdrawals still waiting go out again. */
+    fun schedule(context: Context) {
+        if (stops(AnkiDroidApp.sharedPrefs()).isNotEmpty()) {
+            withdrawLater(context, ExistingWorkPolicy.KEEP)
+        }
         enqueue {
             val request =
                 PeriodicWorkRequestBuilder<AnkiquestDonationWorker>(1, TimeUnit.DAYS)
@@ -730,6 +736,7 @@ internal object AnkiquestDonation {
                 .getInstance(context)
                 .enqueueUniquePeriodicWork(PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         }
+    }
 
     /** Donates as soon as there is an unmetered network. */
     private fun now(context: Context) =
