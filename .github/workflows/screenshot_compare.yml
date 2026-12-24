@@ -20,9 +20,9 @@
 name: "ankiquest Screenshots: Compare"  # do not rename - referenced by screenshot_comment.yml
 
 on:
-  push:
-    branches:
-      - master
+  # Master pushes record a baseline in screenshot_store.yml. Render the same
+  # commit a second time only when investigating differences between runners.
+  workflow_dispatch:
   pull_request:
   # The merge queue checks the group against the baseline of the master commit it was built on.
   merge_group:
@@ -31,8 +31,7 @@ on:
 permissions: {}
 
 concurrency:
-  # A newer push to a pull request cancels its older run. Every other run (master pushes,
-  # schedules, dispatches, merge queue) gets a group of its own and always finishes (#269).
+  # Cancel superseded PR runs. Manual and merge-group runs finish independently (#269).
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -45,6 +44,7 @@ env:
 jobs:
   compare-screenshot-test:
     name: compare
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     # Allow the matching store job to finish before building the comparison.
     timeout-minutes: 70
@@ -152,7 +152,7 @@ jobs:
       - name: Stage screenshot diffs
         if: ${{ always() }}
         env:
-          # Folder name inside the artifact for a PR, a merge group, or a push.
+          # Folder name inside the artifact for a PR, a merge group, or a manual run.
           SUBDIR: ${{ github.event_name == 'pull_request' && format('screenshot-diff-pr-{0}', github.event.number) || github.event_name == 'merge_group' && 'screenshot-diff-merge-group' || format('screenshot-diff-{0}', github.ref_name) }}
         run: |
           # Preserve module paths so identically named tests cannot overwrite one another.

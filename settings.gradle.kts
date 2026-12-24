@@ -22,12 +22,26 @@ dependencyResolutionManagement {
     repositories {
         // Maven Central rate-limits CI on Robolectric's large SDK jars (HTTP 429).
         // Google's mirror of Maven Central serves the same files; on a 404, Gradle falls back to mavenCentral().
-        // Keep in sync with AnkiDroid/build.gradle.kts
         maven(url = "https://maven-central.storage-download.googleapis.com/maven2") {
             content { includeGroup("org.robolectric") }
         }
+        // AnkiQuest: the Rust backend, from Anki-Android-Backend's GitHub releases.
+        // gradle/verification-metadata.xml pins the SHA-256 of every file.
+        exclusiveContent {
+            forRepository {
+                ivy(url = "https://github.com/AnkiQuest/Anki-Android-Backend/releases/download") {
+                    patternLayout { artifact("v[revision]/[artifact]-[revision](-[classifier]).[ext]") }
+                    metadataSources { gradleMetadata() }
+                }
+            }
+            filter { includeModuleByRegex("org\\.ankiquest", "ankiquest-(android-)?backend-.*") }
+        }
         google()
         mavenCentral()
+        // Keeper's default R8, which google() does not have
+        maven(url = "https://storage.googleapis.com/r8-releases/raw") {
+            content { includeVersion("com.android.tools", "r8", "8.2.38") }
+        }
         maven(url = "https://jitpack.io")
     }
 }
