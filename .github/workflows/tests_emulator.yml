@@ -151,6 +151,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Take the unpublished shared rules
+        uses: ./.github/actions/unpublished-rules
+        with:
+          token: ${{ github.token }}
+
       - name: Configure JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:

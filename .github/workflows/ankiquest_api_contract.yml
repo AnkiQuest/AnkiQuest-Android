@@ -48,8 +48,13 @@ jobs:
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
       - name: Fetch the server's API examples and shared fixtures
         env:
-          SERVER_REF: ${{ inputs.server_ref || 'master' }}
+          SERVER_REF: ${{ inputs.server_ref || '931ff988da3c52f4520575f0ef2258a78206f83b' }}
         run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref "$SERVER_REF"'
+
+      - name: Take the unpublished shared rules
+        uses: ./.github/actions/unpublished-rules
+        with:
+          token: ${{ github.token }}
 
       - name: Configure JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
