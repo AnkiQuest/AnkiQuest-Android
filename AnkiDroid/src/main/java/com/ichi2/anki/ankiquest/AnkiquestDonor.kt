@@ -60,12 +60,14 @@ internal sealed class AnkiquestDonor(
             call(request(path).method(method, body?.let(AnkiquestApi::body)).build()) { AnkiquestApi.jsonObject(it) }
         }
 
+    /** [left] is a player who signed out here before the server had their withdrawal. */
     class Account(
         account: HomeAccount,
+        private val left: Boolean = false,
     ) : AnkiquestDonor(account) {
         override val key = account.notificationAccount
 
-        override fun active() = server.token.isNotEmpty() && HomeAccount.current()?.scope == server.scope
+        override fun active() = left || (server.token.isNotEmpty() && HomeAccount.current()?.scope == server.scope)
 
         override fun path(id: String) = "api/donations/${server.encodedUser}/$id"
 

@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.text.SpannableString
 import android.text.method.LinkMovementMethod
 import android.text.util.Linkify
+import android.util.AtomicFile
 import android.widget.TextView
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
@@ -74,6 +75,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSink
 import okio.source
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
@@ -640,7 +642,102 @@ internal object AnkiquestDonation {
     }
 
     /** Sends the withdrawals the server has not confirmed, and nothing else. Returns whether none is left. */
-    suspend fun withdrawPending(): Boolean = changes.withLock { sendWithdrawals().isEmpty() }
+    suspend fun withdrawPending(): Boolean =
+        changes.withLock {
+            val sent = sendWithdrawals().isEmpty()
+            endLeft() && sent
+        }
+
+    private fun leftFile() = AtomicFile(File(AnkiDroidApp.instance.noBackupFilesDir, "ankiquest-donation-left"))
+
+    /** The accounts that signed out here before the server had their withdrawals. Holds credentials: never log it. */
+    @Synchronized
+    private fun left(): List<HomeAccount> =
+        try {
+            val rows = JSONArray(leftFile().readFully().decodeToString())
+            (0 until rows.length()).map { rows.getJSONArray(it) }.map { HomeAccount(it.getString(0), it.getString(1), it.getString(2)) }
+        } catch (_: IOException) {
+            emptyList()
+        } catch (_: JSONException) {
+            emptyList()
+        }
+
+    @Synchronized
+    private fun keepLeft(accounts: List<HomeAccount>): Boolean {
+        val file = leftFile()
+        if (accounts.isEmpty()) {
+            file.delete()
+            return true
+        }
+        return try {
+            val out = file.startWrite()
+            try {
+                out.write(JSONArray(accounts.map { JSONArray(listOf(it.server, it.user, it.token)) }).toString().encodeToByteArray())
+                file.finishWrite(out)
+                true
+            } catch (e: IOException) {
+                file.failWrite(out)
+                throw e
+            }
+        } catch (_: IOException) {
+            Timber.w("AnkiQuest could not keep a sign-in for the withdrawal")
+            false
+        }
+    }
+
+    private fun unsent(owner: String): Boolean {
+        val waiting = waiting()?.id
+        return stops(AnkiDroidApp.sharedPrefs()).map { it.split('|') }.any { (of, collection) -> of == owner && collection != waiting }
+    }
+
+    /**
+     * [account] signs out here. Returns whether its session must live on because the server doesn't
+     * have a withdrawal yet: the worker sends that, does nothing else with it, and then ends the session.
+     */
+    fun leave(
+        context: Context,
+        account: HomeAccount,
+    ): Boolean {
+        if (account.token.isEmpty() || !unsent(account.notificationAccount) || !keepLeft(left() + account)) {
+            return false
+        }
+        withdrawLater(context)
+        return true
+    }
+
+    /** Ends the sessions kept by [leave] that have nothing left to send. Returns whether none remains. */
+    private suspend fun endLeft(): Boolean {
+        for (account in left()) {
+            val ended =
+                try {
+                    // Without a current session here the token no longer works, so nothing can be sent with it either.
+                    account.token == signedIn()?.token || endSession(account)
+                } catch (e: AnkiquestHttpException) {
+                    e.code == HTTP_UNAUTHORIZED
+                } catch (_: IOException) {
+                    false
+                } catch (_: JSONException) {
+                    false
+                }
+            if (ended) {
+                keepLeft(left() - account)
+            }
+        }
+        return left().isEmpty()
+    }
+
+    private suspend fun endSession(account: HomeAccount): Boolean {
+        val donor = AnkiquestDonor.Account(account, left = true)
+        val path = "api/devices/${account.encodedUser}"
+        val current = AnkiquestAccountSettings.Device.list(donor.json("GET", path, null)).firstOrNull { it.current }
+        if (unsent(account.notificationAccount)) {
+            return false
+        }
+        if (current != null) {
+            donor.json("POST", path, JSONObject().put("action", "sign_out").put("id", current.id))
+        }
+        return true
+    }
 
     private suspend fun send(
         session: Session,
@@ -712,7 +809,13 @@ internal object AnkiquestDonation {
         return stops(AnkiDroidApp.sharedPrefs())
             .mapNotNull { stop ->
                 val (owner, collection, recipient) = stop.split('|')
-                val donor = if (collection == waiting) null else donor(owner, collection)
+                val donor =
+                    if (collection == waiting) {
+                        null
+                    } else {
+                        donor(owner, collection)
+                            ?: left().firstOrNull { it.notificationAccount == owner }?.let { AnkiquestDonor.Account(it, left = true) }
+                    }
                 donor?.let { Triple(it, collection, Recipient.valueOf(recipient.uppercase())) }
             }.filter { (donor, collection, recipient) -> send(Session(donor) { collection }, collection, recipient) == null }
             .map { (_, collection) -> collection }
@@ -1245,7 +1348,7 @@ internal object AnkiquestDonation {
 
     /** Looks once a day, on an unmetered network, whether a donation is due. Withdrawals still waiting go out again. */
     fun schedule(context: Context) {
-        if (stops(AnkiDroidApp.sharedPrefs()).isNotEmpty()) {
+        if (stops(AnkiDroidApp.sharedPrefs()).isNotEmpty() || left().isNotEmpty()) {
             withdrawLater(context, ExistingWorkPolicy.KEEP)
         }
         enqueue {
