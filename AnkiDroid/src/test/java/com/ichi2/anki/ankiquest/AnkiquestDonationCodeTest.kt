@@ -28,7 +28,6 @@ import com.ichi2.testutils.BackupManagerTestUtilities
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
-import java.security.ProviderException
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
@@ -44,6 +43,7 @@ import java.net.HttpURLConnection.HTTP_OK
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.net.HttpURLConnection.HTTP_UNAVAILABLE
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -484,6 +484,20 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             codes.writeBytes(byteArrayOf(1))
             restart()
             assertNull(AnkiquestDonation.code())
+        }
+
+    @Test
+    fun `a restored backup without the code asks again`(): Unit =
+        runBlocking {
+            val old = assertNotNull(sayYes()).session.activeId()
+            codes.delete()
+            restart()
+            val decision = check()
+            assertEquals(Consent(), decision.current())
+            assertFalse(AnkiquestDonation.donating(decision, Recipient.SERVER))
+            addReviews()
+            assertEquals(both, assertNotNull(sayYes()).current())
+            assertNotEquals(old, storedId())
         }
 
     @Test

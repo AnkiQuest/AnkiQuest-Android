@@ -194,7 +194,11 @@ internal object AnkiquestDonation {
         val disclosure: Int,
     )
 
+    /** Null also when it needs a code this device doesn't have: a restored backup brings only the yes. */
     private fun waiting(): Waiting? =
+        savedWaiting()?.takeIf { !it.owner.startsWith(AnkiquestDonor.CODE_KEY) || AnkiquestDonationCodes.find(it.id) != null }
+
+    private fun savedWaiting(): Waiting? =
         try {
             AnkiDroidApp.sharedPrefs().getString(PREF_WAITING, null)?.let { JSONObject(it) }?.let {
                 Waiting(it.getString("id"), it.getString("owner"), it.getInt("disclosure"))
