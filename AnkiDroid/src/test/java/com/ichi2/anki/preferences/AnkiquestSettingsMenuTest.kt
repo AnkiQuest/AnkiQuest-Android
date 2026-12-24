@@ -115,7 +115,12 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
         )
         assertEquals(keys(R.string.ankiquest_sign_out_others_key), groups[targetContext.getString(R.string.ankiquest_devices_key)])
         assertEquals(
-            keys(R.string.ankiquest_upload_all_key, R.string.ankiquest_export_key, R.string.ankiquest_delete_account_key),
+            keys(
+                R.string.ankiquest_upload_all_key,
+                R.string.ankiquest_export_key,
+                R.string.aq_reports_key,
+                R.string.ankiquest_delete_account_key,
+            ),
             groups[""],
         )
     }

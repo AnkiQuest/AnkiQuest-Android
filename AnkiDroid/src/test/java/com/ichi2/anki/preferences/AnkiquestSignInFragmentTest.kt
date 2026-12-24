@@ -27,12 +27,14 @@ import com.ichi2.anki.ankiquest.AnkiquestCapabilities
 import com.ichi2.anki.ankiquest.AnkiquestHttpException
 import com.ichi2.anki.ankiquest.AnkiquestPoll
 import com.ichi2.anki.ankiquest.AnkiquestPreferences
+import com.ichi2.anki.ankiquest.AnkiquestReports
 import com.ichi2.anki.ankiquest.HomeAccount
 import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.time.MockTime
 import com.ichi2.anki.common.time.TimeManager
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
@@ -177,6 +179,54 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
         val opened = assertNotNull(shadowOf(controller.get()).nextStartedActivity)
         assertEquals(Intent.ACTION_VIEW, opened.action)
         assertEquals(ticket.toUri(), opened.data)
+    }
+
+    @Test
+    fun `reports stay hidden on an advertising server`() {
+        coEvery { AnkiquestCapabilities.current(any()) } returns setOf("reports")
+        assertFalse(open().second.reports().isVisible)
+    }
+
+    @Test
+    fun `the selected time needs confirmation and a current account before withdrawal`() {
+        mockkObject(AnkiquestReports)
+        try {
+            val receipt = "b".repeat(64)
+            val row = AnkiquestReports.Report(receipt, NOW)
+            every { AnkiquestReports.available(any()) } returns true
+            coEvery { AnkiquestReports.history(any()) } returns listOf(row)
+            coEvery { AnkiquestReports.withdraw(any(), any()) } returns Unit
+            val fragment = open().second
+            val preference = fragment.reports()
+            assertTrue(preference.isVisible)
+            coVerify(exactly = 0) { AnkiquestReports.history(any()) }
+
+            fun select(): AlertDialog {
+                preference.performClick()
+                idle()
+                val list = latest().listView
+                assertFalse(list.getItemAtPosition(0).toString().contains(receipt))
+                list.performItemClick(null, 0, 0L)
+                idle()
+                return latest()
+            }
+
+            val confirmation = select()
+            assertEquals(targetContext.getString(R.string.aq_reports_confirm), message(confirmation))
+            coVerify(exactly = 0) { AnkiquestReports.withdraw(any(), any()) }
+            positive(confirmation)
+            coVerify(exactly = 1) { AnkiquestReports.withdraw(any(), receipt) }
+            assertEquals(targetContext.getString(R.string.aq_reports_withdrawn), message(latest()))
+            positive(latest())
+
+            val stale = select()
+            AnkiDroidApp.sharedPrefs().edit { putString(AnkiquestPreferences.PREF_TOKEN, "replacement") }
+            idle()
+            assertFalse(stale.isShowing)
+            coVerify(exactly = 1) { AnkiquestReports.withdraw(any(), any()) }
+        } finally {
+            unmockkObject(AnkiquestReports)
+        }
     }
 
     @Test
@@ -707,6 +757,8 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
     private fun AnkiquestSignInFragment.status() = findPreference<Preference>(getString(R.string.ankiquest_account_status_key))!!
 
     private fun AnkiquestSignInFragment.password() = findPreference<Preference>(getString(R.string.ankiquest_password_key))!!
+
+    private fun AnkiquestSignInFragment.reports() = findPreference<Preference>(getString(R.string.aq_reports_key))!!
 
     private fun AnkiquestSignInFragment.rename() = findPreference<Preference>(getString(R.string.ankiquest_change_username_key))!!
 

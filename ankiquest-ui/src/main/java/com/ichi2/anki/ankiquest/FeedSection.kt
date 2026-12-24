@@ -309,6 +309,9 @@ internal class FeedSection(
                         getString(R.string.aq_challenges_decline),
                         enabled = !waiting,
                     ) { answer(item, group, Answer.DECLINE) }
+                    report(item)?.let { dialog ->
+                        views.button(panel, getString(R.string.aq_reports_title), enabled = !waiting) { dialog.show() }
+                    }
                 }
             }
             if (current.actionCount > attention.size) {
@@ -410,6 +413,9 @@ internal class FeedSection(
             views.chip(actions, getString(R.string.aq_feed_reply), enabled = !waiting) { askReply(item) }
         }
         if (unread) views.chip(actions, getString(R.string.aq_feed_mark_read), enabled = !waiting) { markRead(item) }
+        report(item)?.let { dialog ->
+            views.chip(actions, getString(R.string.aq_reports_title), enabled = !waiting) { dialog.show() }
+        }
         if (actions.isEmpty()) panel.removeView(actions)
         if (item.replied) views.text(panel, getString(R.string.aq_feed_reply_sent), small = true)
         if (item.kind == "completion" && account?.let { deckAlerts.canStop(it, item.sender) } == true) {
@@ -419,6 +425,15 @@ internal class FeedSection(
                 render()
             }
         }
+    }
+
+    private fun report(item: AnkiquestFeed.Item): AnkiquestReportDialog? {
+        val current = account ?: return null
+        if (!AnkiquestReports.available(current)) {
+            return null
+        }
+        val source = AnkiquestReports.Source.notification(current, item) ?: return null
+        return AnkiquestReportDialog(activity, current, source)
     }
 
     private fun renderSent() {
