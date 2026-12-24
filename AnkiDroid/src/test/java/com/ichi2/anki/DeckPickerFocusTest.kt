@@ -5,7 +5,6 @@ package com.ichi2.anki
 import android.os.Looper
 import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.ichi2.anki.ankiquest.deckRowsAdapter
 import com.ichi2.anki.deckpicker.DeckPickerViewModel
 import com.ichi2.anki.libanki.DeckId
 import com.ichi2.anki.widgets.DeckAdapter
@@ -15,6 +14,7 @@ import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import net.ankiweb.rsdroid.Backend
+import org.ankiquest.deckRowsAdapter
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

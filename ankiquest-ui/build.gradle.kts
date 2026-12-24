@@ -10,7 +10,7 @@ plugins {
 // nothing of AnkiDroid: the app gives it navigation and study data through AnkiquestHost, and the
 // views reach the server and the rules only through :ankiquest-core.
 configure<LibraryExtension> {
-    namespace = "com.ichi2.anki.ankiquest.ui"
+    namespace = "org.ankiquest.ui"
     testOptions.unitTests.isIncludeAndroidResources = true
 
     // java.time below API 26 comes from desugaring, as in the app.

@@ -9,7 +9,7 @@ plugins {
 // AnkiQuest's server client and the rules every AnkiQuest client shares. It knows nothing of
 // AnkiDroid: study data comes in through StudySource.
 configure<LibraryExtension> {
-    namespace = "com.ichi2.anki.ankiquest.core"
+    namespace = "org.ankiquest.core"
     testFixtures.enable = true
 
     // Both store artifacts disable the GitHub updater. Local builds without

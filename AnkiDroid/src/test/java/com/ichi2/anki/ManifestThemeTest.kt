@@ -43,7 +43,7 @@ class ManifestThemeTest : AndroidTest {
             // invisible trampoline: forwards intents without showing UI
             "com.ichi2.anki.IntentHandler" to android.R.style.Theme_Translucent_NoTitleBar,
             // private notification trampoline: hands off only on tap, then finishes without a window
-            "com.ichi2.anki.ankiquest.AnkiquestApkHandoffActivity" to android.R.style.Theme_NoDisplay,
+            "org.ankiquest.AnkiquestApkHandoffActivity" to android.R.style.Theme_NoDisplay,
             // ACRA crash report dialog
             "com.ichi2.anki.analytics.AnkiDroidCrashReportDialog" to android.R.style.Theme_DeviceDefault_Dialog,
             // transparent window: the editor is displayed as a dialog over the caller
@@ -60,7 +60,8 @@ class ManifestThemeTest : AndroidTest {
 
         val violations =
             activities
-                .filter { it.name.startsWith("com.ichi2") }
+                // AnkiQuest's activities are in org.ankiquest (#461)
+                .filter { it.name.startsWith("com.ichi2") || it.name.startsWith("org.ankiquest.") }
                 // an <activity-alias> takes its theme from its target
                 .filter { it.targetActivity == null }
                 .filter { it.theme != (allowedThemes[it.name] ?: 0) }

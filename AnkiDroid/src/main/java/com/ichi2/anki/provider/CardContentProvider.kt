@@ -22,7 +22,6 @@ import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.FlashCardsContract
-import com.ichi2.anki.ankiquest.Ankiquest
 import com.ichi2.anki.api.Flag
 import com.ichi2.anki.backend.queryCursor
 import com.ichi2.anki.common.crashreporting.CrashReportService
@@ -55,6 +54,7 @@ import com.ichi2.utils.Permissions.arePermissionsDefinedInManifest
 import net.ankiweb.rsdroid.BackendException
 import net.ankiweb.rsdroid.exceptions.BackendDeckIsFilteredException
 import net.ankiweb.rsdroid.exceptions.BackendNotFoundException
+import org.ankiquest.Ankiquest
 import org.json.JSONArray
 import org.json.JSONException
 import timber.log.Timber

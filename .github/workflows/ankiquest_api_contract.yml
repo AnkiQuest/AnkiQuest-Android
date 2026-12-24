@@ -86,7 +86,7 @@ jobs:
 
       - name: Run the contract test
         id: contract
-        run: ./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'com.ichi2.anki.ankiquest.AnkiquestApiContractTest' --daemon
+        run: ./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'org.ankiquest.AnkiquestApiContractTest' --daemon
 
       - name: Check the contract test results
         run: python3 .github/api_contract.py check testFullDebugUnitTest
@@ -107,4 +107,4 @@ jobs:
         if: success() || steps.contract.outcome == 'failure'
         env:
           ANKIQUEST_CHECK_SERVER_DEFAULTS: "true"
-        run: ./gradlew :AnkiDroid:testFullDebugUnitTest --rerun --tests 'com.ichi2.anki.ankiquest.AnkiquestServerDefaultsTest' --daemon
+        run: ./gradlew :AnkiDroid:testFullDebugUnitTest --rerun --tests 'org.ankiquest.AnkiquestServerDefaultsTest' --daemon

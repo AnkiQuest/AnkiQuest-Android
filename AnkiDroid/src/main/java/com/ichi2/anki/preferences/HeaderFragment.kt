@@ -23,7 +23,7 @@ import com.ichi2.anki.reviewreminders.ScheduleRemindersFragment
 import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.ui.internationalization.sentenceCase
 import com.ichi2.preferences.HeaderPreference
-import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
+import org.ankiquest.ui.R as AnkiquestR
 
 class HeaderFragment : SettingsFragment() {
     override val analyticsScreenNameConstant: String

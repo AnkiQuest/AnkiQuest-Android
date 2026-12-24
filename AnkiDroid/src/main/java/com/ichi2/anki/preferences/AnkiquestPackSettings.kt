@@ -8,25 +8,25 @@ import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import com.ichi2.anki.R
-import com.ichi2.anki.ankiquest.AnkiquestCapabilities
-import com.ichi2.anki.ankiquest.AnkiquestPackSharing
-import com.ichi2.anki.ankiquest.AnkiquestPackUpdates
-import com.ichi2.anki.ankiquest.AnkiquestPacks
-import com.ichi2.anki.ankiquest.HomeAccount
-import com.ichi2.anki.ankiquest.InstalledPack
-import com.ichi2.anki.ankiquest.PackOrigin
-import com.ichi2.anki.ankiquest.PackRefused
-import com.ichi2.anki.ankiquest.PackUpdate
-import com.ichi2.anki.ankiquest.PackVisibility
-import com.ichi2.anki.ankiquest.SharedPack
 import com.ichi2.utils.openInputStreamSafe
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.ankiquest.AnkiquestCapabilities
+import org.ankiquest.AnkiquestPackSharing
+import org.ankiquest.AnkiquestPackUpdates
+import org.ankiquest.AnkiquestPacks
+import org.ankiquest.HomeAccount
+import org.ankiquest.InstalledPack
+import org.ankiquest.PackOrigin
+import org.ankiquest.PackRefused
+import org.ankiquest.PackUpdate
+import org.ankiquest.PackVisibility
+import org.ankiquest.SharedPack
 import java.io.IOException
-import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
+import org.ankiquest.ui.R as AnkiquestR
 
 /**
  * The companion screen's pack entries: "Download companions" fetches the packs of the latest
