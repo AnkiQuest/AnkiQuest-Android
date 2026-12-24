@@ -15,6 +15,7 @@ import com.ichi2.anki.DeckPicker
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestDonation.Outcome
+import com.ichi2.anki.ankiquest.AnkiquestDonationPublication.Choice
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Consent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Event
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Export
@@ -81,6 +82,7 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
         AnkiquestDonation.campaign = null
         AnkiquestCapabilities.forgetMemory()
         codes.delete()
+        AnkiquestDonationPublication.file().delete()
         AnkiquestDonationCodes.forgetMemory()
         AnkiquestDonationCodes.seal = Mirror
         server = AnkiquestTestServer { request -> before(request) ?: answer(request) }
@@ -395,6 +397,83 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             }
         }
     }
+
+    private suspend fun agree(publish: Boolean) = assertNotNull(AnkiquestDonation.agree(check(), Event.YES, publish))
+
+    private fun mark(): String? = col.config.get<String>(AnkiquestDonationPublication.MARK_KEY)
+
+    private val answers
+        get() = server.requests.filter { it.path == "/v1/upload-link" }.map { it.headers["X-Campaign-Public-Sharing"]?.single() }
+
+    /** One more monthly upload. */
+    private suspend fun uploadAgain() {
+        (TimeManager.time as MockTime).addD(31)
+        addReviews()
+        assertEquals(Outcome.DONATED, run())
+    }
+
+    @Test
+    fun `the publication answer waits with the yes`(): Unit =
+        runBlocking {
+            val waiting = agree(publish = true)
+            assertEquals(Choice.YES, AnkiquestDonation.publication(waiting))
+            assertNull(mark(), "an empty collection stays untouched")
+            restart()
+            serveCampaign()
+            addReviews()
+            assertEquals(Outcome.DONATED, run())
+            uploadAgain()
+            assertEquals(listOf<String?>("yes", "yes"), answers)
+        }
+
+    @Test
+    fun `an answer taken back or withdrawn while the yes waits is a no`(): Unit =
+        runBlocking {
+            val waiting = agree(publish = true)
+            AnkiquestDonation.publish(waiting, false)
+            assertEquals(Choice.NO, AnkiquestDonation.publication(waiting))
+            AnkiquestDonation.publish(waiting, true)
+            withdraw(Recipient.CAMPAIGN)
+            assertNull(AnkiquestDonation.publication(check()))
+            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertNull(mark())
+            withdraw(Recipient.SERVER)
+
+            agree(publish = false)
+            serveCampaign()
+            addReviews()
+            assertEquals(Outcome.DONATED, run())
+            assertEquals(listOf<String?>("no"), answers)
+        }
+
+    @Test
+    fun `without an account the answer changes both ways and moves to the account`(): Unit =
+        runBlocking {
+            serveCampaign()
+            addReviews()
+            agree(publish = false)
+            assertEquals(Outcome.DONATED, run())
+            AnkiquestDonation.publish(check(), true)
+            uploadAgain()
+            signIn()
+            assertNotNull(AnkiquestDonation.move())
+            assertEquals(Choice.YES, AnkiquestDonation.publication(check()))
+            uploadAgain()
+            AnkiquestDonation.publish(check(), false)
+            uploadAgain()
+            assertEquals(listOf<String?>("no", "yes", "yes", "no"), answers)
+        }
+
+    @Test
+    fun `a donation withdrawn with its saved code loses the answer`(): Unit =
+        runBlocking {
+            addReviews()
+            agree(publish = true)
+            val code = assertNotNull(AnkiquestDonation.code())
+            assertTrue(AnkiquestDonation.withdrawSaved(code.id, code.code, setOf(Recipient.CAMPAIGN)))
+            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertNull(mark())
+        }
 
     @Test
     fun `without an account the campaign still learns the app and its version`(): Unit =

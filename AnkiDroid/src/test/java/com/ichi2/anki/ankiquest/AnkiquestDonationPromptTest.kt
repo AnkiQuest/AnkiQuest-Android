@@ -5,6 +5,7 @@ package com.ichi2.anki.ankiquest
 import android.content.Intent
 import android.text.Spanned
 import android.text.style.URLSpan
+import android.widget.CheckBox
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
@@ -26,6 +27,10 @@ import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Step
 import com.ichi2.anki.setIntroductionSlidesShown
 import com.ichi2.testutils.BackupManagerTestUtilities
+import io.mockk.justRun
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -393,11 +398,42 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             },
         )
 
+        // The box is empty every time, whatever happened to an earlier question, and Yes works without it.
+        val box = dialog.findViewById<CheckBox>(R.id.ankiquest_donation_public)!!
+        assertFalse(box.isChecked)
+        assertEquals(targetContext.getString(R.string.aq_donation_public), box.text.toString())
+        assertEquals(
+            targetContext.getString(R.string.aq_donation_public_help),
+            dialog.findViewById<TextView>(R.id.ankiquest_donation_public_help)!!.text.toString(),
+        )
+        assertEquals(
+            targetContext.getString(R.string.aq_donation_public_scope),
+            dialog.findViewById<TextView>(R.id.ankiquest_donation_public_scope)!!.text.toString(),
+        )
+        assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+
         // Yes requests both recipients. Until confirmation, nothing is saved.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         advanceRobolectricLooper()
         assertNull(AnkiquestDonationPrompt.inputs().consent)
         assertEquals(Prompt.Unasked, AnkiquestDonationPrompt.prompt())
+
+        // Only the box of the question that was answered with Yes counts.
+        mockkObject(AnkiquestDonation)
+        try {
+            justRun { AnkiquestDonation.accept(any(), any(), any(), any(), any()) }
+            for (ticked in listOf(true, false)) {
+                val question = showPrompt(host)
+                val shown = question.findViewById<CheckBox>(R.id.ankiquest_donation_public)!!
+                assertFalse(shown.isChecked)
+                if (ticked) shown.performClick()
+                question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                advanceRobolectricLooper()
+                verify(exactly = 1) { AnkiquestDonation.accept(any(), any(), Event.YES, ticked, any()) }
+            }
+        } finally {
+            unmockkObject(AnkiquestDonation)
+        }
 
         // Not now, or closing the question, leaves the next moment open.
         showPrompt(host).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()

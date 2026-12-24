@@ -329,17 +329,16 @@ internal object AnkiquestDonation {
         dialog.findViewById<TextView>(android.R.id.message)?.movementMethod = LinkMovementMethod.getInstance()
     }
 
-    /** Enrolls after the player agreed to the disclosure of [decision], and says so when that failed. */
+    /** Enrolls after the player agreed to the disclosure of [decision], and says so when that failed. [publish] is the box below it. */
     fun accept(
         context: Context,
         decision: Decision,
         event: Event,
+        publish: Boolean,
         after: (Decision?) -> Unit = {},
     ) {
         applicationScope.launch(Dispatchers.Main) {
-            // Null unless both recipients are withdrawn, which needs a new ID.
-            val agreed = restart(decision) ?: decision
-            val confirmed = await(agreed) ?: enroll(agreed, event)
+            val confirmed = agree(decision, event, publish)
             if (confirmed == null) {
                 showThemedToast(context, R.string.aq_donation_setting_unverified, false)
             } else {
@@ -347,6 +346,40 @@ internal object AnkiquestDonation {
             }
             after(confirmed)
         }
+    }
+
+    /** Enrolls, now or later, and keeps the answer about publication; an enrollment nobody confirmed leaves a no. */
+    @VisibleForTesting
+    suspend fun agree(
+        decision: Decision,
+        event: Event,
+        publish: Boolean,
+    ): Decision? {
+        // Null unless both recipients are withdrawn, which needs a new ID.
+        val agreed = restart(decision) ?: decision
+        val collection = agreed.session.activeId() ?: return null
+        AnkiquestDonationPublication.answer(collection, publish)
+        val confirmed = await(agreed) ?: enroll(agreed, event)
+        if (confirmed == null) {
+            AnkiquestDonationPublication.clear(collection)
+        }
+        return confirmed
+    }
+
+    /** The answer about publication, or null when the campaign gets nothing under [decision]. */
+    suspend fun publication(decision: Decision): AnkiquestDonationPublication.Choice? {
+        if (!donating(decision, Recipient.CAMPAIGN)) {
+            return null
+        }
+        return decision.session.activeId()?.let { AnkiquestDonationPublication.choice(it) }
+    }
+
+    /** The player changed the answer about publication in the settings. It holds for later uploads. */
+    suspend fun publish(
+        decision: Decision,
+        allowed: Boolean,
+    ) {
+        decision.session.activeId()?.let { AnkiquestDonationPublication.answer(it, allowed) }
     }
 
     /** Keeps the yes for later when the collection has no reviews and no ID yet; null otherwise. */
@@ -448,7 +481,10 @@ internal object AnkiquestDonation {
         }
         // Another collection must never get this ID.
         candidate = Candidate()
-        return decision.session.enroll()?.takeIf { it.current() == wanted.consent }
+        return decision.session
+            .enroll()
+            ?.takeIf { it.current() == wanted.consent }
+            ?.also { AnkiquestDonationPublication.claim(requested) }
     }
 
     /** The ID the donor quotes to the campaign, once the collection has one. */
@@ -512,6 +548,9 @@ internal object AnkiquestDonation {
         val collection = session.activeId() ?: return null
         AnkiquestDonationPrompt.record(Answer.WITHDRAW, null, decision)
         stop(session.donor, collection, recipient)
+        if (recipient == Recipient.CAMPAIGN) {
+            AnkiquestDonationPublication.clear(collection)
+        }
         val confirmed =
             changes.withLock {
                 if (waiting()?.id == collection && storedId() == null) {
@@ -657,6 +696,9 @@ internal object AnkiquestDonation {
         recipients: Set<Recipient>,
     ): Boolean =
         changes.withLock {
+            if (Recipient.CAMPAIGN in recipients) {
+                AnkiquestDonationPublication.clear(id)
+            }
             val session = Session(AnkiquestDonor.Code(server(), code) { true }) { id }
             recipients
                 .map { recipient ->
@@ -919,6 +961,7 @@ internal object AnkiquestDonation {
         file: File,
     ) = withContext(Dispatchers.IO) {
         val broker = checkNotNull(campaign)
+        val publish = AnkiquestDonationPublication.allows(collection)
         val ask =
             Request
                 .Builder()
@@ -927,9 +970,9 @@ internal object AnkiquestDonation {
                 // VERSION_NAME is AnkiDroid's, the same for many of our releases: only a local build names it.
                 .header("X-Campaign-Client-Version", (AnkiquestUpdater.installed() ?: BuildConfig.VERSION_NAME).take(64))
                 .header("X-Collection-ID", collection)
-                // We never ask to publish, so the answer is always no. X-Campaign-Consent-Text names
-                // the publication wording the donor saw; we show none, so it is left out.
-                .header("X-Campaign-Public-Sharing", "no")
+                // The answer is for this file only. The wording is named with a no too.
+                .header("X-Campaign-Public-Sharing", if (publish) "yes" else "no")
+                .header("X-Campaign-Consent-Text", AnkiquestDonationPublication.TEXT)
                 .header("X-Campaign-Format", "colpkg")
                 .post(ByteArray(0).toRequestBody())
                 .build()
@@ -939,14 +982,15 @@ internal object AnkiquestDonation {
         if (link == null || !(dropbox || standIn)) {
             throw IOException("The campaign answered an unexpected link")
         }
-        if (!permits(session, Recipient.CAMPAIGN)) {
+        // A yes taken back since then stops this file; the next upload says no.
+        if (!permits(session, Recipient.CAMPAIGN) || (publish && !AnkiquestDonationPublication.allows(collection))) {
             throw Stopped()
         }
         val send =
             Request
                 .Builder()
                 .url(link)
-                .post(CheckedBody(session, collection, Recipient.CAMPAIGN, file))
+                .post(CheckedBody(session, collection, Recipient.CAMPAIGN, file, publish))
                 .build()
         AnkiquestApi.call(send, AnkiquestApi.Timeout.TRANSFER) { response ->
             if (!Regex("[0-9a-f]{64}").matches(AnkiquestApi.jsonObject(response).optString("content-hash"))) {
@@ -961,6 +1005,7 @@ internal object AnkiquestDonation {
         private val collection: String,
         private val recipient: Recipient,
         private val file: File,
+        private val publish: Boolean = false,
     ) : RequestBody() {
         override fun contentType() = "application/octet-stream".toMediaType()
 
@@ -974,6 +1019,9 @@ internal object AnkiquestDonation {
             file.source().use { source ->
                 while (true) {
                     if (session.activeId() != collection || stopped(session.donor, collection, recipient)) {
+                        throw Stopped()
+                    }
+                    if (publish && !AnkiquestDonationPublication.ticked(collection)) {
                         throw Stopped()
                     }
                     if (System.nanoTime() - checked >= RECHECK_NS) {
