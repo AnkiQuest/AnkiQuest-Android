@@ -600,7 +600,8 @@ internal object AnkiquestDonation {
                 .Builder()
                 .url(broker.newBuilder().addPathSegments("v1/upload-link").build())
                 .header("X-Campaign-Client", "ankiquest-android")
-                .header("X-Campaign-Client-Version", BuildConfig.VERSION_NAME.take(64))
+                // VERSION_NAME is AnkiDroid's, the same for many of our releases: only a local build names it.
+                .header("X-Campaign-Client-Version", (AnkiquestUpdater.installed() ?: BuildConfig.VERSION_NAME).take(64))
                 .header("X-Collection-ID", collection)
                 // We never ask to publish, so the answer is always no. X-Campaign-Consent-Text names
                 // the publication wording the donor saw; we show none, so it is left out.

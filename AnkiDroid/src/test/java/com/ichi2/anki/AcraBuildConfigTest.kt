@@ -36,6 +36,8 @@ class AcraBuildConfigTest {
             "Review new BuildConfig fields for credentials and personal data before adding them here",
             buildConfig.keys().asSequence().toList(),
             containsInAnyOrder(
+                // The campaign's public address. Never put a credential in it.
+                "ANKIQUEST_DONATION_CAMPAIGN",
                 "ANKIQUEST_NIGHTLY",
                 "ANKIQUEST_RELEASE",
                 "ANKIQUEST_UPDATES",

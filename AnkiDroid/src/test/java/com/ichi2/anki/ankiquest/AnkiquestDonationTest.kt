@@ -10,6 +10,7 @@ import androidx.core.content.getSystemService
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import anki.scheduler.CardAnswer.Rating
 import com.ichi2.anki.AnkiDroidApp
+import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestDonation.Outcome
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Consent
@@ -23,6 +24,9 @@ import com.ichi2.anki.libanki.CollectionFiles
 import com.ichi2.anki.libanki.importCollectionPackage
 import com.ichi2.anki.notifications.NotificationId
 import com.ichi2.anki.setupNotificationChannels
+import io.mockk.every
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import kotlinx.coroutines.runBlocking
 import net.ankiweb.rsdroid.BackendFactory
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -45,6 +49,16 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+/** The campaign logs which app and [version] sent a file, and may not publish it. */
+internal fun assertCampaignHeaders(
+    ask: TestRequest,
+    version: String,
+) {
+    assertEquals(listOf("ankiquest-android"), ask.headers["X-Campaign-Client"])
+    assertEquals(listOf(version), ask.headers["X-Campaign-Client-Version"])
+    assertEquals(listOf("no"), ask.headers["X-Campaign-Public-Sharing"])
+}
 
 /** Consent, withdrawal and upload against a server that keeps the records docs/mobile-api.md describes. */
 @RunWith(AndroidJUnit4::class)
@@ -318,6 +332,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             val ask = linkRequests.single()
             assertEquals(id, ask.headers.getFirst("X-Collection-ID"))
             assertEquals("colpkg", ask.headers.getFirst("X-Campaign-Format"))
+            assertCampaignHeaders(ask, BuildConfig.VERSION_NAME)
             assertNull(ask.authorization)
             assertNull(campaignFiles.single().authorization)
             assertOnlyReviews(campaignFiles.single().bytes, id)
@@ -337,6 +352,32 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertEquals(List(2) { listOf("no") }, linkRequests.map { it.headers["X-Campaign-Public-Sharing"] })
             // It would name a publication wording, and the app shows none.
             assertTrue(linkRequests.none { it.headers.containsKey("X-Campaign-Consent-Text") })
+        }
+
+    @Test
+    fun `every upload names the installed release, also a repeated one`() =
+        runBlocking {
+            mockkObject(AnkiquestUpdater)
+            try {
+                every { AnkiquestUpdater.installed() } returns "quest-27"
+                addReviews()
+                sayYes()
+                serveCampaign(receipt = "")
+                assertTrue(runCatching { run() }.isFailure)
+                serveCampaign()
+                assertEquals(Outcome.DONATED, run())
+                nextMonth()
+                addReviews()
+                every { AnkiquestUpdater.installed() } returns "quest-27 nightly 2 (1a2b3c4)"
+                assertEquals(Outcome.DONATED, run())
+
+                assertEquals(3, linkRequests.size)
+                assertCampaignHeaders(linkRequests[0], "quest-27")
+                assertCampaignHeaders(linkRequests[1], "quest-27")
+                assertCampaignHeaders(linkRequests[2], "quest-27 nightly 2 (1a2b3c4)")
+            } finally {
+                unmockkObject(AnkiquestUpdater)
+            }
         }
 
     private fun nextMonth() = (TimeManager.time as MockTime).addD(31)
