@@ -19,6 +19,7 @@ import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -60,12 +61,14 @@ internal sealed class AnkiquestDonor(
             call(request(path).method(method, body?.let(AnkiquestApi::body)).build()) { AnkiquestApi.jsonObject(it) }
         }
 
+    /** [left] is a player who signed out here before the server had their withdrawal. */
     class Account(
         account: HomeAccount,
+        private val left: Boolean = false,
     ) : AnkiquestDonor(account) {
         override val key = account.notificationAccount
 
-        override fun active() = server.token.isNotEmpty() && HomeAccount.current()?.scope == server.scope
+        override fun active() = left || (server.token.isNotEmpty() && HomeAccount.current()?.scope == server.scope)
 
         override fun path(id: String) = "api/donations/${server.encodedUser}/$id"
 
@@ -170,6 +173,8 @@ internal object AnkiquestDonationCodes {
             unreadable(e)
         } catch (e: GeneralSecurityException) {
             unreadable(e)
+        } catch (e: ProviderException) {
+            unreadable(e)
         } catch (e: JSONException) {
             unreadable(e)
         }
@@ -200,6 +205,10 @@ internal object AnkiquestDonationCodes {
             unreadable(e)
             false
         } catch (e: GeneralSecurityException) {
+            unreadable(e)
+            false
+        } catch (e: ProviderException) {
+            // The Keystore's own failures are unchecked.
             unreadable(e)
             false
         }

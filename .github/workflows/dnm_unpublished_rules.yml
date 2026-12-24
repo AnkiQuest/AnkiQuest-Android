@@ -36,7 +36,7 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: 48695e2b082be8a578d7c550c89aedfd401179f3
+          TESTED: 6483599d4955dda6dce71afcf06c7787efaaa1f0
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
@@ -83,7 +83,7 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: 48695e2b082be8a578d7c550c89aedfd401179f3
+          TESTED: 6483599d4955dda6dce71afcf06c7787efaaa1f0
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
@@ -141,7 +141,7 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: 48695e2b082be8a578d7c550c89aedfd401179f3
+          TESTED: 6483599d4955dda6dce71afcf06c7787efaaa1f0
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci

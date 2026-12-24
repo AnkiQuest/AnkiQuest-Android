@@ -25,4 +25,8 @@
     <string name="aq_donation_withdraw_failed">Die Spende konnte nicht beendet werden. Prüfe die ID und den Code.</string>
     <string name="aq_donation_code_campaign">Jonathan Schoreels’ RWKV-Spendenaktion</string>
     <string name="aq_donation_setting_elsewhere">Die Spende dieser Sammlung wurde ohne Konto auf einem anderen Gerät oder mit einem anderen Konto begonnen. Nur dieses Gerät oder Konto kann sie ändern oder verschieben. Mit dem gespeicherten Code kannst du sie unten beenden.</string>
+    <string name="aq_donation_lost">Spende ohne Verknüpfung</string>
+    <string name="aq_donation_lost_summary">Eine Synchronisierung hat die Verknüpfung dieser Sammlung mit einer Spende entfernt. AnkiQuest hat die Spende noch.</string>
+    <string name="aq_donation_lost_body">Eine Synchronisierung hat die Verknüpfung dieser Sammlung mit der Spende mit der ID %1$s entfernt. Dieses Gerät sendet dafür keine Daten mehr, andere Geräte möglicherweise schon, und AnkiQuest hat seine Kopie noch. Du kannst die Spende hier beenden.</string>
+    <string name="aq_donation_withdraw_later">Die Spende endet, sobald der Server erreichbar ist</string>
 </resources>

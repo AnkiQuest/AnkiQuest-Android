@@ -40,8 +40,10 @@ import java.io.File
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
 import java.net.HttpURLConnection.HTTP_OK
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.net.HttpURLConnection.HTTP_UNAVAILABLE
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -76,16 +78,19 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
 
     private val codes get() = File(targetContext.noBackupFilesDir, "ankiquest-donation-codes")
 
+    private val left get() = File(targetContext.noBackupFilesDir, "ankiquest-donation-left")
+
     @Before
     fun start() {
         AnkiquestDonationPrompt.exported = Export.AVAILABLE
-        AnkiquestDonation.campaign = null
         AnkiquestCapabilities.forgetMemory()
         codes.delete()
+        left.delete()
         AnkiquestDonationPublication.file().delete()
         AnkiquestDonationCodes.forgetMemory()
         AnkiquestDonationCodes.seal = Mirror
         server = AnkiquestTestServer { request -> before(request) ?: answer(request) }
+        AnkiquestDonation.campaign = server.url.toHttpUrl()
         AnkiDroidApp.sharedPrefs().edit(commit = true) { putString(AnkiquestPreferences.PREF_URL, server.url) }
     }
 
@@ -136,8 +141,18 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
                 if (request.method == "PUT" && action.isEmpty()) {
                     return TestResponse.json(JSONObject().put("donation", JSONObject().put("id", id)))
                 }
+                when (action) {
+                    "enrollment" -> rows.getOrPut(id) { Row(null) }
+                    "retraction/server" -> rows.getValue(id).server = false
+                    "retraction/campaign" -> rows.getValue(id).campaign = false
+                }
             }
-            return TestResponse.json(record(id, row))
+            return TestResponse.json(record(id, rows[id]))
+        }
+        if (request.path == "/api/devices/cerro") {
+            assertEquals("Bearer cerro-token", request.authorization)
+            val device = JSONObject(mapOf("id" to "7", "kind" to "app", "created_at" to 1, "current" to true))
+            return TestResponse.json(JSONObject().put("devices", JSONArray(listOf(device))))
         }
         if (!request.path.startsWith("/api/accountless-donations/")) return null
         assertNull(request.authorization, "no account in a request without one")
@@ -339,6 +354,153 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
         }
 
     @Test
+    fun `a withdrawal from a yes that never reached the server ends with it`(): Unit =
+        runBlocking {
+            signIn()
+            sayYes()
+            withdraw(Recipient.SERVER)
+            addReviews()
+            val synced = "d4519c4e-8c1a-4d3b-9f2e-1a2b3c4d5e6f"
+            rows[synced] = Row(null)
+            col.config.set(AnkiquestDonation.COLLECTION_KEY, synced)
+            assertEquals(Outcome.DONATED, run())
+            assertEquals("/api/donations/cerro/$synced", uploads.single().path)
+            assertTrue(AnkiquestDonation.withdrawPending())
+            assertTrue(server.requests.none { "/retraction/" in it.path })
+        }
+
+    @Test
+    fun `a donation whose ID a sync removed can still be withdrawn`(): Unit =
+        runBlocking {
+            addReviews()
+            for (account in listOf(false, true)) {
+                if (account) signIn()
+                val decision = assertNotNull(sayYes())
+                val id = assertNotNull(storedId())
+                assertTrue(AnkiquestDonation.lost().isEmpty())
+                if (!account) {
+                    // Offline withdrawals from it still go out as well.
+                    before = { TestResponse(HTTP_UNAVAILABLE) }
+                    assertNull(AnkiquestDonation.withdraw(targetContext, decision, Recipient.SERVER))
+                    before = { null }
+                }
+
+                // A full download, or the newer side's settings.
+                col.config.remove(AnkiquestDonation.COLLECTION_KEY)
+                assertEquals(listOf(id), AnkiquestDonation.lost())
+                if (!account) {
+                    assertNotNull(AnkiquestDonationCodes.find(id), "its code can be shown")
+                    assertTrue(AnkiquestDonation.withdrawPending())
+                    assertEquals(false to true, rows.getValue(id).let { it.server to it.campaign })
+                }
+                assertNull(storedId(), "another collection must not get the ID")
+
+                assertTrue(AnkiquestDonation.withdrawLost(targetContext, id))
+                assertEquals(false to false, rows.getValue(id).let { it.server to it.campaign })
+                assertTrue(AnkiquestDonation.lost().isEmpty())
+                assertTrue(id in AnkiquestDonation.earlierIds())
+            }
+        }
+
+    @Test
+    fun `a lost donation is withdrawn later when the server is out of reach`(): Unit =
+        runBlocking {
+            addReviews()
+            sayYes()
+            val id = assertNotNull(storedId())
+            col.config.set(AnkiquestDonation.COLLECTION_KEY, "d4519c4e-8c1a-4d3b-9f2e-1a2b3c4d5e6f")
+            before = { TestResponse(HTTP_UNAVAILABLE) }
+            assertFalse(AnkiquestDonation.withdrawLost(targetContext, id))
+            assertTrue(AnkiquestDonation.lost().isEmpty(), "nothing left to do for the player")
+            before = { null }
+            assertTrue(AnkiquestDonation.withdrawPending())
+            assertEquals(false to false, rows.getValue(id).let { it.server to it.campaign })
+        }
+
+    /** Signs out with a withdrawal the server did not get, and returns the donation's ID. */
+    private suspend fun signOutUnsent(): String {
+        addReviews()
+        signIn()
+        val decision = assertNotNull(sayYes())
+        before = { TestResponse(HTTP_UNAVAILABLE) }
+        assertNull(AnkiquestDonation.withdraw(targetContext, decision, Recipient.SERVER))
+        AnkiquestAccountSettings.signOutHere(assertNotNull(HomeAccount.current()))
+        assertFalse(AnkiDroidApp.sharedPrefs().contains(AnkiquestPreferences.PREF_TOKEN), "signed out at once")
+        assertFalse(AnkiquestDonation.withdrawPending())
+        before = { null }
+        return assertNotNull(storedId())
+    }
+
+    private val signOuts get() = server.requests.filter { it.path == "/api/devices/cerro" && it.method == "POST" }
+
+    @Test
+    fun `a withdrawal survives signing out`(): Unit =
+        runBlocking {
+            val id = signOutUnsent()
+            assertTrue(signOuts.isEmpty(), "the server still needs the session")
+            assertNotEquals(Outcome.DONATED, run())
+            assertEquals(0, uploads.size)
+            assertTrue(AnkiquestDonation.withdrawPending())
+            assertEquals(false to true, rows.getValue(id).let { it.server to it.campaign })
+            assertEquals(1, signOuts.size)
+            assertFalse(left.exists())
+        }
+
+    @Test
+    fun `a session that ended elsewhere is not kept for the withdrawal`(): Unit =
+        runBlocking {
+            signOutUnsent()
+            before = { if (it.authorization != null) TestResponse(HTTP_UNAUTHORIZED) else null }
+            AnkiquestDonation.withdrawPending()
+            assertFalse(left.exists())
+            assertTrue(AnkiquestDonation.withdrawPending(), "nothing can be sent until the player signs in again")
+            before = { null }
+            signIn()
+            assertTrue(AnkiquestDonation.withdrawPending())
+            assertEquals(false, rows.values.single().server)
+        }
+
+    @Test
+    fun `signing out without a withdrawal ends the session at once`(): Unit =
+        runBlocking {
+            signIn()
+            AnkiquestAccountSettings.signOutHere(assertNotNull(HomeAccount.current()))
+            assertEquals(1, signOuts.size)
+            assertFalse(left.exists())
+        }
+
+    @Test
+    fun `a failing Keystore stops the donation, not the app`(): Unit =
+        runBlocking {
+            addReviews()
+            AnkiquestDonationCodes.seal =
+                object : AnkiquestDonationCodes.Seal {
+                    override fun seal(plain: ByteArray) = throw ProviderException("Keystore")
+
+                    override fun open(sealed: ByteArray) = throw ProviderException("Keystore")
+                }
+            assertNull(sayYes())
+            assertTrue(enrollments.isEmpty())
+            codes.writeBytes(byteArrayOf(1))
+            restart()
+            assertNull(AnkiquestDonation.code())
+        }
+
+    @Test
+    fun `a restored backup without the code asks again`(): Unit =
+        runBlocking {
+            val old = assertNotNull(sayYes()).session.activeId()
+            codes.delete()
+            restart()
+            val decision = check()
+            assertEquals(Consent(), decision.current())
+            assertFalse(AnkiquestDonation.donating(decision, Recipient.SERVER))
+            addReviews()
+            assertEquals(both, assertNotNull(sayYes()).current())
+            assertNotEquals(old, storedId())
+        }
+
+    @Test
     fun `a lost enrollment keeps the code`(): Unit =
         runBlocking {
             sayYes()
@@ -435,7 +597,7 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             AnkiquestDonation.publish(waiting, true)
             withdraw(Recipient.CAMPAIGN)
             assertNull(AnkiquestDonation.publication(check()))
-            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertFalse(AnkiquestDonationPublication.ticked(assertNotNull(AnkiquestDonation.code()).id))
             assertNull(mark())
             withdraw(Recipient.SERVER)
 
@@ -471,7 +633,7 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
             agree(publish = true)
             val code = assertNotNull(AnkiquestDonation.code())
             assertTrue(AnkiquestDonation.withdrawSaved(code.id, code.code, setOf(Recipient.CAMPAIGN)))
-            assertFalse(AnkiquestDonationPublication.file().exists())
+            assertFalse(AnkiquestDonationPublication.ticked(code.id))
             assertNull(mark())
         }
 

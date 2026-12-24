@@ -25,4 +25,8 @@
     <string name="aq_donation_withdraw_failed">Le don n’a pas pu être arrêté. Vérifie l’identifiant et le code.</string>
     <string name="aq_donation_code_campaign">Campagne RWKV de Jonathan Schoreels</string>
     <string name="aq_donation_setting_elsewhere">Le don de cette collection a été commencé sans compte sur un autre appareil, ou avec un autre compte. Seul cet appareil ou ce compte peut le modifier ou le déplacer. Avec le code enregistré, tu peux l’arrêter ci-dessous.</string>
+    <string name="aq_donation_lost">Don sans lien</string>
+    <string name="aq_donation_lost_summary">Une synchronisation a supprimé le lien entre cette collection et un don. AnkiQuest a toujours ce don.</string>
+    <string name="aq_donation_lost_body">Une synchronisation a supprimé le lien entre cette collection et le don portant l’identifiant %1$s. Cet appareil n’envoie plus de données pour ce don, mais d’autres le font peut-être, et AnkiQuest a toujours sa copie. Tu peux arrêter le don ici.</string>
+    <string name="aq_donation_withdraw_later">Le don s’arrêtera dès que le serveur sera joignable</string>
 </resources>

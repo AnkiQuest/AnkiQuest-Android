@@ -70,6 +70,7 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
@@ -99,6 +100,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
 
     @Before
     fun prepare() {
+        AnkiquestDonation.campaign = "https://campaign.example".toHttpUrl()
         signIn()
         repository = mockk()
         mockkObject(AnkiquestCommunity, AnkiquestSharing, AnkiquestSubscriptions, AnkiquestPoll, Ankiquest, AnkiquestCompanions)
@@ -118,6 +120,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
         unmockkObject(AnkiquestCommunity, AnkiquestSharing, AnkiquestSubscriptions, AnkiquestPoll, Ankiquest, AnkiquestCompanions)
         unmockkObject(AnkiquestDeckSharing)
         AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.AVAILABLE
+        AnkiquestDonation.campaign = null
     }
 
     private fun signIn() =
@@ -522,6 +525,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
         try {
             coEvery { AnkiquestDonation.check() } returns decision
             every { AnkiquestDonation.stopped(decision, any()) } returns false
+            every { AnkiquestDonation.tooLarge(decision, any()) } returns false
             coEvery { AnkiquestDonation.withdraw(any(), any(), any()) } returns decision
             coEvery { AnkiquestDonation.campaignId() } returns campaignId
             coEvery { AnkiquestDonation.earlierIds() } returns earlierIds
@@ -548,6 +552,32 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             coVerify(exactly = 1) { AnkiquestDonation.withdraw(any(), decision, AnkiquestDonationRule.Recipient.CAMPAIGN) }
             coVerify(exactly = 0) { AnkiquestDonation.withdraw(any(), any(), AnkiquestDonationRule.Recipient.SERVER) }
         }
+
+    @Test
+    fun `a donation that is too large says so`() =
+        withDonation(AnkiquestDonationRule.Consent(donating, donating)) { decision ->
+            every { AnkiquestDonation.tooLarge(decision, AnkiquestDonationRule.Recipient.SERVER) } returns true
+            val fragment = open()
+            val texts = listOf(AnkiDroidR.string.aq_donation_too_large, AnkiDroidR.string.aq_donation_setting_summary)
+            assertEquals(texts.map(targetContext::getString), donationKeys.map { fragment.switch(it).summary.toString() })
+        }
+
+    @Test
+    fun `without the campaign's address the settings only offer AnkiQuest`() {
+        AnkiquestDonation.campaign = null
+        for (campaign in listOf(withdrawn, donating)) {
+            withDonation(AnkiquestDonationRule.Consent(donating, campaign)) {
+                val fragment = open()
+                val server = fragment.switch(AnkiDroidR.string.ankiquest_donation_key)
+                assertTrue(server.isVisible && server.isChecked)
+                assertEquals(targetContext.getString(AnkiDroidR.string.aq_donation_setting_summary_server), server.summary)
+                assertFalse(fragment.preference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible)
+                assertFalse(fragment.preference<Preference>(AnkiDroidR.string.ankiquest_donation_public_key).isVisible)
+                val other = fragment.switch(AnkiDroidR.string.ankiquest_donation_campaign_key)
+                assertEquals(campaign == donating, other.isVisible, "only to withdraw what another device agreed to")
+            }
+        }
+    }
 
     @Test
     fun `the campaign ID can be copied, also after a withdrawal`() {
@@ -662,6 +692,23 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
             coVerify(exactly = 1) { AnkiquestDonation.move() }
+        }
+
+    @Test
+    fun `a donation without its link can be stopped`() =
+        withDonation(AnkiquestDonationRule.Consent()) {
+            assertFalse(open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_lost_key).isVisible)
+            coEvery { AnkiquestDonation.lost() } returns listOf(DONATION_ID)
+            coEvery { AnkiquestDonation.withdrawLost(any(), any()) } returns true
+            val row = open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_lost_key)
+            assertTrue(row.isVisible)
+            row.performClick()
+            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            assertTrue(DONATION_ID in dialog.findViewById<TextView>(android.R.id.message)!!.text)
+            coVerify(exactly = 0) { AnkiquestDonation.withdrawLost(any(), any()) }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            coVerify(exactly = 1) { AnkiquestDonation.withdrawLost(any(), DONATION_ID) }
         }
 
     @Test
