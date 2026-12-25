@@ -458,15 +458,11 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     }
 
     @Test
-    fun `the donation switch is off, disabled and says why until the export exists`() {
+    fun `the donation switch is hidden and off until the export exists`() {
         val donation = open().switch(AnkiDroidR.string.ankiquest_donation_key)
-        assertTrue(donation.isVisible)
+        assertFalse(donation.isVisible)
         assertFalse(donation.isEnabled)
         assertFalse(donation.isChecked)
-        assertEquals(
-            targetContext.getString(AnkiDroidR.string.aq_donation_setting_unavailable),
-            donation.summary.toString(),
-        )
     }
 
     @Test
