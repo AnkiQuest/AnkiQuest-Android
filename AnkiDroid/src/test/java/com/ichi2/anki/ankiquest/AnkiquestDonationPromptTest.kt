@@ -4,6 +4,7 @@ package com.ichi2.anki.ankiquest
 
 import android.content.Intent
 import android.text.Spanned
+import android.text.method.LinkMovementMethod
 import android.text.style.URLSpan
 import android.view.View
 import android.widget.CheckBox
@@ -397,9 +398,11 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         assertEquals(wording.getString("title"), shadowOf(dialog).title.toString())
         assertEquals(
             AnkiquestDonation.disclosure(targetContext).toString(),
-            dialog.findViewById<TextView>(android.R.id.message)?.text.toString(),
+            dialog.findViewById<TextView>(R.id.ankiquest_donation_message)?.text.toString(),
         )
-        val links = (dialog.findViewById<TextView>(android.R.id.message)!!.text as Spanned).getSpans(0, Int.MAX_VALUE, URLSpan::class.java)
+        val message = assertNotNull(dialog.findViewById<TextView>(R.id.ankiquest_donation_message))
+        assertTrue(message.movementMethod is LinkMovementMethod, "the link opens")
+        val links = (message.text as Spanned).getSpans(0, Int.MAX_VALUE, URLSpan::class.java)
         assertEquals(listOf(targetContext.getString(R.string.link_donation_campaign)), links.map { it.url })
         assertEquals(
             listOf("yes", "no", "not_now").map { wording.getString(it) },
@@ -427,7 +430,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         val serverOnly = showPrompt(host)
         assertEquals(
             targetContext.getString(R.string.aq_donation_body_server),
-            serverOnly.findViewById<TextView>(android.R.id.message)?.text.toString(),
+            serverOnly.findViewById<TextView>(R.id.ankiquest_donation_message)?.text.toString(),
         )
         for (part in listOf(
             R.id.ankiquest_donation_public_scope,
