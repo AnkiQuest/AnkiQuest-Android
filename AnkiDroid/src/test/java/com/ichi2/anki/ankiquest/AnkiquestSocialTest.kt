@@ -112,12 +112,21 @@ class AnkiquestSocialTest {
     }
 
     @Test
+    fun `blocked players are read, and a server that does not know them has none`() {
+        val blocked = AnkiquestSocial.parse(JSONObject("""{"blocked": [{"user": "ana", "display": "Ana"}]}"""))
+        assertEquals(listOf(AnkiquestSocial.Person("ana", "Ana")), blocked.blocked)
+        assertEquals(emptyList(), AnkiquestSocial.parse(JSONObject("{}")).blocked)
+    }
+
+    @Test
     fun `each change sends the action and fields the server expects`() {
         fun body(change: AnkiquestSocial.Change) = change.body().toString()
         assertEquals("""{"action":"befriend","user":"ana"}""", body(AnkiquestSocial.Change.Befriend("ana")))
         assertEquals("""{"action":"unfriend","user":"ana"}""", body(AnkiquestSocial.Change.Unfriend("ana")))
         assertEquals("""{"action":"mute","user":"ana"}""", body(AnkiquestSocial.Change.Mute("ana")))
         assertEquals("""{"action":"unmute","user":"ana"}""", body(AnkiquestSocial.Change.Unmute("ana")))
+        assertEquals("""{"action":"block","user":"ana"}""", body(AnkiquestSocial.Change.Block("ana")))
+        assertEquals("""{"action":"unblock","user":"ana"}""", body(AnkiquestSocial.Change.Unblock("ana")))
         assertEquals("""{"action":"create_group","name":"Club"}""", body(AnkiquestSocial.Change.CreateGroup("Club")))
         assertEquals("""{"action":"rename_group","group":2,"name":"Club"}""", body(AnkiquestSocial.Change.RenameGroup(2, "Club")))
         assertEquals("""{"action":"new_invite","group":2}""", body(AnkiquestSocial.Change.NewInvite(2)))

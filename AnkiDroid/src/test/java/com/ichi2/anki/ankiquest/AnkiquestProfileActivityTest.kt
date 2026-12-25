@@ -5,6 +5,7 @@ package com.ichi2.anki.ankiquest
 import android.os.Looper
 import android.view.View
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.allViews
 import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -371,6 +372,31 @@ class AnkiquestProfileActivityTest : RobolectricTest() {
         assertNotNull(screen.findViewById<View>(com.google.android.material.R.id.snackbar_action)).performClick()
         shadowOf(Looper.getMainLooper()).idle()
         coVerify(exactly = 1) { AnkiquestSocial.change(identity, AnkiquestSocial.Change.Unmute("cerro")) }
+    }
+
+    @Test
+    fun `another player can be blocked from their profile, after a question`() {
+        cerro()
+        coEvery { AnkiquestSocial.overview(identity) } returns overview()
+        coEvery { AnkiquestSocial.change(identity, any()) } returns overview()
+        mockkObject(AnkiquestCapabilities)
+        try {
+            every { AnkiquestCapabilities.features(any()) } returns emptySet()
+            val older = launch("cerro")
+            advanceRobolectricLooper()
+            assertFalse(older.hasText(older.getString(R.string.aq_block)), "the server cannot block")
+
+            every { AnkiquestCapabilities.features(any()) } returns setOf(AnkiquestSocial.BLOCK)
+            val screen = launch("cerro")
+            advanceRobolectricLooper()
+            screen.click(screen.getString(R.string.aq_block))
+            coVerify(exactly = 0) { AnkiquestSocial.change(identity, any()) }
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            advanceRobolectricLooper()
+            coVerify(exactly = 1) { AnkiquestSocial.change(identity, AnkiquestSocial.Change.Block("cerro")) }
+        } finally {
+            unmockkObject(AnkiquestCapabilities)
+        }
     }
 
     @Test

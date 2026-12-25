@@ -299,6 +299,9 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                 }.isEnabled = !changing
         }
         val current = account ?: return
+        if (social != null && AnkiquestCapabilities.has(current, AnkiquestSocial.BLOCK)) {
+            views.button(content, getString(R.string.aq_block), enabled = !changing) { confirmBlock(current, p) }
+        }
         if (AnkiquestReports.available(current)) {
             AnkiquestReports.Source.profile(current, p.user)?.let { source ->
                 views.button(content, getString(R.string.aq_reports_title), enabled = !changing) {
@@ -306,6 +309,22 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                 }
             }
         }
+    }
+
+    /** Asks, then blocks the player shown as [owner]; the server hides their profile from then on. */
+    private fun confirmBlock(
+        owner: HomeAccount,
+        p: AnkiquestBoards.Profile,
+    ) {
+        dialog =
+            MaterialAlertDialogBuilder(this)
+                .setMessage(getString(R.string.aq_block_confirm, p.display))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.aq_block) { _, _ ->
+                    undo.clear()
+                    val done = { showThemedToast(this, getString(R.string.aq_block_done, p.display), shortLength = false) }
+                    change(owner, after = done) { AnkiquestSocial.change(it, AnkiquestSocial.Change.Block(p.user)) }
+                }.show()
     }
 
     /**

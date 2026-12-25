@@ -47,7 +47,8 @@ class AnkiquestFriendsActivityTest : RobolectricTest() {
 
     @Before
     fun prepareFriends() {
-        mockkObject(AnkiquestHomeData, AnkiquestSocial, HomeAccount.Companion)
+        mockkObject(AnkiquestHomeData, AnkiquestSocial, AnkiquestCapabilities, HomeAccount.Companion)
+        every { AnkiquestCapabilities.features(any()) } returns setOf(AnkiquestSocial.BLOCK)
         every { HomeAccount.current(any()) } returns identity
         coEvery { AnkiquestSocial.overview(identity) } returns overview
         coEvery { AnkiquestSocial.change(identity, any()) } returns overview
@@ -56,7 +57,7 @@ class AnkiquestFriendsActivityTest : RobolectricTest() {
 
     @After
     fun clearFriendMocks() {
-        unmockkObject(AnkiquestHomeData, AnkiquestSocial, HomeAccount.Companion)
+        unmockkObject(AnkiquestHomeData, AnkiquestSocial, AnkiquestCapabilities, HomeAccount.Companion)
     }
 
     @Test
@@ -141,6 +142,34 @@ class AnkiquestFriendsActivityTest : RobolectricTest() {
         undo.performClick()
         shadowOf(Looper.getMainLooper()).idle()
         coVerify(exactly = 1) { AnkiquestSocial.change(identity, AnkiquestSocial.Change.Unmute("friend")) }
+    }
+
+    @Test
+    fun `blocking asks first, then lists the player with Unblock`() {
+        val ana = AnkiquestSocial.Person("ana", "Ana")
+        coEvery { AnkiquestSocial.change(identity, AnkiquestSocial.Change.Block("ana")) } returns
+            overview.copy(incoming = emptyList(), blocked = listOf(ana))
+        val friends = launch()
+        assertFalse(friends.hasText(friends.getString(R.string.aq_block_title)))
+        // Ana's request comes first.
+        friends.click(friends.getString(R.string.aq_block))
+        coVerify(exactly = 0) { AnkiquestSocial.change(identity, any()) }
+        friends.confirm()
+        coVerify(exactly = 1) { AnkiquestSocial.change(identity, AnkiquestSocial.Change.Block("ana")) }
+        assertTrue(friends.hasText(friends.getString(R.string.aq_block_done, "Ana")))
+        assertTrue(friends.hasText(friends.getString(R.string.aq_block_title)))
+
+        friends.click(friends.getString(R.string.aq_block_undo))
+        coVerify(exactly = 1) { AnkiquestSocial.change(identity, AnkiquestSocial.Change.Unblock("ana")) }
+        assertTrue(friends.hasText(friends.getString(R.string.aq_block_undone, "Ana")))
+        assertFalse(friends.hasText(friends.getString(R.string.aq_block_title)))
+    }
+
+    @Test
+    fun `a server without blocking offers none`() {
+        every { AnkiquestCapabilities.features(any()) } returns emptySet()
+        val friends = launch()
+        assertFalse(friends.hasText(friends.getString(R.string.aq_block)))
     }
 
     @Test
