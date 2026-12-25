@@ -403,6 +403,20 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
         }
 
     @Test
+    fun `a donation another device ended is not lost`(): Unit =
+        runBlocking {
+            addReviews()
+            signIn()
+            sayYes()
+            val id = assertNotNull(storedId())
+            col.config.set(AnkiquestDonation.COLLECTION_KEY, "d4519c4e-8c1a-4d3b-9f2e-1a2b3c4d5e6f")
+            rows.getValue(id).server = false
+            assertEquals(listOf(id), AnkiquestDonation.lost(), "the campaign still has it")
+            rows.getValue(id).campaign = false
+            assertTrue(AnkiquestDonation.lost().isEmpty())
+        }
+
+    @Test
     fun `a lost donation is withdrawn later when the server is out of reach`(): Unit =
         runBlocking {
             addReviews()
