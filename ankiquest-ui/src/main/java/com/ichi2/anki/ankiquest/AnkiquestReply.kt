@@ -208,7 +208,12 @@ object AnkiquestReply {
         }
         AnkiquestEndedSession.resumed(scope)?.let { successor ->
             // Waiting used up the attempts, so a broken connection may always try again.
-            val moved = Data.Builder().putAll(data).putString(EXTRA_REPLY_SCOPE, successor).build()
+            val moved =
+                Data
+                    .Builder()
+                    .putAll(data)
+                    .putString(EXTRA_REPLY_SCOPE, successor)
+                    .build()
             return run(context, moved, attempt = 0)
         }
         if (!current(data)) return Outcome.FAILED
