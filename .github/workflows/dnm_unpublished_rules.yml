@@ -36,12 +36,12 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: f609d17e29ea56bbad087cebdd686dfd76e13a65
+          TESTED: f39225dbc543fe52286af38e200566621879885c
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
       - name: Fetch AnkiQuest-Server data
-        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref 931ff988da3c52f4520575f0ef2258a78206f83b'
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref 7e27a7a4b72b00ebbff4edffa9eda2c46172582e'
       - name: Take the unpublished shared rules
         uses: ./.github/actions/unpublished-rules
         with:
@@ -65,6 +65,8 @@ jobs:
       - name: Robolectric SDK cache
         uses: ./.github/actions/robolectric-sdk-cache
       - run: ./gradlew ktlintCheck --continue
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
   donation:
     name: Donation tests
     runs-on: ubuntu-latest
@@ -83,12 +85,12 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: f609d17e29ea56bbad087cebdd686dfd76e13a65
+          TESTED: f39225dbc543fe52286af38e200566621879885c
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
       - name: Fetch AnkiQuest-Server data
-        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref 931ff988da3c52f4520575f0ef2258a78206f83b'
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref 7e27a7a4b72b00ebbff4edffa9eda2c46172582e'
       - name: Take the unpublished shared rules
         uses: ./.github/actions/unpublished-rules
         with:
@@ -112,8 +114,12 @@ jobs:
       - name: Robolectric SDK cache
         uses: ./.github/actions/robolectric-sdk-cache
       - name: Compile
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         run: ./gradlew robolectricSdkDownload :AnkiDroid:compilePlayDebugUnitTestKotlin --daemon
       - name: Donation, settings and contract tests
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         run: >
           ./gradlew :AnkiDroid:testPlayDebugUnitTest --continue --daemon
           --tests '*AnkiquestDonation*Test' --tests '*AnkiquestSettings*Test' --tests '*AnkiquestApiContractTest'
@@ -141,12 +147,12 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: f609d17e29ea56bbad087cebdd686dfd76e13a65
+          TESTED: f39225dbc543fe52286af38e200566621879885c
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
       - name: Fetch AnkiQuest-Server data
-        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref 931ff988da3c52f4520575f0ef2258a78206f83b'
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref 7e27a7a4b72b00ebbff4edffa9eda2c46172582e'
       - name: Take the unpublished shared rules
         uses: ./.github/actions/unpublished-rules
         with:
@@ -170,6 +176,8 @@ jobs:
       - name: Robolectric SDK cache
         uses: ./.github/actions/robolectric-sdk-cache
       - name: Record
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         run: >
           ./gradlew :AnkiDroid:recordRoborazziPlayDebug -Pscreenshot -Ptheme=light,dark --daemon
           --tests '*AnkiquestDonationScreenshotTest'
