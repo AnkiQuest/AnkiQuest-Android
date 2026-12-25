@@ -51,6 +51,7 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
     private val views = AnkiquestBoardViews(this)
     private lateinit var undo: AnkiquestUndo
     private var account: HomeAccount? = null
+    private var confirmation: AlertDialog? = null
     private var overview: AnkiquestSocial.Overview? = null
     private var loading = false
 
@@ -120,6 +121,8 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         val current = HomeAccount.current()
         if (current?.scope != account?.scope) {
             undo.clear()
+            confirmation?.dismiss()
+            confirmation = null
             account = current
             overview = null
             status = null
@@ -741,11 +744,21 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         @StringRes yes: Int,
         go: () -> Unit,
     ) {
-        MaterialAlertDialogBuilder(this)
-            .setMessage(question)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(yes) { _, _ -> go() }
-            .show()
+        val scope = account?.scope ?: return
+        confirmation =
+            MaterialAlertDialogBuilder(this)
+                .setMessage(question)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(yes) { dialog, _ ->
+                    // A queued click can arrive after the player switched accounts.
+                    if (dialog === confirmation && account?.scope == scope && HomeAccount.current()?.scope == scope) {
+                        go()
+                    }
+                }.setOnDismissListener { dialog ->
+                    if (dialog === confirmation) {
+                        confirmation = null
+                    }
+                }.show()
     }
 
     private fun dismissInvite() {

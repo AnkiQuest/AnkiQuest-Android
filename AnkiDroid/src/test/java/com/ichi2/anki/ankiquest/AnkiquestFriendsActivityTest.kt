@@ -166,6 +166,29 @@ class AnkiquestFriendsActivityTest : RobolectricTest() {
     }
 
     @Test
+    fun `a block confirmation cannot follow a switch to another account`() {
+        val friends = launch()
+        friends.click(friends.getString(R.string.aq_block))
+        val question = ShadowDialog.getLatestDialog() as AlertDialog
+        val confirm = question.getButton(AlertDialog.BUTTON_POSITIVE)
+        assertTrue(question.isShowing)
+
+        val next = HomeAccount("https://anki.example.test", "other", "other-token")
+        every { HomeAccount.current(any()) } returns next
+        coEvery { AnkiquestSocial.overview(next) } returns overview
+        coEvery { AnkiquestSocial.change(next, any()) } returns overview
+        friends.findViewById<View>(AnkiDroidR.id.aq_feed_refresh).performClick()
+        friends.settle()
+        coVerify(exactly = 1) { AnkiquestSocial.overview(next) }
+        assertFalse(question.isShowing)
+
+        // A click already queued for the old question must do nothing.
+        confirm.performClick()
+        friends.settle()
+        coVerify(exactly = 0) { AnkiquestSocial.change(any(), any()) }
+    }
+
+    @Test
     fun `a server without blocking offers none`() {
         every { AnkiquestCapabilities.features(any()) } returns emptySet()
         val friends = launch()
