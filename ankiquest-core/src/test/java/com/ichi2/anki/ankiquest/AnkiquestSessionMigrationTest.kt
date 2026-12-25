@@ -240,6 +240,79 @@ class AnkiquestSessionMigrationTest {
         assertEquals("previous", sessions("default").read()?.token)
     }
 
+    @Test
+    fun `a failed preference commit leaves no usable new token`() {
+        seed()
+        migrate()
+        val underlying = open("default")
+        val failing = Unsaved(underlying)
+        assertFailsWith<IOException> { AnkiquestSessions.enter(failing, "replacement") }
+        assertNull(sessions("default").read())
+        assertNull(AnkiquestSessions.read(underlying))
+        assertEquals("", HomeAccount.current(underlying)?.token)
+    }
+
+    @Test
+    fun `a backup before settings sync still asks for a fresh sign-in`() {
+        val prefs = open("default")
+        prefs.edit(commit = true) {
+            putString(AnkiquestPreferences.PREF_URL, SERVER)
+            putString(AnkiquestPreferences.PREF_USER, "player-default")
+        }
+        migrate()
+        AnkiquestSessions.enter(prefs, "new")
+        assertEquals("new", HomeAccount.current(prefs)?.token)
+        assertFalse(prefs.contains(PREF_OWNER))
+        assertFalse(prefs.all.values.any { it.toString().contains("new") })
+        directory.deleteRecursively()
+        migrate()
+        assertNeedsSignIn("default", scope = null)
+    }
+
+    @Test
+    fun `signing out before settings sync ignores a stale private owner`() {
+        val prefs = open("default")
+        prefs.edit(commit = true) {
+            putString(AnkiquestPreferences.PREF_URL, SERVER)
+            putString(AnkiquestPreferences.PREF_USER, "player-default")
+            putString(PREF_OWNER, account("default").notificationAccount)
+        }
+        AnkiquestSessions.enter(prefs, "new")
+        AnkiquestSessions.enter(prefs, "")
+        directory.deleteRecursively()
+        migrate()
+        assertNull(AnkiquestEndedSession.waiting(open("default")))
+    }
+
+    @Test
+    fun `a backup cannot claim a sign-in for another player`() {
+        val prefs = open("default")
+        prefs.edit(commit = true) {
+            putString(AnkiquestPreferences.PREF_URL, SERVER)
+            putString(AnkiquestPreferences.PREF_USER, "player-default")
+        }
+        AnkiquestSessions.enter(prefs, "new")
+        prefs.edit(commit = true) { putString(AnkiquestPreferences.PREF_USER, "another") }
+        directory.deleteRecursively()
+        migrate()
+        assertNull(AnkiquestEndedSession.waiting(open("default")))
+    }
+
+    @Test
+    fun `a restored manual token uses the fallback player name`() {
+        val prefs = open("default")
+        prefs.edit(commit = true) {
+            putString(AnkiquestPreferences.PREF_URL, SERVER)
+            putString("username", "player-default")
+        }
+        migrate()
+        AnkiquestSessions.enter(prefs, "new")
+        assertEquals("new", HomeAccount.current(prefs)?.token)
+        directory.deleteRecursively()
+        migrate()
+        assertNeedsSignIn("default", scope = null)
+    }
+
     /** Preferences on a full disk. */
     private class Unsaved(
         private val prefs: SharedPreferences,

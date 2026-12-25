@@ -5,6 +5,7 @@ package com.ichi2.anki.ankiquest
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.tests.InstrumentedTest
@@ -13,8 +14,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -91,6 +94,27 @@ class AnkiquestRestoreTest : InstrumentedTest() {
             assertNull(AnkiquestDeviceSessions(AnkiquestDeviceSessions.directory(restored), profile).read())
             assertEquals(profile, prefs(profile).getString("otherSetting", null))
         }
+    }
+
+    @Test
+    fun failedReplacementKeepsTheDeviceSession() {
+        assertTrue(testContext.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP != 0)
+        val directory = AnkiquestDeviceSessions.directory(phone)
+        assertEquals(phone.noBackupFilesDir, directory.parentFile)
+        val profile = AnkiquestDeviceSessions.DEFAULT_PROFILE
+        val sessions = AnkiquestDeviceSessions(directory, profile)
+        sessions.write(AnkiquestSession.of(SERVER, "player", "original"))
+
+        // writeUTF fails after the earlier fields have already been written.
+        assertFailsWith<IOException> {
+            sessions.write(AnkiquestSession.of(SERVER, "player", "x".repeat(1 shl 16)))
+        }
+
+        // Reopen the file so the in-memory cache cannot hide a partial write.
+        val reopened = AnkiquestDeviceSessions(directory, profile)
+        assertEquals("original", assertNotNull(reopened.read()).token)
+        reopened.write(null)
+        assertNull(AnkiquestDeviceSessions(directory, profile).read())
     }
 
     private companion object {
