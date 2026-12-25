@@ -388,6 +388,8 @@ jobs:
           TEST_RELEASE_BUILD=false ./gradlew packagePlayRelease :baselineprofile:packageBenchmarkBenchmark "${EXTRA[@]}" --daemon --stacktrace --no-configuration-cache
 
       - name: Run Release Smoke Test
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         timeout-minutes: 10
         with:
