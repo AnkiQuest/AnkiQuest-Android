@@ -392,6 +392,26 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             ).get()
         advanceRobolectricLooper()
 
+        // A build without the campaign's address asks only about AnkiQuest.
+        val campaign = AnkiquestDonation.campaign
+        AnkiquestDonation.campaign = null
+        val serverOnly = showPrompt(host)
+        assertEquals(
+            targetContext.getString(R.string.aq_donation_body_server),
+            serverOnly.findViewById<TextView>(R.id.ankiquest_donation_message)?.text.toString(),
+        )
+        for (part in listOf(
+            R.id.ankiquest_donation_public_scope,
+            R.id.ankiquest_donation_public,
+            R.id.ankiquest_donation_public_help,
+        )) {
+            assertFalse(serverOnly.findViewById<View>(part)!!.isVisible)
+        }
+        serverOnly.dismiss()
+        advanceRobolectricLooper()
+        assertNull(promptDialog(host))
+        AnkiquestDonation.campaign = campaign
+
         // The fixture's title and buttons, each where Android puts that kind of answer.
         val wording = fixture.getJSONObject("wording")
         val dialog = showPrompt(host)
@@ -424,24 +444,6 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             dialog.findViewById<TextView>(R.id.ankiquest_donation_public_scope)!!.text.toString(),
         )
         assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
-
-        // A build without the campaign's address asks only about AnkiQuest.
-        AnkiquestDonation.campaign = null
-        val serverOnly = showPrompt(host)
-        assertEquals(
-            targetContext.getString(R.string.aq_donation_body_server),
-            serverOnly.findViewById<TextView>(R.id.ankiquest_donation_message)?.text.toString(),
-        )
-        for (part in listOf(
-            R.id.ankiquest_donation_public_scope,
-            R.id.ankiquest_donation_public,
-            R.id.ankiquest_donation_public_help,
-        )) {
-            assertFalse(serverOnly.findViewById<View>(part)!!.isVisible)
-        }
-        serverOnly.dismiss()
-        advanceRobolectricLooper()
-        AnkiquestDonation.campaign = "https://campaign.example".toHttpUrl()
 
         // Yes requests both recipients. Until confirmation, nothing is saved.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()

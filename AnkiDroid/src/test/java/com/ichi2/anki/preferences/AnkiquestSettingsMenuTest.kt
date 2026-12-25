@@ -40,7 +40,7 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
     private fun keys(vararg ids: Int) = ids.map(targetContext::getString)
 
     @Test
-    fun `one screen with four short groups`() {
+    fun `one screen with a separate group for donations`() {
         assertEquals(
             listOf(
                 targetContext.getString(R.string.ankiquest_health_key) to emptyList(),
@@ -78,17 +78,20 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
                         AnkiDroidR.string.ankiquest_rwkv_models_key,
                         AnkiDroidR.string.ankiquest_rwkv_guide_key,
                         AnkiDroidR.string.ankiquest_optimize_reminder_key,
+                        R.string.ankiquest_update_channel_key,
+                        R.string.ankiquest_check_updates_key,
+                        AnkiDroidR.string.ankiquest_ecosystem_key,
+                        AnkiDroidR.string.ankiquest_debug_info_key,
+                        R.string.aq_privacy_key,
+                    ),
+                targetContext.getString(AnkiDroidR.string.ankiquest_donation_group_key) to
+                    keys(
                         AnkiDroidR.string.ankiquest_donation_key,
                         AnkiDroidR.string.ankiquest_donation_campaign_key,
                         AnkiDroidR.string.ankiquest_donation_public_key,
                         AnkiDroidR.string.ankiquest_donation_id_key,
                         AnkiDroidR.string.ankiquest_donation_earlier_key,
                         AnkiDroidR.string.ankiquest_donation_page_key,
-                        R.string.ankiquest_update_channel_key,
-                        R.string.ankiquest_check_updates_key,
-                        AnkiDroidR.string.ankiquest_ecosystem_key,
-                        AnkiDroidR.string.ankiquest_debug_info_key,
-                        R.string.aq_privacy_key,
                     ),
             ),
             layout(AnkiDroidR.xml.preferences_ankiquest),
