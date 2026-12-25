@@ -65,6 +65,8 @@ import com.ichi2.anki.ankiquest.AnkiquestRwkv
 import com.ichi2.anki.ankiquest.AnkiquestSettingsSync
 import com.ichi2.anki.ankiquest.AnkiquestSharing
 import com.ichi2.anki.ankiquest.AnkiquestSubscriptions
+import com.ichi2.anki.ankiquest.AnkiquestTerms
+import com.ichi2.anki.ankiquest.AnkiquestTermsPrompt
 import com.ichi2.anki.ankiquest.AnkiquestUndo
 import com.ichi2.anki.ankiquest.AnkiquestUpdater
 import com.ichi2.anki.ankiquest.HomeAccount
@@ -287,6 +289,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         user.setText(AnkiquestAccountSettings.signInUsername(server.text.toString()))
         var usernameEdited = false
         var updatingSuggestion = false
+        var terms: Int? = null
 
         // A second-factor code belongs to the account the server asked about; any change drops it.
         val dropCode = {
@@ -301,6 +304,8 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
         server.doAfterTextChanged {
             dropCode()
+            // Another server has its own terms.
+            terms = null
             if (!usernameEdited) {
                 updatingSuggestion = true
                 user.setText(AnkiquestAccountSettings.signInUsername(it.toString()))
@@ -340,6 +345,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                     create = create.isChecked,
                     code = if (code.isShown) code.text.toString().trim() else "",
                     profile = if (public.isChecked) AnkiquestAccount.Profile.PUBLIC else AnkiquestAccount.Profile.PRIVATE,
+                    terms = terms,
                 )
             if (credentials.url.isEmpty() || credentials.user.isEmpty() || credentials.password.isEmpty()) {
                 status.setText(R.string.ankiquest_sign_in_missing)
@@ -370,6 +376,12 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                         code.visibility = View.VISIBLE
                         code.text.clear()
                         code.requestFocus()
+                    }
+                    if (e is AnkiquestAccount.TermsNeeded && dialog.isShowing) {
+                        AnkiquestTermsPrompt.show(requireActivity() as AnkiActivity, AnkiquestTerms.page(credentials.url)) {
+                            terms = e.version
+                            submit.performClick()
+                        }
                     }
                 }
             }

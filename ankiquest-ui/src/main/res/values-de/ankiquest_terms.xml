@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_terms_title">Nutzungsbedingungen</string>
+    <string name="aq_terms_question">Um etwas mit anderen zu teilen, musst du die Nutzungsbedingungen annehmen. Dort steht, was nicht erlaubt ist.</string>
+    <string name="aq_terms_accept">Annehmen</string>
+    <string name="aq_terms_read">Lesen</string>
+    <string name="aq_terms_needed">Nimm die Nutzungsbedingungen an, um ein Konto zu erstellen.</string>
+</resources>
