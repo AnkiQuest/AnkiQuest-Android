@@ -493,6 +493,7 @@ class AnkiquestHomeActivity : AnkiActivity(R.layout.activity_ankiquest_home) {
         local?.goal?.let { renderGoal(AnkiquestDailyGoal.withProfile(it, profile), suggested) }
         local?.countdown?.let { renderCountdown(it) }
         if (account == null) connectionCard()
+        if (AnkiquestEndedSession.waiting() != null) signInAgainCard()
         if (account != null) renderDeckCopies()
         AnkiquestStudySession.latest()?.let { summary ->
             val panel = views.card(content)
@@ -877,6 +878,13 @@ class AnkiquestHomeActivity : AnkiActivity(R.layout.activity_ankiquest_home) {
         val panel = views.card(content)
         views.text(panel, getString(R.string.aq_home_connected))
         button(panel, R.string.aq_home_connect) { settings() }
+    }
+
+    private fun signInAgainCard() {
+        val panel = views.card(content, tinted = true)
+        views.text(panel, getString(R.string.aq_sign_in_again), heading = true)
+        views.text(panel, getString(R.string.aq_sign_in_again_body))
+        button(panel, R.string.ankiquest_sign_in_submit, primary = true) { startActivity(AnkiquestSettingsFragment.signInIntent(this)) }
     }
 
     private fun title(

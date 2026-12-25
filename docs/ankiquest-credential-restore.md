@@ -1,47 +1,42 @@
 # Restoring settings without restoring a sign-in
 
-The [credential migration](https://github.com/AnkiQuest/AnkiQuest-Android/issues/545#issuecomment-7908488789)
-requires one fresh sign-in per existing profile. This prototype lives
-only in the instrumentation APK.
-The installed app still reads tokens from preferences. Keep
-[the Play checklist](https://github.com/AnkiQuest/AnkiQuest-Android/issues/554) open.
+Android copies preferences to phone backups and to new phones. AnkiQuest's
+settings belong there; its device token doesn't. The token is therefore kept
+in a file per profile in the app's
+[no-backup directory](https://developer.android.com/identity/data/autobackup),
+with the server and player it was made for (`AnkiquestDeviceSessions`). The
+files are plain text in app-private storage. Encryption remains a separate
+decision.
 
-## What the test covers
+## Rules
 
-Default and two other profiles each have a preferences file. The legacy
-token shares that file with ordinary settings. File exclusions would lose
-those settings. The prototype removes only the legacy token and requires
-a new sign-in. It stores a complete session per profile in the package's
-[no-backup directory](https://developer.android.com/identity/data/autobackup).
-It uses the package context because a profile wrapper can redirect that
-directory into ordinary profile storage. The records are plaintext in
-app-private storage. Encryption remains a separate decision.
+- `AnkiquestSessions` is the one way to the token. It is used only while the
+  preferences still name its server and player.
+- The directory comes from the app's own context. A profile's context answers
+  a folder that Android does back up.
+- `AnkiquestSessionMigration` removes the tokens older versions kept in the
+  preferences of every profile, before anything reads the account. It never
+  signs anybody in with one, since the same preferences may come from a backup,
+  and it doesn't revoke them on the server, since that would send one.
+- Each profile that was signed in needs one new sign-in. Until then
+  `AnkiquestEndedSession` keeps the player's private settings and queued
+  replies, and the deck list, Home and the settings say why. Reviews done
+  meanwhile are uploaded afterwards.
+- Deleting a profile erases only its own file, also for Default.
 
-On a disposable emulator with synthetic data, run
+## Tests
+
+`AnkiquestSessionMigrationTest` and `AnkiquestSignInBackupTest` run with the
+unit tests. `AnkiquestRestoreTest` runs on a device or emulator:
 
 ```sh
 ./gradlew -Pankiquest :AnkiDroid:connectedPlayDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=org.ankiquest.credentials.DeviceCredentialsTest
+  -Pandroid.testInstrumentationRunnerArguments.class=com.ichi2.anki.ankiquest.AnkiquestRestoreTest
 ```
 
-The test checks the installed app's backup flag, uses isolated preferences
-and simulates a restore by keeping settings and starting with an empty
-device directory. It also checks interrupted cleanup, failed writes,
-replacement, deletion and malformed records. It does not invoke a backup
-transport.
-
-## Before integration
-
-- Keep all legacy tokens unusable during startup and after restoring an
-  older snapshot.
-- Inventory every profile preference file, including inactive profiles
-  and files missing from the profile index. Retry interrupted cleanup
-  before workers run. Never use a legacy token as a fallback.
-- Route account reads, sign-in, manual entry, server moves, sign-out,
-  fingerprints and change listeners through one store. Preserve tokenless
-  previews and remembered connection text. Invalidate queued account work.
-- Scope deletion to one profile. Default's existing cleanup can clear the
-  whole no-backup directory, including other profiles' records.
+They simulate a restore by keeping the preferences and starting with an empty
+device directory. None of them invokes a backup transport, so the check below
+stays open for [the Play checklist](https://github.com/AnkiQuest/AnkiQuest-Android/issues/554).
 
 ## Reinstall and restore acceptance test
 
@@ -55,7 +50,7 @@ that ordinary settings remain eligible for backup.
 1. With the old debug build, create Default and two additional profiles.
    Leave one inactive. Give each distinct settings and a synthetic token.
    Take a legacy snapshot.
-2. Upgrade in place to the integrated debug build. Interrupt cleanup and
+2. Upgrade in place to the new debug build. Interrupt cleanup and
    restart. Check that each profile needs a fresh sign-in and keeps its
    settings. Check the test server received no legacy token.
 3. Reinstall on a clean emulator and restore the old snapshot. Repeat the

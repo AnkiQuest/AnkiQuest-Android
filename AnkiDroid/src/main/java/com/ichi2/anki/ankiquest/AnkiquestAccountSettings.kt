@@ -2,7 +2,6 @@
 
 package com.ichi2.anki.ankiquest
 
-import androidx.core.content.edit
 import com.ichi2.anki.AnkiDroidApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -336,10 +335,9 @@ internal object AnkiquestAccountSettings {
         rememberUsername: Boolean,
     ) {
         if (HomeAccount.current()?.scope != account.scope) return
-        AnkiDroidApp.sharedPrefs().edit {
+        AnkiquestSessions.replace(AnkiDroidApp.sharedPrefs(), session = null) {
             if (rememberUsername) putString(usernameKey(account.server), account.user) else remove(usernameKey(account.server))
             AnkiquestProfileChoice.clear(this, account)
-            remove(AnkiquestPreferences.PREF_TOKEN)
             remove(AnkiquestPreferences.PREF_USER)
         }
     }

@@ -53,6 +53,7 @@ import com.ichi2.anki.ankiquest.AnkiquestDialogOwner
 import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule
 import com.ichi2.anki.ankiquest.AnkiquestEcosystemActivity
+import com.ichi2.anki.ankiquest.AnkiquestEndedSession
 import com.ichi2.anki.ankiquest.AnkiquestIcon
 import com.ichi2.anki.ankiquest.AnkiquestNotificationHealth
 import com.ichi2.anki.ankiquest.AnkiquestNotifier
@@ -194,7 +195,13 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         requirePreference<Preference>(R.string.ankiquest_sign_in_key).apply {
             if (account == null) {
                 setTitle(R.string.ankiquest_sign_in_title)
-                setSummary(R.string.ankiquest_sign_in_summary)
+                setSummary(
+                    if (AnkiquestEndedSession.waiting() != null) {
+                        R.string.aq_sign_in_again_body
+                    } else {
+                        R.string.ankiquest_sign_in_summary
+                    },
+                )
             } else {
                 title = getString(R.string.ankiquest_signed_in_as, account.user)
                 summary = account.server.toUri().host ?: account.server
@@ -1081,7 +1088,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         if (key != null && AnkiquestSettingsSync.Setting.entries.any { it.pref == key }) {
             findPreference<SwitchPreferenceCompat>(key)?.let { it.isChecked = sharedPreferences.getBoolean(key, it.isChecked) }
         }
-        if (key in setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)) {
+        if (key in AnkiquestPreferences.IDENTITY) {
             pictureAccount = null
             pictureEditor?.dismiss()
             pictureEditor = null

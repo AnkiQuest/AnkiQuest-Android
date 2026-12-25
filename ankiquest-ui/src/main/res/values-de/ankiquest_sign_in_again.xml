@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_sign_in_again">Melde dich erneut bei AnkiQuest an</string>
+    <string name="aq_sign_in_again_body">Deine Anmeldung bleibt jetzt auf diesem Handy und ist nie Teil einer Handy-Sicherung. Dafür musst du dich nach diesem Update oder auf einem neuen Handy einmal neu anmelden. Deine Einstellungen sind noch da, und Wiederholungen aus der Zwischenzeit werden gesendet, sobald du angemeldet bist.</string>
+</resources>
