@@ -197,7 +197,7 @@ jobs:
       - name: Fetch AnkiQuest-Server data
         if: needs.changes.outputs.code != 'false'
         shell: bash
-        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref 931ff988da3c52f4520575f0ef2258a78206f83b'
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref 7e27a7a4b72b00ebbff4edffa9eda2c46172582e'
 
       - name: Set up Codecov
         id: codecov
@@ -251,6 +251,7 @@ jobs:
         id: affected_modules
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
           ORG_GRADLE_PROJECT_ciTestBase: ""
           ORG_GRADLE_PROJECT_ciTestPrHead: ${{ github.event.pull_request.head.sha }}
         with:
@@ -267,6 +268,8 @@ jobs:
             fi
 
       - name: Gradle Dependency Download
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         # The first Ubuntu job also runs the updater smoke test independently of module selection.
         if: needs.changes.outputs.code != 'false' && (steps.affected_modules.outputs.modules != '' || (matrix.iteration == 1 && matrix.os == 'ubuntu-latest'))
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
@@ -282,6 +285,7 @@ jobs:
         # Windows needs about 71 minutes (44883059552).
         timeout-minutes: 80
         env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
           ORG_GRADLE_PROJECT_ciTestModules: ${{ steps.affected_modules.outputs.modules }}
         run: ./gradlew :AnkiDroid:jacocoCiUnitTestReports --daemon
 
@@ -292,6 +296,8 @@ jobs:
         run: python3 .github/api_contract.py check testPlayDebugUnitTest
 
       - name: Test the self-updating build
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         if: needs.changes.outputs.code != 'false' && matrix.iteration == 1 && matrix.os == 'ubuntu-latest'
         run: >
           ./gradlew :AnkiDroid:testPlayDebugUnitTest
@@ -315,6 +321,8 @@ jobs:
       # This is not run on the 'happy' CI path as it's a rare de-flake, and would unnecessarily slow
       #  down CI
       - name: De-flake EmptyApplication Tests (schedule/manual run only)
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && matrix.iteration == 1 && matrix.os == 'ubuntu-latest'
         run: ./gradlew testFullDebugUnitTest -PemptyApplication --daemon
 
@@ -322,6 +330,7 @@ jobs:
       - name: Test Parallel Content Provider (scheduled run only)
         if: github.event_name == 'schedule' && matrix.iteration == 1 && matrix.os == 'ubuntu-latest'
         env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
           TEST_RELEASE_BUILD: "true"
         run: >
           ./gradlew :AnkiDroid:testFullReleaseUnitTest
@@ -352,6 +361,8 @@ jobs:
             **/build/test-results/
 
       - name: Stop Gradle
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         if: needs.changes.outputs.code != 'false' && contains(matrix.os, 'windows')
         run: ./gradlew --stop
 

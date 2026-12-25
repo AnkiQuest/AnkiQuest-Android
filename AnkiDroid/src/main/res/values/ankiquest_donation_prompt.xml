@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <!-- AnkiQuest-Server tests/fixtures/donation_prompt.json "wording", in its order; the desktop add-on shows the same. -->
+    <string name="ankiquest_donation_group_key" translatable="false">ankiquestDonationGroup</string>
     <string name="ankiquest_donation_key" translatable="false">ankiquestDonationSwitch</string>
     <string name="ankiquest_donation_campaign_key" translatable="false">ankiquestDonationCampaignSwitch</string>
     <string name="aq_donation_title">Donate your review data to improve scheduling?</string>
