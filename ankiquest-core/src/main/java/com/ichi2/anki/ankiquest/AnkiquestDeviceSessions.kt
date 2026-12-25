@@ -120,7 +120,15 @@ class AnkiquestDeviceSessions(
             base: Context,
             profile: String,
         ) {
-            AnkiquestSessions.install(AnkiquestDeviceSessions(directory(base), profile))
+            // A damaged registry entry must never open a file or reuse the previous profile's sign-in.
+            val store =
+                if (PROFILE.matches(profile)) {
+                    AnkiquestDeviceSessions(directory(base), profile)
+                } else {
+                    null
+                }
+            AnkiquestSessions.install(store)
+
             try {
                 AnkiquestSessionMigration(base).run()
             } catch (e: IOException) {

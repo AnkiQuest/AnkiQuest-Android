@@ -61,8 +61,8 @@ object AnkiquestSessions {
     @Volatile
     var override: Store? = null
 
-    /** The app calls this when it starts, before anything asks who is signed in. */
-    fun install(store: Store) {
+    /** A null store clears any previous sign-in and prevents writes for an unknown profile. */
+    fun install(store: Store?) {
         installed = store
     }
 
@@ -82,7 +82,7 @@ object AnkiquestSessions {
         session: AnkiquestSession?,
         update: SharedPreferences.Editor.() -> Unit = {},
     ) {
-        val store = store() ?: throw IOException("AnkiQuest cannot save a sign-in before the app has started")
+        val store = store() ?: throw IOException("AnkiQuest cannot save a sign-in without a profile store")
         store.write(prefs, session)
         prefs.edit(commit = true) {
             putString(AnkiquestPreferences.PREF_SESSION, UUID.randomUUID().toString())

@@ -31,6 +31,7 @@ class AnkiquestSessionMigrationTest {
     @After
     fun forgetStore() {
         AnkiquestSessions.override = null
+        AnkiquestSessions.install(null)
     }
 
     private fun name(profile: String) = (if (profile == "default") "" else "profile_${profile}_") + "${context.packageName}_preferences"
@@ -139,7 +140,7 @@ class AnkiquestSessionMigrationTest {
         for (profile in profiles) {
             val prefs = open(profile)
             AnkiquestSessions.enter(prefs, "new-$profile")
-            prefs.edit(commit = true) { putString(AnkiquestPreferences.PRIVATE_OWNER, account(profile).notificationAccount) }
+            prefs.edit(commit = true) { putString(PREF_OWNER, account(profile).notificationAccount) }
             assertFalse(prefs.all.values.any { it.toString().contains("new-") })
         }
 
@@ -158,7 +159,7 @@ class AnkiquestSessionMigrationTest {
         prefs("default").edit(commit = true) {
             putString(AnkiquestPreferences.PREF_URL, SERVER)
             putString(AnkiquestPreferences.PREF_USER, "preview")
-            putString(AnkiquestPreferences.PRIVATE_OWNER, "")
+            putString(PREF_OWNER, "")
         }
         migrate()
         assertNull(AnkiquestEndedSession.waiting(open("default")))
@@ -213,6 +214,32 @@ class AnkiquestSessionMigrationTest {
         assertFailsWith<IllegalArgumentException> { sessions("../default") }
     }
 
+    @Test
+    fun `a malformed profile starts signed out even after a valid profile`() {
+        val invalid = "p_cleanup_failure"
+        val restored = prefs(invalid)
+        restored.edit(commit = true) {
+            putString(AnkiquestPreferences.PREF_URL, SERVER)
+            putString(AnkiquestPreferences.PREF_USER, "player")
+            putString(AnkiquestPreferences.PREF_TOKEN, "legacy")
+        }
+
+        // Even a matching server and player must not carry the previous profile's session across.
+        val previous = sessions("default")
+        previous.write(AnkiquestSession.of(SERVER, "player", "previous"))
+        AnkiquestDeviceSessions.start(context, "default")
+        assertEquals("previous", AnkiquestSessions.read(prefs("default"))?.token)
+
+        AnkiquestDeviceSessions.start(context, invalid)
+        assertNull(AnkiquestSessions.read(restored))
+        assertNull(AnkiquestSessions.read(restored.all))
+        assertEquals("", HomeAccount.current(restored)?.token)
+        assertFailsWith<IOException> { AnkiquestSessions.enter(restored, "new") }
+        assertFalse(restored.all.values.contains("new"))
+        assertFalse(File(directory, invalid).exists())
+        assertEquals("previous", sessions("default").read()?.token)
+    }
+
     /** Preferences on a full disk. */
     private class Unsaved(
         private val prefs: SharedPreferences,
@@ -234,6 +261,7 @@ class AnkiquestSessionMigrationTest {
     }
 
     private companion object {
+        const val PREF_OWNER = AnkiquestPreferences.PRIVATE_OWNER
         const val SERVER = "https://quest.example"
     }
 }
