@@ -400,8 +400,9 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             AnkiquestDonation.disclosure(targetContext).toString(),
             dialog.findViewById<TextView>(R.id.ankiquest_donation_message)?.text.toString(),
         )
-        assertTrue(dialog.findViewById<TextView>(R.id.ankiquest_donation_message)!!.movementMethod is LinkMovementMethod, "the link opens")
-        val links = (dialog.findViewById<TextView>(R.id.ankiquest_donation_message)!!.text as Spanned).getSpans(0, Int.MAX_VALUE, URLSpan::class.java)
+        val message = assertNotNull(dialog.findViewById<TextView>(R.id.ankiquest_donation_message))
+        assertTrue(message.movementMethod is LinkMovementMethod, "the link opens")
+        val links = (message.text as Spanned).getSpans(0, Int.MAX_VALUE, URLSpan::class.java)
         assertEquals(listOf(targetContext.getString(R.string.link_donation_campaign)), links.map { it.url })
         assertEquals(
             listOf("yes", "no", "not_now").map { wording.getString(it) },

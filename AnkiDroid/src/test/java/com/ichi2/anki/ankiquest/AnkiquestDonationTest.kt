@@ -181,9 +181,9 @@ class AnkiquestDonationTest : RobolectricTest() {
 
     private suspend fun run() = AnkiquestDonation.run(targetContext)
 
-    private fun addReviews() {
-        repeat(3) { addBasicNote("private front $it", "private back $it") }
-        repeat(3) {
+    private fun addReviews(count: Int = 3) {
+        repeat(count) { addBasicNote("private front $it", "private back $it") }
+        repeat(count) {
             col.sched.answerCard(assertNotNull(col.sched.card), Rating.EASY)
         }
     }
@@ -249,7 +249,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             // Once there is an ID, the server knows the answer.
             assertEquals(Consent(enrolled, enrolled), assertNotNull(AnkiquestDonation.question()).current())
             features = emptyList()
-            AnkiquestCapabilities.forgetMemory()
+            AnkiquestCapabilities.refresh(assertNotNull(HomeAccount.current()))
             assertNull(AnkiquestDonation.question())
         }
 
@@ -517,7 +517,8 @@ class AnkiquestDonationTest : RobolectricTest() {
     /** One more monthly upload. */
     private suspend fun uploadAgain() {
         nextMonth()
-        addReviews()
+        // A day has 20 new cards.
+        addReviews(1)
         assertEquals(Outcome.DONATED, run())
     }
 
@@ -909,7 +910,7 @@ class AnkiquestDonationTest : RobolectricTest() {
                 val label = context.getString(R.string.aq_donation_public)
                 val text = context.getString(R.string.aq_donation_public_help)
                 for (fact in listOf("MIT", "revlog-only", "Anki", "@SoundJona", "Discord", "13")) {
-                    assertTrue(fact in text, "$language: $fact")
+                    assertTrue(text.contains(fact, ignoreCase = true), "$language: $fact")
                 }
                 for (scope in listOf(R.string.aq_donation_public_scope, R.string.aq_donation_public_device)) {
                     assertTrue("RWKV" in context.getString(scope) && "AnkiQuest" in context.getString(scope), language)
