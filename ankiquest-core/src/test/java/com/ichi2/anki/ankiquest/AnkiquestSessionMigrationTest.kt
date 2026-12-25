@@ -313,6 +313,35 @@ class AnkiquestSessionMigrationTest {
         assertNeedsSignIn("default", scope = null)
     }
 
+    @Test
+    fun `a failed preference change never puts the replacement in the live file`() {
+        seed()
+        migrate()
+        val prefs = open("default")
+        AnkiquestSessions.enter(prefs, "original")
+        var observed: String? = null
+        assertFailsWith<IOException> {
+            AnkiquestSessions.replace(prefs, AnkiquestSession.of(SERVER, "player-default", "new")) {
+                observed = sessions("default").read()?.token
+                throw IOException("Interrupted preference update")
+            }
+        }
+        assertEquals("original", observed)
+        assertEquals("original", HomeAccount.current(prefs)?.token)
+        assertEquals("original", HomeAccount.current(open("default"))?.token)
+    }
+
+    @Test
+    fun `a failed preference commit preserves the previous device file`() {
+        seed()
+        migrate()
+        val prefs = open("default")
+        AnkiquestSessions.enter(prefs, "original")
+        assertFailsWith<IOException> { AnkiquestSessions.enter(Unsaved(prefs), "new") }
+        assertEquals("original", HomeAccount.current(prefs)?.token)
+        assertEquals("original", HomeAccount.current(open("default"))?.token)
+    }
+
     /** Preferences on a full disk. */
     private class Unsaved(
         private val prefs: SharedPreferences,
