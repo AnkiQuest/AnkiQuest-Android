@@ -174,6 +174,18 @@ internal object AnkiquestDonation {
         return Session(account) { id }
     }
 
+    /**
+     * Whether the settings show the donation. Not when the server says it takes none and this
+     * collection never had one; while that is unknown, they do.
+     */
+    suspend fun offered(): Boolean {
+        val account = HomeAccount.current()?.takeIf { it.token.isNotEmpty() } ?: return true
+        return campaignId() != null ||
+            earlierIds().isNotEmpty() ||
+            FEATURE in AnkiquestCapabilities.current(account) ||
+            AnkiquestCapabilities.support(account) == AnkiquestCapabilities.Support.LOADING
+    }
+
     /** What the server says now, or null when it cannot be verified. */
     suspend fun check(): Decision? = session()?.lookup()
 
