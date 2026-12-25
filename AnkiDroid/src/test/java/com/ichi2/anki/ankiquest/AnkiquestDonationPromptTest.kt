@@ -3,29 +3,42 @@
 package com.ichi2.anki.ankiquest
 
 import android.content.Intent
+import android.text.Spanned
+import android.text.method.LinkMovementMethod
+import android.text.style.URLSpan
+import android.view.View
+import android.widget.CheckBox
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
+import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.DeckPicker
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt.Decision.Session
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Answer
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Consent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Event
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Export
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Inputs
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Moment
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Prompt
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Recipient
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Step
-import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.setIntroductionSlidesShown
 import com.ichi2.testutils.BackupManagerTestUtilities
+import io.mockk.justRun
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import io.mockk.verify
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,6 +46,7 @@ import org.robolectric.Shadows.shadowOf
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -59,8 +73,13 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
     /** Each test is a new run of the app, which cannot make the export unless the test says so. */
     @Before
     fun newRun() {
-        AnkiquestDonationPrompt.forgetOffer()
         AnkiquestDonationPrompt.exported = Export.MISSING
+        AnkiquestDonation.campaign = "https://campaign.example".toHttpUrl()
+    }
+
+    @After
+    fun forgetCampaign() {
+        AnkiquestDonation.campaign = null
     }
 
     private fun cases(section: String): List<JSONObject> =
@@ -98,6 +117,37 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
                     consent = consent(case),
                 )
             assertEquals(case.getString("expected"), AnkiquestDonationPrompt.verdict(inputs).name.lowercase(), case.getString("name"))
+        }
+    }
+
+    @Test
+    fun `every moment`() {
+        for (case in cases("moment_cases")) {
+            val inputs =
+                Inputs(
+                    nowMs = case.getLong("now_ms"),
+                    export = Export.valueOf(case.getString("export").uppercase()),
+                    disclosure = case.getInt("disclosure"),
+                    prompt = prompt(case.getJSONObject("prompt")),
+                    consent = consent(case),
+                )
+            val moment = Moment.valueOf(case.getString("moment").uppercase())
+            assertEquals(
+                case.getString("expected"),
+                AnkiquestDonationPrompt.verdict(inputs, moment).name.lowercase(),
+                case.getString("name"),
+            )
+        }
+        for (case in cases("moment_answers")) {
+            val found =
+                AnkiquestDonationPrompt.answer(
+                    prompt(case.getJSONObject("prompt")),
+                    consent(case),
+                    if (case.isNull("moment")) null else Moment.valueOf(case.getString("moment").uppercase()),
+                    Answer.valueOf(case.getString("answer").uppercase()),
+                    case.getLong("now_ms"),
+                )
+            assertEquals(prompt(case.getJSONObject("expected")), found, case.getString("name"))
         }
     }
 
@@ -175,13 +225,13 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
                 "title" to R.string.aq_donation_title,
                 "yes" to R.string.aq_donation_yes,
                 "no" to R.string.aq_donation_no,
-                "dont_ask_again" to R.string.aq_donation_dont_ask_again,
+                "not_now" to R.string.aq_donation_not_now,
                 "setting" to R.string.aq_donation_setting,
                 "setting_summary" to R.string.aq_donation_setting_summary,
                 "setting_unavailable" to R.string.aq_donation_setting_unavailable,
             )
-        // Newer clients show "Not now" instead of "Don't ask again".
-        assertEquals(wording.keys().asSequence().toList() - "not_now", strings.keys.toList())
+        // Older clients still show "Don't ask again".
+        assertEquals(wording.keys().asSequence().toList() - "dont_ask_again", strings.keys.toList())
         for ((key, string) in strings) {
             assertEquals(wording.getString(key), targetContext.getString(string), key)
         }
@@ -226,7 +276,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         val before = Step(Prompt.Unasked, decision.current())
         val proposal = AnkiquestDonationPrompt.next(before, Event.YES, 0L, 1, Export.AVAILABLE)
         assertEquals(Consent(enrolled, enrolled), proposal.consent)
-        AnkiquestDonationPrompt.record(Event.YES, decision = decision)
+        AnkiquestDonationPrompt.record(Answer.YES, Moment.SIGN_UP, decision)
         assertEquals(Consent(), decision.current())
         assertNull(AnkiquestDonationPrompt.inputs().consent)
         assertEquals(local, prefs.getString(key, null))
@@ -247,7 +297,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         assertNull(decision.current())
         current = id
         assertNull(decision.current())
-        AnkiquestDonationPrompt.record(Event.DONT_ASK_AGAIN, decision = decision)
+        AnkiquestDonationPrompt.record(Answer.NO, Moment.SIGN_UP, decision)
         assertEquals(Prompt.Unasked, AnkiquestDonationPrompt.prompt())
         val old = verifiedDecision()
         AnkiDroidApp.sharedPrefs().edit { putString(AnkiquestPreferences.PREF_TOKEN, "new-token") }
@@ -330,7 +380,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         }
 
     @Test
-    fun `the prompt asks, with Yes, No and Don't ask again`() {
+    fun `the prompt asks, with Yes, No and Not now`() {
         setIntroductionSlidesShown(true)
         BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
         signIn("cerro")
@@ -342,20 +392,58 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             ).get()
         advanceRobolectricLooper()
 
+        // A build without the campaign's address asks only about AnkiQuest.
+        val campaign = AnkiquestDonation.campaign
+        AnkiquestDonation.campaign = null
+        val serverOnly = showPrompt(host)
+        assertEquals(
+            targetContext.getString(R.string.aq_donation_body_server),
+            serverOnly.findViewById<TextView>(R.id.ankiquest_donation_message)?.text.toString(),
+        )
+        for (part in listOf(
+            R.id.ankiquest_donation_public_scope,
+            R.id.ankiquest_donation_public,
+            R.id.ankiquest_donation_public_help,
+        )) {
+            assertFalse(serverOnly.findViewById<View>(part)!!.isVisible)
+        }
+        serverOnly.dismiss()
+        advanceRobolectricLooper()
+        assertNull(promptDialog(host))
+        AnkiquestDonation.campaign = campaign
+
         // The fixture's title and buttons, each where Android puts that kind of answer.
         val wording = fixture.getJSONObject("wording")
         val dialog = showPrompt(host)
         assertEquals(wording.getString("title"), shadowOf(dialog).title.toString())
         assertEquals(
-            targetContext.getString(R.string.aq_donation_body),
-            dialog.findViewById<TextView>(android.R.id.message)?.text.toString(),
+            AnkiquestDonation.disclosure(targetContext).toString(),
+            dialog.findViewById<TextView>(R.id.ankiquest_donation_message)?.text.toString(),
         )
+        val message = assertNotNull(dialog.findViewById<TextView>(R.id.ankiquest_donation_message))
+        assertTrue(message.movementMethod is LinkMovementMethod, "the link opens")
+        val links = (message.text as Spanned).getSpans(0, Int.MAX_VALUE, URLSpan::class.java)
+        assertEquals(listOf(targetContext.getString(R.string.link_donation_campaign)), links.map { it.url })
         assertEquals(
-            listOf("yes", "no", "dont_ask_again").map { wording.getString(it) },
+            listOf("yes", "no", "not_now").map { wording.getString(it) },
             listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).map {
                 dialog.getButton(it).text.toString()
             },
         )
+
+        // The box is empty every time, whatever happened to an earlier question, and Yes works without it.
+        val box = dialog.findViewById<CheckBox>(R.id.ankiquest_donation_public)!!
+        assertFalse(box.isChecked)
+        assertEquals(targetContext.getString(R.string.aq_donation_public), box.text.toString())
+        assertEquals(
+            targetContext.getString(R.string.aq_donation_public_help),
+            dialog.findViewById<TextView>(R.id.ankiquest_donation_public_help)!!.text.toString(),
+        )
+        assertEquals(
+            targetContext.getString(R.string.aq_donation_public_scope),
+            dialog.findViewById<TextView>(R.id.ankiquest_donation_public_scope)!!.text.toString(),
+        )
+        assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
 
         // Yes requests both recipients. Until confirmation, nothing is saved.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
@@ -363,17 +451,39 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         assertNull(AnkiquestDonationPrompt.inputs().consent)
         assertEquals(Prompt.Unasked, AnkiquestDonationPrompt.prompt())
 
-        // No asks again in 30 days, and leaves the consent as it is.
-        val pressed = TimeManager.time.intTimeMS()
+        // Only the box of the question that was answered with Yes counts.
+        mockkObject(AnkiquestDonation)
+        try {
+            justRun { AnkiquestDonation.accept(any(), any(), any(), any(), any()) }
+            for (ticked in listOf(true, false)) {
+                val question = showPrompt(host)
+                val shown = question.findViewById<CheckBox>(R.id.ankiquest_donation_public)!!
+                assertFalse(shown.isChecked)
+                if (ticked) shown.performClick()
+                question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                advanceRobolectricLooper()
+                verify(exactly = 1) { AnkiquestDonation.accept(any(), any(), Event.YES, ticked, any()) }
+            }
+        } finally {
+            unmockkObject(AnkiquestDonation)
+        }
+
+        // Not now, or closing the question, leaves the next moment open.
+        showPrompt(host).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        advanceRobolectricLooper()
+        assertEquals(Prompt.Unasked, AnkiquestDonationPrompt.prompt())
+        showPrompt(host).cancel()
+        advanceRobolectricLooper()
+        assertEquals(Prompt.Unasked, AnkiquestDonationPrompt.prompt())
+
+        // No leaves only one more question, when RWKV is turned on, and the consent as it is.
         showPrompt(host).getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
         advanceRobolectricLooper()
-        val later = AnkiquestDonationPrompt.prompt() as Prompt.AskLater
-        val days = fixture.getJSONObject("limits").getInt("ask_again_days").toLong() * dayMs
-        assertTrue(later.untilMs in pressed + days..TimeManager.time.intTimeMS() + days, later.toString())
+        assertIs<Prompt.AskLater>(AnkiquestDonationPrompt.prompt())
         assertNull(AnkiquestDonationPrompt.inputs().consent)
 
-        // Don't ask again never asks, and leaves the consent as it is.
-        showPrompt(host).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        // Closing that last question never asks again.
+        showPrompt(host, Moment.RWKV_ON).cancel()
         advanceRobolectricLooper()
         assertEquals(Prompt.NeverAsk, AnkiquestDonationPrompt.prompt())
         assertNull(AnkiquestDonationPrompt.inputs().consent)
@@ -406,7 +516,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
     }
 
     @Test
-    fun `the prompt asks once with a verified collection status`() {
+    fun `the prompt asks at its moment with a verified collection status`() {
         setIntroductionSlidesShown(true)
         BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
         AnkiquestGreeting.remember(AnkiquestGreeting.State.SHOWN)
@@ -425,18 +535,16 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         advanceRobolectricLooper()
         assertNull(promptDialog(host), "a restored dialog needs a new lookup")
 
-        val decision = verifiedDecision()
-        AnkiquestDonationPrompt.forgetOffer()
-        AnkiquestDonationPrompt.offer(host, decision)
+        AnkiquestDonationPrompt.ask(host, Moment.SIGN_UP, verifiedDecision())
         advanceRobolectricLooperUntil { promptDialog(host) != null }
-        assertNotNull(promptDialog(host), "the prompt needs a verified collection")
+        (promptDialog(host)!!.dialog as AlertDialog).getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        advanceRobolectricLooper()
 
-        // However often the app looks again, one start offers one prompt.
-        (promptDialog(host)!!.dialog as AlertDialog).dismiss()
+        AnkiquestDonationPrompt.ask(host, Moment.SIGN_UP, verifiedDecision())
         advanceRobolectricLooper()
-        AnkiquestDonationPrompt.offer(host, decision)
-        advanceRobolectricLooper()
-        assertNull(promptDialog(host), "not twice in one start")
+        assertNull(promptDialog(host), "not at sign-up after a no")
+        AnkiquestDonationPrompt.ask(host, Moment.RWKV_ON, verifiedDecision())
+        advanceRobolectricLooperUntil { promptDialog(host) != null }
         BackupManagerTestUtilities.reset()
     }
 
@@ -455,29 +563,9 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
                 Intent().putExtra(AnkiquestHomeActivity.EXTRA_SKIP_HOME, true),
             ).get()
         advanceRobolectricLooper()
-        AnkiquestDonationPrompt.forgetOffer()
-        AnkiquestDonationPrompt.offer(host, verifiedDecision())
+        AnkiquestDonationPrompt.ask(host, Moment.RWKV_ON, verifiedDecision())
         advanceRobolectricLooper()
         assertNull(promptDialog(host), "the export is missing")
-        BackupManagerTestUtilities.reset()
-    }
-
-    @Test
-    fun `the prompt never appears over a review`() {
-        setIntroductionSlidesShown(true)
-        BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
-        AnkiquestGreeting.remember(AnkiquestGreeting.State.SHOWN)
-        AnkiquestOptimizeReminder.remember(AnkiquestOptimizeRule.State.Off)
-        AnkiquestDonationPrompt.exported = Export.AVAILABLE
-
-        // The app opens straight into a study request: no prompt over the review.
-        val host =
-            startActivityControllerNormallyOpenCollectionWithIntent(
-                DeckPicker::class.java,
-                Intent().putExtra(AnkiquestHomeActivity.EXTRA_STUDY_DECK, 0L),
-            ).get()
-        advanceRobolectricLooper()
-        assertNull(promptDialog(host))
         BackupManagerTestUtilities.reset()
     }
 
@@ -505,8 +593,11 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
 
     private fun verifiedDecision() = assertNotNull(lookup(assertNotNull(HomeAccount.current()), response()) { id })
 
-    private fun showPrompt(host: DeckPicker): AlertDialog {
-        AnkiquestDonationPromptDialog.forDecision(verifiedDecision()).showNow(host.supportFragmentManager, "donation")
+    private fun showPrompt(
+        host: DeckPicker,
+        moment: Moment = Moment.SIGN_UP,
+    ): AlertDialog {
+        AnkiquestDonationPromptDialog.forDecision(verifiedDecision(), moment).showNow(host.supportFragmentManager, "donation")
         return host.supportFragmentManager.fragments
             .filterIsInstance<AnkiquestDonationPromptDialog>()
             .single()

@@ -7,4 +7,5 @@ object NotificationId {
     const val SYNC_MEDIA = 123
     const val BACKGROUND_WORK = 124
     const val ANKIQUEST_UPDATE_DONE = 125
+    const val ANKIQUEST_DONATION_FAILED = 126
 }

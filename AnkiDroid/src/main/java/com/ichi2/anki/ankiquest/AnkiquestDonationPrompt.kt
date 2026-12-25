@@ -3,6 +3,7 @@
 package com.ichi2.anki.ankiquest
 
 import android.app.Dialog
+import android.content.DialogInterface
 import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.annotation.VisibleForTesting
@@ -14,10 +15,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.R
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Answer
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Consent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Event
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Export
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Inputs
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Moment
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Prompt
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Recipient
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
@@ -47,6 +50,7 @@ internal object AnkiquestDonationPrompt {
     /** A response expires when another lookup starts or the session changes. */
     class Decision private constructor(
         val owner: String,
+        val session: Session,
         private val consent: Consent,
         private val valid: () -> Boolean,
     ) {
@@ -54,13 +58,14 @@ internal object AnkiquestDonationPrompt {
 
         /** One settings view or dialog. A sync conflict requires a new session, even if the old ID returns. */
         class Session(
-            private val account: HomeAccount,
+            val account: HomeAccount,
             private val currentId: () -> String?,
         ) {
             private var id = currentId()?.takeIf(::validId)
             private var latest = Any()
 
-            private fun activeId(): String? {
+            /** The collection's ID while this session still belongs to it and to the signed-in account. */
+            fun activeId(): String? {
                 if (id == null || account.token.isEmpty() || HomeAccount.current()?.scope != account.scope || currentId() != id) {
                     id = null
                 }
@@ -72,7 +77,15 @@ internal object AnkiquestDonationPrompt {
                 recipient: Recipient,
                 read: suspend (HomeAccount, String) -> JSONObject = ::get,
             ): Boolean {
+                val requested = activeId() ?: return false
+                if (AnkiquestDonation.stopped(account, requested, recipient)) {
+                    return false
+                }
                 val consent = lookup(read)?.current() ?: return false
+                // The player may have withdrawn while the server answered.
+                if (AnkiquestDonation.stopped(account, requested, recipient)) {
+                    return false
+                }
                 return try {
                     uploads(consent, recipient, AnkiquestDonationRule.DISCLOSURE, export())
                 } catch (_: LinkageError) {
@@ -80,7 +93,7 @@ internal object AnkiquestDonationPrompt {
                 }
             }
 
-            /** Start and resume on the main thread. No caller sends the GET in this build. */
+            /** Ask the server for the collection's consent. One caller at a time: a later lookup ends this one. */
             suspend fun lookup(read: suspend (HomeAccount, String) -> JSONObject = ::get): Decision? {
                 val requested = activeId() ?: return null
                 val request = Any()
@@ -101,8 +114,40 @@ internal object AnkiquestDonationPrompt {
                 if ((consent.server == RecipientConsent.Undecided) != (consent.campaign == RecipientConsent.Undecided)) {
                     return null
                 }
-                return Decision(account.notificationAccount, consent) { latest === request && activeId() == requested }
+                return Decision(account.notificationAccount, this, consent) { latest === request && activeId() == requested }
             }
+
+            /** For an ID the collection doesn't have yet: nobody can have decided about it, and no request names it. */
+            fun undecided(): Decision? {
+                val requested = activeId() ?: return null
+                val request = Any()
+                latest = request
+                return Decision(account.notificationAccount, this, Consent()) { latest === request && activeId() == requested }
+            }
+
+            /** Enroll both recipients under the disclosure shown. The answer is the server's new record. */
+            suspend fun enroll(): Decision? =
+                lookup { account, id ->
+                    AnkiquestApi.call(
+                        account,
+                        "PUT",
+                        path(account, id) + "/enrollment",
+                        JSONObject().put(DISCLOSURE, AnkiquestDonationRule.DISCLOSURE),
+                        AnkiquestApi.Token.REQUIRED,
+                    )
+                }
+
+            /** Withdraw from [recipient] only. */
+            suspend fun retract(recipient: Recipient): Decision? =
+                lookup { account, id ->
+                    AnkiquestApi.call(
+                        account,
+                        "PUT",
+                        path(account, id) + "/retraction/" + recipient.name.lowercase(),
+                        JSONObject(),
+                        AnkiquestApi.Token.REQUIRED,
+                    )
+                }
         }
 
         companion object {
@@ -119,29 +164,39 @@ internal object AnkiquestDonationPrompt {
                 return uuid.toString() == id && uuid.version() == RANDOM_UUID && uuid.variant() == IETF_VARIANT
             }
 
+            fun path(
+                account: HomeAccount,
+                id: String,
+            ): String = "api/donations/${account.encodedUser}/$id"
+
             private suspend fun get(
                 account: HomeAccount,
                 id: String,
-            ): JSONObject =
-                AnkiquestApi.call(
-                    account,
-                    "GET",
-                    "api/donations/${account.encodedUser}/$id",
-                    token = AnkiquestApi.Token.REQUIRED,
-                )
+            ): JSONObject = AnkiquestApi.call(account, "GET", path(account, id), token = AnkiquestApi.Token.REQUIRED)
         }
     }
 
-    // AnkiQuest-Anki#42: the donation export (ExportCampaignPackage) reaches the app through
-    // AnkiQuest-Android-Backend. Until a backend release carries it, this app cannot make it.
+    /** The backend carries Core's donation export (ExportCampaignPackage). Tests can take it away. */
     @VisibleForTesting
-    internal var exported = Export.MISSING
+    internal var exported = Export.AVAILABLE
 
     /** Whether this app can make the donation export. */
     fun export(): Export = exported
 
-    /** Whether to ask the player now, and if not, why not. */
-    fun verdict(inputs: Inputs): Verdict = AnkiquestSharedRules.donationVerdict(inputs)
+    /** Whether to ask the player at [moment], and if not, why not. */
+    fun verdict(
+        inputs: Inputs,
+        moment: Moment? = null,
+    ): Verdict = AnkiquestSharedRules.donationVerdict(inputs, moment)
+
+    /** The prompt state after [answer]; [moment] is null for a withdrawal in the settings. */
+    fun answer(
+        prompt: Prompt,
+        consent: Consent?,
+        moment: Moment?,
+        answer: Answer,
+        nowMs: Long,
+    ): Prompt = AnkiquestSharedRules.donationAnswer(prompt, consent, moment, answer, nowMs)
 
     /** Both states after [event]: it changes only the prompt or only the consent, never both. */
     fun next(
@@ -160,7 +215,7 @@ internal object AnkiquestDonationPrompt {
         export: Export,
     ): Boolean = AnkiquestSharedRules.donationUploads(consent, recipient, disclosure, export)
 
-    /** What the rule reads when the app opens. */
+    /** What the rule reads before the app asks. */
     fun inputs(
         nowMs: Long = TimeManager.time.intTimeMS(),
         decision: Decision? = null,
@@ -248,50 +303,37 @@ internal object AnkiquestDonationPrompt {
         }
     }
 
-    /** Save only the reminder. Consent changes wait for the collection API and server confirmation. */
+    /** Saves only whether to ask again. [AnkiquestDonation] asks the server for every change of consent. */
     fun record(
-        event: Event,
+        answer: Answer,
+        moment: Moment?,
         decision: Decision,
         prefs: SharedPreferences = AnkiDroidApp.sharedPrefs(),
     ) {
-        if (event != Event.NO && event != Event.DONT_ASK_AGAIN) {
-            return
-        }
         AnkiquestSettingsSync.editAs(prefs, decision.owner) {
             val current = decision.current() ?: return@editAs
-            val before = Step(prompt(prefs), current)
-            val after = next(before, event, TimeManager.time.intTimeMS(), AnkiquestDonationRule.DISCLOSURE, export())
-            if (after.prompt != before.prompt) {
-                prefs.edit { putString(PREF_PROMPT, encodePrompt(after.prompt).toString()) }
+            val before = prompt(prefs)
+            val after = answer(before, current, moment, answer, TimeManager.time.intTimeMS())
+            if (after != before) {
+                prefs.edit { putString(PREF_PROMPT, encodePrompt(after).toString()) }
             }
         }
     }
 
-    /** Whether this run of the app already looked for a prompt. */
-    private enum class Offer { PENDING, MADE }
-
-    private var offer = Offer.PENDING
-
-    /** Lets a test look for a prompt again, as a new run of the app would. */
-    @VisibleForTesting
-    internal fun forgetOffer() {
-        offer = Offer.PENDING
-    }
-
-    /** Asks the player once per run of the app, over the deck list, when the rule says to. */
-    fun offer(
+    /** Asks the player at [moment] when the rule says to. */
+    fun ask(
         activity: FragmentActivity,
-        decision: Decision? = null,
+        moment: Moment,
+        decision: Decision?,
     ) {
-        if (offer == Offer.MADE || decision == null) {
+        if (decision == null) {
             return
         }
-        offer = Offer.MADE
         val verdict =
             try {
-                verdict(inputs(decision = decision))
+                verdict(inputs(decision = decision), moment)
             } catch (e: LinkageError) {
-                // The shared rules' library did not load: no prompt, rather than no deck list.
+                // The shared rules' library did not load: no prompt, rather than no screen.
                 Timber.w(e, "AnkiQuest donation prompt could not load the shared rules")
                 return
             }
@@ -299,12 +341,13 @@ internal object AnkiquestDonationPrompt {
             return
         }
         activity.lifecycleScope.launch {
-            activity.lifecycle.withResumed { show(activity, decision) }
+            activity.lifecycle.withResumed { show(activity, moment, decision) }
         }
     }
 
     private fun show(
         activity: FragmentActivity,
+        moment: Moment,
         decision: Decision,
     ) {
         if (decision.current() == null) {
@@ -315,39 +358,59 @@ internal object AnkiquestDonationPrompt {
             return
         }
 
-        // Upstream's dialogs, Aki's greeting, the optimize reminder and AnkiQuest's moments go
-        // first; the prompt waits for the next start rather than covering them.
+        // Upstream's dialogs, Aki's greeting and AnkiQuest's moments go first; the prompt waits
+        // for the next moment rather than covering them.
         if (!AnkiquestPostStudyPrompts.ready(activity) || manager.fragments.any { it is DialogFragment && it.dialog?.isShowing == true }) {
             return
         }
-        AnkiquestDonationPromptDialog.forDecision(decision).showNow(manager, TAG)
+        AnkiquestDonationPromptDialog.forDecision(decision, moment).showNow(manager, TAG)
     }
 }
 
 /**
- * The donation prompt: the disclosure's body, then Yes, No and Don't ask again, each where Android
- * puts that kind of answer.
+ * The donation prompt: the disclosure's body, then Yes, No and Not now, each where Android puts
+ * that kind of answer. Closing it counts as Not now.
  */
 internal class AnkiquestDonationPromptDialog : DialogFragment() {
     // Never put credentials or consent in saved instance state. A restored dialog needs a fresh lookup.
     private var decision: AnkiquestDonationPrompt.Decision? = null
+    private var moment: Moment? = null
 
     companion object {
-        fun forDecision(decision: AnkiquestDonationPrompt.Decision) = AnkiquestDonationPromptDialog().apply { this.decision = decision }
+        fun forDecision(
+            decision: AnkiquestDonationPrompt.Decision,
+            moment: Moment,
+        ) = AnkiquestDonationPromptDialog().apply {
+            this.decision = decision
+            this.moment = moment
+        }
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
         AlertDialog
             .Builder(requireContext())
             .setTitle(R.string.aq_donation_title)
-            .setMessage(R.string.aq_donation_body)
-            .setPositiveButton(R.string.aq_donation_yes) { _, _ -> record(Event.YES) }
-            .setNegativeButton(R.string.aq_donation_no) { _, _ -> record(Event.NO) }
-            .setNeutralButton(R.string.aq_donation_dont_ask_again) { _, _ -> record(Event.DONT_ASK_AGAIN) }
+            .setView(
+                AnkiquestDonationPublication.question(
+                    requireContext(),
+                    AnkiquestDonation.disclosure(requireContext()),
+                    R.string.aq_donation_public_scope,
+                ),
+            ).setPositiveButton(R.string.aq_donation_yes) { _, _ ->
+                val publish = AnkiquestDonationPublication.ticked(dialog as? AlertDialog)
+                record(Answer.YES)
+                decision?.let { AnkiquestDonation.accept(requireContext().applicationContext, it, Event.YES, publish) }
+            }.setNegativeButton(R.string.aq_donation_no) { _, _ -> record(Answer.NO) }
+            .setNeutralButton(R.string.aq_donation_not_now) { _, _ -> record(Answer.NOT_NOW) }
             .create()
 
-    private fun record(event: Event) {
-        decision?.let { AnkiquestDonationPrompt.record(event, it) }
+    override fun onCancel(dialog: DialogInterface) {
+        super.onCancel(dialog)
+        record(Answer.NOT_NOW)
+    }
+
+    private fun record(answer: Answer) {
+        decision?.let { AnkiquestDonationPrompt.record(answer, moment, it) }
     }
 
     override fun onStart() {
@@ -356,6 +419,7 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
             dismiss()
             return
         }
+        AnkiquestDonation.followLinks(requireDialog() as AlertDialog)
         AnkiquestPostStudyPrompts.track(requireDialog())
     }
 }

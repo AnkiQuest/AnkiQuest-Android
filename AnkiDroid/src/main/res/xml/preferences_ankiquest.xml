@@ -179,5 +179,26 @@
             android:persistent="false"
             android:summary="@string/aq_donation_setting_summary"
             android:title="@string/aq_donation_campaign" />
+        <!-- Shows while the campaign gets the donation; its dialog holds the box and the whole explanation. -->
+        <Preference
+            android:key="@string/ankiquest_donation_public_key"
+            android:persistent="false"
+            android:title="@string/aq_donation_public_setting"
+            app:isPreferenceVisible="false" />
+        <!-- Shows once the collection has an ID; the donor quotes it to the campaign. -->
+        <Preference
+            android:key="@string/ankiquest_donation_id_key"
+            android:persistent="false"
+            android:title="@string/aq_donation_id"
+            app:isPreferenceVisible="false" />
+        <Preference
+            android:key="@string/ankiquest_donation_earlier_key"
+            android:persistent="false"
+            android:title="@string/aq_donation_earlier"
+            app:isPreferenceVisible="false" />
+        <Preference
+            android:key="@string/ankiquest_donation_page_key"
+            android:persistent="false"
+            android:title="@string/aq_donation_page" />
     </PreferenceCategory>
 </PreferenceScreen>

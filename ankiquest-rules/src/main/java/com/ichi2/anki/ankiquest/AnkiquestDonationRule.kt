@@ -26,12 +26,12 @@ object AnkiquestDonationRule {
     sealed interface Prompt {
         data object Unasked : Prompt
 
-        /** "No": not asked while now is before [untilMs]. */
+        /** "No" or a withdrawal: asked once more when RWKV is turned on. [untilMs] only matters to older versions. */
         data class AskLater(
             val untilMs: Long,
         ) : Prompt
 
-        /** "Don't ask again". */
+        /** The player answered that last question, or chose "Don't ask again" in an older version. */
         data object NeverAsk : Prompt
     }
 
@@ -59,7 +59,13 @@ object AnkiquestDonationRule {
     /** What the player does: an answer to the prompt or a recipient switch. */
     enum class Event { YES, NO, DONT_ASK_AGAIN, TURN_ON, TURN_OFF_SERVER, TURN_OFF_CAMPAIGN }
 
-    /** What the app reads when it opens. */
+    /** The only moments the app asks at. */
+    enum class Moment { FIRST_START, SIGN_UP, RWKV_ON }
+
+    /** What ends the question, or a later withdrawal. Closing the question counts as [NOT_NOW]. */
+    enum class Answer { YES, NOT_NOW, NO, WITHDRAW }
+
+    /** What the app reads before it asks. */
     data class Inputs(
         val nowMs: Long,
         val export: Export,
