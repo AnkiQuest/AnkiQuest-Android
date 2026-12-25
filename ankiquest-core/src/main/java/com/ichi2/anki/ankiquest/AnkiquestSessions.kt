@@ -4,7 +4,6 @@ package com.ichi2.anki.ankiquest
 
 import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
-import androidx.core.content.edit
 import java.io.IOException
 import java.util.UUID
 
@@ -73,9 +72,10 @@ object AnkiquestSessions {
     internal fun read(settings: Map<String, *>): AnkiquestSession? = store()?.read { settings[it] as? String }
 
     /**
-     * Saves [session] and then the preferences [update] changes. If only the first is saved, the two
-     * name different accounts and nobody is signed in. A null [session] signs out.
+     * Saves [session] and the preferences [update] changes. A null [session] signs out.
+     * If preferences fail to commit, discard the new token and report the failure.
      */
+    @Synchronized
     @Throws(IOException::class)
     fun replace(
         prefs: SharedPreferences,
@@ -84,9 +84,22 @@ object AnkiquestSessions {
     ) {
         val store = store() ?: throw IOException("AnkiQuest cannot save a sign-in without a profile store")
         store.write(prefs, session)
-        prefs.edit(commit = true) {
-            putString(AnkiquestPreferences.PREF_SESSION, UUID.randomUUID().toString())
-            update()
+
+        // A backup may run before settings sync records its owner. Save the account with this change.
+        val editor = prefs.edit()
+        editor.update()
+        editor.putString(AnkiquestPreferences.PREF_SESSION, UUID.randomUUID().toString())
+        val account =
+            session?.let {
+                val player = it.user.ifEmpty { prefs.text("username").orEmpty().trim() }
+                sha256(it.server, player)
+            }
+        editor.putString(AnkiquestPreferences.PREF_SESSION_ACCOUNT, account.orEmpty())
+        if (!editor.commit()) {
+            if (session != null) {
+                store.write(prefs, null)
+            }
+            throw IOException("AnkiQuest could not save the sign-in preferences")
         }
     }
 

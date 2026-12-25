@@ -54,8 +54,9 @@ class AnkiquestSessionMigration(
         val url = prefs.text(AnkiquestPreferences.PREF_URL)
         val player = prefs.text(AnkiquestPreferences.PREF_USER)
         val old = AnkiquestSession.of(url, player, prefs.text(AnkiquestPreferences.PREF_TOKEN))
+        val saved = prefs.text(AnkiquestPreferences.PREF_SESSION_ACCOUNT)
         val owner = prefs.text(AnkiquestPreferences.PRIVATE_OWNER).orEmpty()
-        if (!prefs.contains(AnkiquestPreferences.PREF_TOKEN) && owner.isEmpty()) {
+        if (!prefs.contains(AnkiquestPreferences.PREF_TOKEN) && saved == null && owner.isEmpty()) {
             return
         }
         val editor = prefs.edit().remove(AnkiquestPreferences.PREF_TOKEN)
@@ -65,8 +66,12 @@ class AnkiquestSessionMigration(
         if (account != null && sessions.read() == null) {
             if (old != null) {
                 AnkiquestEndedSession.remember(editor, AnkiquestEndedSession(account.notificationAccount, account.scope))
-            } else if (owner == account.notificationAccount) {
-                AnkiquestEndedSession.remember(editor, AnkiquestEndedSession(owner, scope = null))
+            } else {
+                // The settings owner can lag behind a sign-in or sign-out.
+                val matches = saved?.let { it == sha256(account.server, account.user) } ?: (owner == account.notificationAccount)
+                if (matches) {
+                    AnkiquestEndedSession.remember(editor, AnkiquestEndedSession(account.notificationAccount, scope = null))
+                }
             }
         }
         if (!editor.commit()) {

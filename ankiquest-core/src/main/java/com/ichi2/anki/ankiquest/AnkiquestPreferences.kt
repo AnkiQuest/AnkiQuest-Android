@@ -22,8 +22,11 @@ object AnkiquestPreferences {
     /** Changes with every sign-in and sign-out, so listeners hear of a new token without seeing it. */
     const val PREF_SESSION = "ankiquestSession"
 
+    /** The signed-in server and player, hashed without the token. Empty means an explicit sign-out. */
+    const val PREF_SESSION_ACCOUNT = "ankiquestSessionAccount"
+
     /** The preferences whose change can mean another account or another sign-in. */
-    val IDENTITY = setOf(PREF_URL, PREF_USER, PREF_TOKEN, PREF_SESSION)
+    val IDENTITY = setOf(PREF_URL, PREF_USER, PREF_TOKEN, PREF_SESSION, PREF_SESSION_ACCOUNT)
 
     /** Account that owns the active private settings and the settings saved for other accounts. */
     const val PRIVATE_OWNER = "ankiquestPrivateOwner"
