@@ -34,5 +34,6 @@
     <string name="aq_donation_lost" maxLength="41">Donation without a link</string>
     <string name="aq_donation_lost_summary">A sync removed this collection\'s link to a donation. AnkiQuest still has the donation.</string>
     <string name="aq_donation_lost_body">A sync removed this collection\'s link to the donation with the ID %1$s. This device no longer sends data for it, but other devices may, and AnkiQuest still has its copy. You can stop the donation here.</string>
+    <string name="aq_donation_unverified_body">AnkiQuest can\'t check the donation with the ID %1$s right now. You can stop all of it here. This device stops sending at once, and tells the server as soon as it can be reached.</string>
     <string name="aq_donation_withdraw_later">The donation stops as soon as the server can be reached</string>
 </resources>

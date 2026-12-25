@@ -515,6 +515,43 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
         }
 
     @Test
+    fun `without an account the settings need a server that takes such donations`(): Unit =
+        runBlocking {
+            assertTrue(AnkiquestDonation.offered())
+            features = listOf(AnkiquestDonation.FEATURE)
+            AnkiquestCapabilities.refresh(HomeAccount(server.url, "", ""))
+            assertFalse(AnkiquestDonation.offered())
+            signIn()
+            assertTrue(AnkiquestDonation.offered())
+        }
+
+    @Test
+    fun `a donation can be stopped while the server takes none`(): Unit =
+        runBlocking {
+            addReviews()
+            // Enrolled on another device.
+            signIn()
+            val id = "d4519c4e-8c1a-4d3b-9f2e-1a2b3c4d5e6f"
+            rows[id] = Row(null)
+            col.config.set(AnkiquestDonation.COLLECTION_KEY, id)
+            assertEquals(both, check().current())
+
+            features = emptyList()
+            AnkiquestCapabilities.refresh(assertNotNull(HomeAccount.current()))
+            before = { if ("donations" in it.path) TestResponse(HTTP_NOT_FOUND) else null }
+            assertNull(AnkiquestDonation.check())
+            assertTrue(AnkiquestDonation.offered())
+            assertEquals(id, AnkiquestDonation.unverified())
+            assertFalse(AnkiquestDonation.withdrawLost(targetContext, id))
+            assertNull(AnkiquestDonation.unverified())
+            assertTrue(AnkiquestDonation.earlierIds().isEmpty())
+
+            before = { null }
+            assertTrue(AnkiquestDonation.withdrawPending())
+            assertEquals(false to false, rows.getValue(id).let { it.server to it.campaign })
+        }
+
+    @Test
     fun `a lost enrollment keeps the code`(): Unit =
         runBlocking {
             sayYes()

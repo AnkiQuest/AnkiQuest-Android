@@ -133,7 +133,7 @@ internal object AnkiquestDonation {
     private const val PREF_WAITING = "ankiquestDonationWaiting"
     private const val PREF_ASKED = "ankiquestDonationAsked"
 
-    /** The donations this device asked the server to enroll, by owner and ID. A sync cannot remove them. */
+    /** The enrolled donations this device knows, by owner and ID. A sync cannot remove them. */
     private const val PREF_BEGUN = "ankiquestDonationBegun"
     private const val DISCLOSURE_HEADER = "X-AnkiQuest-Disclosure"
     private const val REVIEWS_HEADER = "X-AnkiQuest-Reviews"
@@ -258,8 +258,39 @@ internal object AnkiquestDonation {
         return Session(donor) { id }
     }
 
+    /**
+     * Whether the settings show the donation. Not when the server says it takes none and this
+     * collection never had one; while that is unknown, they do.
+     */
+    suspend fun offered(): Boolean {
+        if (refreshId() != candidate.id || earlierIds().isNotEmpty() || begun().isNotEmpty()) {
+            return true
+        }
+        val account = signedIn()
+        val donor = account ?: HomeAccount(server(), "", "")
+        return (if (account == null) FEATURE_CODE else FEATURE) in AnkiquestCapabilities.current(donor) ||
+            AnkiquestCapabilities.support(donor) == AnkiquestCapabilities.Support.LOADING
+    }
+
     /** What the server says now, or null when it cannot be verified. */
-    suspend fun check(): Decision? = session()?.lookup()
+    suspend fun check(): Decision? = session()?.lookup()?.also(::remember)
+
+    /** An enrollment seen here can be withdrawn here later, also while the server cannot be asked. */
+    private fun remember(decision: Decision) {
+        val consent = decision.current() ?: return
+        val entry = "${decision.session.donor.key}|${decision.session.activeId()}"
+        if ((consent.server is RecipientConsent.Enrolled || consent.campaign is RecipientConsent.Enrolled) && entry !in begun()) {
+            begin(entry)
+        }
+    }
+
+    /** This collection's donation while [check] gets no answer about it, or null when there is none to stop. */
+    suspend fun unverified(): String? {
+        val stored = storedId() ?: return null
+        val owner = begun().map { it.split('|') }.firstOrNull { it[1] == stored }?.first() ?: return null
+        val donor = donor(owner, stored) ?: return null
+        return stored.takeUnless { Recipient.entries.all { stopped(donor, stored, it) } }
+    }
 
     /**
      * Whether this collection's donation belongs to somebody this device cannot act for: a retraction
@@ -839,7 +870,7 @@ internal object AnkiquestDonation {
         }
 
     /**
-     * The donations this device started whose ID the collection no longer has. A sync that takes the
+     * The donations this device knows whose ID the collection no longer has. A sync that takes the
      * other side's settings removes it, and the server doesn't know. The ID never goes back by itself:
      * the collection may be another one now. One that another device withdrew is over.
      */
@@ -862,7 +893,7 @@ internal object AnkiquestDonation {
         return lost.map { it.substringAfter('|') }
     }
 
-    /** Withdraws the donation [collection] of [lost] from both recipients. Returns whether the server confirmed it. */
+    /** Withdraws the donation [collection] of [lost] or [unverified] from both recipients. Returns whether the server confirmed it. */
     suspend fun withdrawLost(
         context: Context,
         collection: String,
@@ -875,7 +906,7 @@ internal object AnkiquestDonation {
             // The campaign needs the ID to delete what it already has.
             withCol {
                 val earlier = config.get<List<String>>(EARLIER_KEY).orEmpty()
-                if (collection !in earlier) {
+                if (collection !in earlier && collection != config.get<String>(COLLECTION_KEY)) {
                     config.set(EARLIER_KEY, earlier + collection)
                 }
             }

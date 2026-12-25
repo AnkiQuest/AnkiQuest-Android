@@ -524,6 +524,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
         mockkObject(AnkiquestDonation)
         try {
             coEvery { AnkiquestDonation.check() } returns decision
+            coEvery { AnkiquestDonation.offered() } returns true
             every { AnkiquestDonation.stopped(decision, any()) } returns false
             every { AnkiquestDonation.tooLarge(decision, any()) } returns false
             coEvery { AnkiquestDonation.withdraw(any(), any(), any()) } returns decision
@@ -578,6 +579,23 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             }
         }
     }
+
+    @Test
+    fun `donations show as unverified only where the server may take them`() =
+        withDonation(AnkiquestDonationRule.Consent()) {
+            coEvery { AnkiquestDonation.check() } returns null
+            for (offered in listOf(true, false)) {
+                coEvery { AnkiquestDonation.offered() } returns offered
+                val fragment = open()
+                for (key in donationKeys) {
+                    val switch = fragment.switch(key)
+                    assertEquals(offered, switch.isVisible)
+                    assertFalse(switch.isEnabled)
+                    assertEquals(targetContext.getString(AnkiDroidR.string.aq_donation_setting_unverified), switch.summary)
+                }
+                assertEquals(offered, fragment.preference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible)
+            }
+        }
 
     @Test
     fun `the campaign ID can be copied, also after a withdrawal`() {
@@ -707,6 +725,21 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             assertTrue(DONATION_ID in dialog.findViewById<TextView>(android.R.id.message)!!.text)
             coVerify(exactly = 0) { AnkiquestDonation.withdrawLost(any(), any()) }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            coVerify(exactly = 1) { AnkiquestDonation.withdrawLost(any(), DONATION_ID) }
+        }
+
+    @Test
+    fun `a donation the server doesn't answer for can be stopped`() =
+        withDonation(AnkiquestDonationRule.Consent()) {
+            coEvery { AnkiquestDonation.check() } returns null
+            coEvery { AnkiquestDonation.unverified() } returns DONATION_ID
+            coEvery { AnkiquestDonation.withdrawLost(any(), any()) } returns false
+            val row = open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_lost_key)
+            assertTrue(row.isVisible)
+            assertEquals(targetContext.getString(AnkiDroidR.string.aq_donation_withdraw), row.title)
+            row.performClick()
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
             coVerify(exactly = 1) { AnkiquestDonation.withdrawLost(any(), DONATION_ID) }
         }

@@ -254,6 +254,22 @@ class AnkiquestDonationTest : RobolectricTest() {
         }
 
     @Test
+    fun `the settings leave donations out only where the server takes none`() =
+        runBlocking {
+            before = { TestResponse(HTTP_UNAVAILABLE) }
+            assertTrue(AnkiquestDonation.offered(), "unknown")
+            before = { null }
+            assertTrue(AnkiquestDonation.offered())
+            features = emptyList()
+            AnkiquestCapabilities.refresh(assertNotNull(HomeAccount.current()))
+            assertFalse(AnkiquestDonation.offered())
+
+            // Somebody who donated must still find it.
+            col.config.set(AnkiquestDonation.COLLECTION_KEY, "7e914fb3-d4da-4a56-a549-c61c502d707f")
+            assertTrue(AnkiquestDonation.offered())
+        }
+
+    @Test
     fun `nothing is asked of a server without donations`() =
         runBlocking {
             features = emptyList()

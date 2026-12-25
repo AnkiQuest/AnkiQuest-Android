@@ -28,5 +28,6 @@
     <string name="aq_donation_lost">Donación sin vínculo</string>
     <string name="aq_donation_lost_summary">Una sincronización eliminó el vínculo de esta colección con una donación. AnkiQuest todavía tiene la donación.</string>
     <string name="aq_donation_lost_body">Una sincronización eliminó el vínculo de esta colección con la donación con el ID %1$s. Este dispositivo ya no envía datos para ella, pero otros quizá sí, y AnkiQuest todavía tiene su copia. Puedes detener la donación aquí.</string>
+    <string name="aq_donation_unverified_body">AnkiQuest no puede comprobar ahora la donación con el ID %1$s. Puedes detenerla por completo aquí. Este dispositivo deja de enviar datos de inmediato y avisa al servidor en cuanto se pueda conectar con él.</string>
     <string name="aq_donation_withdraw_later">La donación se detendrá en cuanto se pueda conectar con el servidor</string>
 </resources>

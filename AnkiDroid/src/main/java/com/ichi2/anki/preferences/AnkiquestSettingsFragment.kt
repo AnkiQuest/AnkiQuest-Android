@@ -708,13 +708,15 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             val movable = AnkiquestDonation.movable()
             val lost = AnkiquestDonation.lost()
             val elsewhere = decision == null && AnkiquestDonation.elsewhere()
+            val unverified = if (decision == null && !elsewhere) AnkiquestDonation.unverified() else null
+            val offered = decision != null || AnkiquestDonation.offered()
             if (isAdded) {
-                showDonation(decision, elsewhere)
+                showDonation(decision, offered, elsewhere)
                 showPublication(decision, publication)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_id_key, id)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_earlier_key, earlier.joinToString("\n").ifEmpty { null })
-                bindDonationCode(code?.id, movable)
-                bindLostDonation(lost.firstOrNull())
+                bindDonationCode(code?.id, movable, offered)
+                bindLostDonation(unverified ?: lost.firstOrNull(), unverified != null)
             }
         }
     }
@@ -740,6 +742,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     private fun bindDonationCode(
         id: String?,
         movable: Boolean,
+        offered: Boolean,
     ) {
         requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_code_key).apply {
             isVisible = id != null
@@ -755,29 +758,44 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 true
             }
         }
-        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_saved_code_key).setOnPreferenceClickListener {
-            askForSavedCode()
-            true
-        }
-    }
-
-    /** A donation this device started whose ID a sync removed: only this row still leads to it. */
-    private fun bindLostDonation(id: String?) {
-        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_lost_key).apply {
-            isVisible = id != null
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_saved_code_key).apply {
+            isVisible = offered
             setOnPreferenceClickListener {
-                id?.let(::askAboutLost)
+                askForSavedCode()
                 true
             }
         }
     }
 
-    private fun askAboutLost(id: String) {
+    /**
+     * A donation the switches cannot stop: a sync removed its ID, or the server doesn't answer
+     * ([unverified]). Only this row leads to it.
+     */
+    private fun bindLostDonation(
+        id: String?,
+        unverified: Boolean,
+    ) {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_lost_key).apply {
+            isVisible = id != null
+            setTitle(if (unverified) AnkiDroidR.string.aq_donation_withdraw else AnkiDroidR.string.aq_donation_lost)
+            setSummary(if (unverified) AnkiDroidR.string.aq_donation_setting_unverified else AnkiDroidR.string.aq_donation_lost_summary)
+            setOnPreferenceClickListener {
+                id?.let { askAboutLost(it, unverified) }
+                true
+            }
+        }
+    }
+
+    private fun askAboutLost(
+        id: String,
+        unverified: Boolean,
+    ) {
+        val body = if (unverified) AnkiDroidR.string.aq_donation_unverified_body else AnkiDroidR.string.aq_donation_lost_body
         val dialog =
             AlertDialog
                 .Builder(requireContext())
-                .setTitle(AnkiDroidR.string.aq_donation_lost)
-                .setMessage(getString(AnkiDroidR.string.aq_donation_lost_body, id))
+                .setTitle(if (unverified) AnkiDroidR.string.aq_donation_withdraw else AnkiDroidR.string.aq_donation_lost)
+                .setMessage(getString(body, id))
                 .setPositiveButton(AnkiDroidR.string.aq_donation_withdraw) { _, _ ->
                     launchCatchingTask {
                         val done = AnkiquestDonation.withdrawLost(requireContext().applicationContext, id)
@@ -848,15 +866,16 @@ class AnkiquestSettingsFragment : SettingsFragment() {
 
     private fun showDonation(
         decision: AnkiquestDonationPrompt.Decision?,
+        offered: Boolean = true,
         elsewhere: Boolean = false,
     ) {
         val consent = decision?.current()
         val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
         val campaign = AnkiquestDonation.campaign != null
-        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible = campaign
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible = offered && campaign
         for ((key, recipient) in DONATION_SWITCHES) {
             val donation = requirePreference<SwitchPreferenceCompat>(key)
-            donation.isVisible = campaign || recipient == Recipient.SERVER
+            donation.isVisible = offered && (campaign || recipient == Recipient.SERVER)
             if (decision == null || consent == null) {
                 donation.isEnabled = false
                 donation.isChecked = false
