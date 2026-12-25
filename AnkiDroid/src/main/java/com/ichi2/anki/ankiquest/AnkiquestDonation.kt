@@ -841,14 +841,25 @@ internal object AnkiquestDonation {
     /**
      * The donations this device started whose ID the collection no longer has. A sync that takes the
      * other side's settings removes it, and the server doesn't know. The ID never goes back by itself:
-     * the collection may be another one now.
+     * the collection may be another one now. One that another device withdrew is over.
      */
     suspend fun lost(): List<String> {
         val stored = storedId()
-        return begun().map { it.split('|') }.mapNotNull { (owner, collection) ->
-            val donor = donor(owner, collection)
-            collection.takeIf { it != stored && donor != null && Recipient.entries.any { of -> !stopped(donor, it, of) } }
-        }
+        val lost =
+            begun().filter { entry ->
+                val (owner, collection) = entry.split('|')
+                val donor = if (collection == stored) null else donor(owner, collection)
+                if (donor == null || Recipient.entries.all { stopped(donor, collection, it) }) {
+                    return@filter false
+                }
+                val consent = Session(donor) { collection }.lookup()?.current()
+                val over = consent == Consent(RecipientConsent.OptedOut, RecipientConsent.OptedOut)
+                if (over) {
+                    end(entry)
+                }
+                !over
+            }
+        return lost.map { it.substringAfter('|') }
     }
 
     /** Withdraws the donation [collection] of [lost] from both recipients. Returns whether the server confirmed it. */
