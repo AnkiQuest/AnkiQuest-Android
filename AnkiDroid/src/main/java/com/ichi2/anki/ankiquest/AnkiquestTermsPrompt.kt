@@ -11,7 +11,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ichi2.anki.AnkiActivity
+import com.ichi2.anki.CommonString
 import com.ichi2.anki.ankiquest.ui.R
+import com.ichi2.anki.common.android.AdaptionUtil
 import com.ichi2.anki.common.utils.android.showThemedToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -42,7 +44,15 @@ internal object AnkiquestTermsPrompt {
                 .setNeutralButton(R.string.aq_terms_read, null)
                 .show()
         // Set after show, so the button doesn't close the question.
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { activity.openUrl(page.toUri()) }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            if (AdaptionUtil.hasWebBrowser(activity)) {
+                activity.openUrl(page.toUri())
+            } else {
+                // Friends and Profile have no snackbar host. Keep the link visible in the question.
+                val message = activity.getString(CommonString.no_browser_msg, page)
+                dialog.setMessage(activity.getString(R.string.aq_terms_question) + "\n\n" + message)
+            }
+        }
         val observer =
             object : DefaultLifecycleObserver {
                 override fun onDestroy(owner: LifecycleOwner) = dialog.dismiss()

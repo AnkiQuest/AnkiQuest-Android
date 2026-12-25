@@ -59,6 +59,7 @@ class AnkiquestTermsPromptTest : RobolectricTest() {
         val question = question()
         question.getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
         assertTrue(question.isShowing, "reading the terms keeps the question")
+        coVerify(exactly = 0) { AnkiquestApi.call(identity, "POST", PATH, any(), any()) }
         assertEquals("https://anki.example.test/terms", AnkiquestTerms.page(identity.server))
 
         question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
