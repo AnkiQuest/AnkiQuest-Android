@@ -110,6 +110,13 @@ class AnkiquestDeviceSessions(
                 file.failWrite(stream)
             }
         }
+
+        // AtomicFile can log a failed rename and still return from finishWrite.
+        // Never keep a session in memory that a new store cannot read.
+        known = Known.Unread
+        if (read() != session) {
+            throw IOException("The AnkiQuest sign-in could not be saved")
+        }
     }
 
     companion object {

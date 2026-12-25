@@ -204,6 +204,26 @@ class AnkiquestSessionMigrationTest {
     }
 
     @Test
+    fun `a failed rename cannot leave a sign-in only in memory`() {
+        val isolated = File(directory, "rename")
+        val store = AnkiquestDeviceSessions(isolated, "default")
+        val target = File(isolated, "default")
+        // A nonempty directory cannot be replaced by the pending file.
+        assertTrue(target.mkdirs())
+        File(target, "other").writeText("keep")
+
+        assertFailsWith<IOException> { store.write(AnkiquestSession.of(SERVER, "player", "new")) }
+        assertNull(store.read())
+        assertNull(AnkiquestDeviceSessions(isolated, "default").read())
+        assertEquals("keep", File(target, "other").readText())
+
+        assertTrue(File(target, "other").delete())
+        assertTrue(target.delete())
+        store.write(AnkiquestSession.of(SERVER, "player", "retry"))
+        assertEquals("retry", AnkiquestDeviceSessions(isolated, "default").read()?.token)
+    }
+
+    @Test
     fun `a damaged or misplaced record signs nobody in`() {
         sessions(profiles[1]).write(AnkiquestSession.of(SERVER, "player", "valid"))
         File(directory, profiles[1]).copyTo(File(directory, profiles[2]))
