@@ -102,7 +102,7 @@ internal class AnkiquestRedaction(
             val defaultHost = AnkiquestAccount.DEFAULT_SERVER.toHttpUrlOrNull()?.host
             return AnkiquestRedaction(
                 listOfNotNull(defaultHost, custom),
-                listOfNotNull(prefs.getString(AnkiquestPreferences.PREF_TOKEN, null)),
+                listOfNotNull(AnkiquestSessions.read(prefs)?.token),
             )
         }
 

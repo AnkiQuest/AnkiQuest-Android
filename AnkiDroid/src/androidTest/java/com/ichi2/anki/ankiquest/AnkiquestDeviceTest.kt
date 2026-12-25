@@ -3,7 +3,6 @@
 package com.ichi2.anki.ankiquest
 
 import android.content.SharedPreferences
-import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ListenableWorker.Result
 import androidx.work.testing.TestListenableWorkerBuilder
@@ -37,15 +36,17 @@ class AnkiquestDeviceTest : InstrumentedTest() {
      * the account (poll markers, caches), and AnkiQuest keeps all of it in the default preferences.
      */
     private lateinit var saved: Map<String, *>
+    private var savedSession: AnkiquestSession? = null
 
     @Before
     fun savePrefs() {
         saved = AnkiDroidApp.sharedPrefs().all.toMap()
+        savedSession = AnkiquestSessions.read()
     }
 
     @After
     fun restorePrefs() {
-        AnkiDroidApp.sharedPrefs().edit(commit = true) {
+        AnkiquestSessions.replace(AnkiDroidApp.sharedPrefs(), savedSession) {
             clear()
             saved.forEach { (key, value) -> put(key, value) }
         }
@@ -83,10 +84,12 @@ class AnkiquestDeviceTest : InstrumentedTest() {
      */
     @Test
     fun pollWorkerRuns() {
-        AnkiDroidApp.sharedPrefs().edit {
+        AnkiquestSessions.replace(
+            AnkiDroidApp.sharedPrefs(),
+            AnkiquestSession.of(UNREACHABLE_SERVER, TEST_PLAYER, TEST_TOKEN),
+        ) {
             putString(AnkiquestPreferences.PREF_URL, UNREACHABLE_SERVER)
             putString(AnkiquestPreferences.PREF_USER, TEST_PLAYER)
-            putString(AnkiquestPreferences.PREF_TOKEN, TEST_TOKEN)
         }
         val worker = TestListenableWorkerBuilder<AnkiquestPollWorker>(testContext).build()
 

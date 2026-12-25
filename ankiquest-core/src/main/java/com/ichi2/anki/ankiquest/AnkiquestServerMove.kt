@@ -4,7 +4,6 @@ package com.ichi2.anki.ankiquest
 
 import android.content.SharedPreferences
 import androidx.annotation.VisibleForTesting
-import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,6 +12,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
+import java.io.IOException
 
 /**
  * Moves the saved account to the server's main address, the `public_url` it names at
@@ -75,7 +75,13 @@ object AnkiquestServerMove {
                     false
                 }
             }
-        return works && move(prefs, account, moved)
+        return works &&
+            try {
+                move(prefs, account, moved)
+            } catch (e: IOException) {
+                Timber.w(e, "AnkiQuest account could not move to the main address")
+                false
+            }
     }
 
     /**
@@ -92,15 +98,16 @@ object AnkiquestServerMove {
         if (from.token != to.token || HomeAccount.current(prefs)?.scope != from.scope) return false
         val settings = prefs.all
         val destination = settings + mapOf(AnkiquestPreferences.PREF_URL to to.server, AnkiquestPreferences.PREF_USER to to.user)
+        val session = AnkiquestSession.of(to.server, to.user, to.token)
         val hashes =
             mapOf(
                 from.scope to to.scope,
-                HomeAccount.fingerprint(settings) to HomeAccount.fingerprint(destination),
+                HomeAccount.fingerprint(settings) to HomeAccount.fingerprint(destination, session),
                 sha256(from.server, from.user) to sha256(to.server, to.user),
             )
-        prefs.edit(commit = true) {
+        AnkiquestSessions.replace(prefs, session) {
             for ((key, value) in settings) {
-                if (!AnkiquestPreferences.owns(key) || key in ACCOUNT_KEYS) continue
+                if (!AnkiquestPreferences.owns(key) || key in AnkiquestPreferences.IDENTITY) continue
                 val newKey = movedKey(key, from, to, hashes)
                 val newValue =
                     when (key) {
@@ -118,8 +125,6 @@ object AnkiquestServerMove {
         }
         return true
     }
-
-    private val ACCOUNT_KEYS = setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)
 
     /** Only move the map key. A countdown title or another player's settings may contain the same text. */
     private fun moveSettings(
@@ -154,7 +159,7 @@ object AnkiquestServerMove {
         return moved.substring(0, at) + ":" + replacement + moved.substring(end)
     }
 
-    private fun movedValue(
+    internal fun movedValue(
         value: Any?,
         hashes: Map<String, String>,
     ): Any? =
@@ -164,13 +169,13 @@ object AnkiquestServerMove {
             else -> value
         }
 
-    private fun replaceHashes(
+    internal fun replaceHashes(
         text: String,
         hashes: Map<String, String>,
     ): String = hashes.entries.fold(text) { moved, (old, new) -> moved.replace(old, new) }
 
     @Suppress("UNCHECKED_CAST")
-    private fun SharedPreferences.Editor.put(
+    internal fun SharedPreferences.Editor.put(
         key: String,
         value: Any?,
     ) {

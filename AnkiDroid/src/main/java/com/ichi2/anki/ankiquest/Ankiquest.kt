@@ -295,7 +295,7 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
      */
     fun onProviderAnswer(context: Context) {
         val account = HomeAccount.current() ?: return
-        if (account.token.isEmpty()) return
+        if (account.token.isEmpty() && AnkiquestEndedSession.waiting() == null) return
         scope.launch { recordAnswers() }
         AnkiquestPoll.uploadAnswered(context)
     }

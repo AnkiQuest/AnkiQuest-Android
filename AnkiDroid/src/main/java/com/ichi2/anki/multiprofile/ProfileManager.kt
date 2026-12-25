@@ -13,6 +13,7 @@ import androidx.annotation.CheckResult
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import com.ichi2.anki.ankiquest.AnkiquestDeviceSessions
 import com.ichi2.anki.common.crashreporting.CrashReportService
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.storage.AnkiDroidFolder
@@ -447,6 +448,7 @@ class ProfileManager private constructor(
             }
             deleteNamespacedSharedPreferences(appDataRoot, profileId)
         }
+        AnkiquestDeviceSessions(AnkiquestDeviceSessions.directory(profileContext), profileId.value).write(session = null)
 
         val collectionDir = resolveStoredCollectionDir(profileId)
         if (collectionDir != null) {
@@ -601,7 +603,9 @@ class ProfileManager private constructor(
         defaultFolders.forEach { folderName ->
             val folder = File(appDataRoot, folderName)
             if (folder.exists()) {
-                folder.deleteRecursively()
+                // AnkiQuest keeps every profile's sign-in here.
+                folder.listFiles()?.filter { it.name != AnkiquestDeviceSessions.FOLDER }?.forEach { it.deleteRecursively() }
+                folder.delete()
             }
         }
 

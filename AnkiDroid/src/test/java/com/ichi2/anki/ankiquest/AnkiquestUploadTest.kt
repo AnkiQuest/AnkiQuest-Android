@@ -293,6 +293,28 @@ class AnkiquestUploadTest : RobolectricTest() {
         }
 
     @Test
+    fun `reviews done before signing in again are uploaded once, and earlier ones not again`() =
+        runBlocking {
+            Ankiquest.uploadPending(targetContext)
+            server.requests.clear()
+            AnkiquestTestSignIn.end(HomeAccount.current()!!)
+
+            answerThroughProvider()
+            val answered = col.db.queryLongScalar("select max(id) from revlog")
+            withTimeout(10_000) {
+                while (answered !in AnkiquestReviewOffsets.read(AnkiDroidApp.sharedPrefs())) delay(10)
+            }
+            TestListenableWorkerBuilder<AnkiquestUploadWorker>(targetContext).build().doWork()
+            assertTrue(requests.none { it.path.startsWith("/api/reviews/") }, "nothing is sent without a sign-in")
+
+            AnkiquestProfileChoice.signIn(AnkiquestAccount.Signed(url, "cerro", "new-token"))
+            Ankiquest.uploadPending(targetContext)
+
+            assertEquals(listOf(answered), uploadedIds())
+            assertEquals("Bearer new-token", requests.single { it.path == "/api/reviews/cerro" }.authorization)
+        }
+
+    @Test
     fun `an answer from another app is uploaded soon after, with its time zone`() =
         runBlocking {
             Ankiquest.uploadPending(targetContext)

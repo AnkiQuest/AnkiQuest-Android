@@ -24,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
+import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CommonString
 import com.ichi2.anki.ankiquest.Ankiquest
 import com.ichi2.anki.ankiquest.AnkiquestAccount
@@ -42,6 +43,7 @@ import com.ichi2.anki.ankiquest.AnkiquestPreferences
 import com.ichi2.anki.ankiquest.AnkiquestReportDialog
 import com.ichi2.anki.ankiquest.AnkiquestReports
 import com.ichi2.anki.ankiquest.AnkiquestServerUpdate
+import com.ichi2.anki.ankiquest.AnkiquestSessions
 import com.ichi2.anki.ankiquest.HomeAccount
 import com.ichi2.anki.ankiquest.HomeAccountChanged
 import com.ichi2.anki.ankiquest.ui.R
@@ -199,6 +201,15 @@ class AnkiquestSignInFragment : SettingsFragment() {
                 val typed = preference.text.orEmpty()
                 if (AnkiquestHosts.insecure(typed)) "$summary\n${getString(R.string.ankiquest_check_insecure, typed.trim())}" else summary
             }
+        url.setOnPreferenceChangeListener { _, value -> saveSignIn { AnkiquestSessions.rebind(it, url = value as String) } }
+        requirePreference<Preference>(R.string.ankiquest_user_key).setOnPreferenceChangeListener { _, value ->
+            saveSignIn { AnkiquestSessions.rebind(it, player = value as String) }
+        }
+        // The token is never shown again or kept with the other settings, so an empty field means no change.
+        requirePreference<Preference>(R.string.ankiquest_token_key).setOnPreferenceChangeListener { _, value ->
+            (value as String).takeIf { it.isNotBlank() }?.let { token -> saveSignIn { AnkiquestSessions.enter(it, token) } }
+            false
+        }
         requirePreference<Preference>(AnkiDroidR.string.ankiquest_debug_info_key).setOnPreferenceClickListener {
             launchCatchingTask { DebugInfoService.copyReport(requireContext()) }
             true
@@ -223,6 +234,16 @@ class AnkiquestSignInFragment : SettingsFragment() {
             true
         }
     }
+
+    /** Runs [save]; answers whether it worked and says so when it did not. */
+    private fun saveSignIn(save: (SharedPreferences) -> Unit): Boolean =
+        try {
+            save(AnkiDroidApp.sharedPrefs())
+            true
+        } catch (e: IOException) {
+            alert(failure(e))
+            false
+        }
 
     override fun onDestroyView() {
         reports?.close()
@@ -259,7 +280,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
         key: String?,
     ) {
         super.onSharedPreferenceChanged(sharedPreferences, key)
-        if (key in setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)) {
+        if (key in AnkiquestPreferences.IDENTITY) {
             afterReauth = null
             reports?.close()
             reports = null

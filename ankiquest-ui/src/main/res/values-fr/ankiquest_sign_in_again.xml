@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_sign_in_again">Reconnecte-toi à AnkiQuest</string>
+    <string name="aq_sign_in_again_body">Ta connexion reste maintenant sur ce téléphone et ne fait jamais partie d’une sauvegarde. Il faut donc te reconnecter une fois après cette mise à jour ou sur un nouveau téléphone. Tes réglages sont toujours là, et les révisions faites entre-temps sont envoyées dès que tu es connecté.</string>
+</resources>

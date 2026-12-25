@@ -26,7 +26,9 @@ import com.ichi2.anki.CollectionManager.CollectionOpenFailure
 import com.ichi2.anki.RobolectricTest.CollectionStorageMode.IN_MEMORY_NO_FOLDERS
 import com.ichi2.anki.RobolectricTest.CollectionStorageMode.IN_MEMORY_WITH_MEDIA
 import com.ichi2.anki.RobolectricTest.CollectionStorageMode.ON_DISK
+import com.ichi2.anki.ankiquest.AnkiquestSessions
 import com.ichi2.anki.ankiquest.BackgroundWork
+import com.ichi2.anki.ankiquest.PreferenceSessions
 import com.ichi2.anki.common.android.AdaptionUtil
 import com.ichi2.anki.common.annotations.UseContextParameter
 import com.ichi2.anki.common.preferences.SharedPreferencesTestHook
@@ -152,6 +154,7 @@ open class RobolectricTest(
         TimeManager.resetWith(MockTime(2020, 7, 7, 7, 0, 0, 0, 10))
         BackgroundWork.reset()
         throwOnShowError = true
+        AnkiquestSessions.override = PreferenceSessions
 
         // See the Android logging (from Timber)
         ShadowLog.stream =
@@ -196,6 +199,7 @@ open class RobolectricTest(
     @CallSuper
     open fun tearDown() {
         throwOnShowError = false
+        AnkiquestSessions.override = null
         // If you don't clean up your ActivityControllers you will get OOM errors
         for (controller in controllersForCleanup) {
             try {

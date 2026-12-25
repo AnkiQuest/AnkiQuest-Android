@@ -200,7 +200,23 @@ object AnkiquestReply {
         val notification = data.getLong(EXTRA_NOTIFICATION, 0)
         val account = data.getString(EXTRA_REPLY_ACCOUNT).orEmpty()
         val scope = data.getString(EXTRA_REPLY_SCOPE).orEmpty()
-        if (message.isEmpty() || notification <= 0 || account.isEmpty() || scope.isEmpty() || !current(data)) return Outcome.FAILED
+        if (message.isEmpty() || notification <= 0 || account.isEmpty() || scope.isEmpty()) return Outcome.FAILED
+
+        // The app ended this sign-in itself: the reply waits for the player to sign in again.
+        if (AnkiquestEndedSession.waiting() == AnkiquestEndedSession(account, scope)) {
+            return Outcome.RETRY
+        }
+        AnkiquestEndedSession.resumed(scope)?.let { successor ->
+            // Waiting used up the attempts, so a broken connection may always try again.
+            val moved =
+                Data
+                    .Builder()
+                    .putAll(data)
+                    .putString(EXTRA_REPLY_SCOPE, successor)
+                    .build()
+            return run(context, moved, attempt = 0)
+        }
+        if (!current(data)) return Outcome.FAILED
         return try {
             if (data.getBoolean(EXTRA_REACT, false)) {
                 AnkiquestFeed.react(notification, account, scope)

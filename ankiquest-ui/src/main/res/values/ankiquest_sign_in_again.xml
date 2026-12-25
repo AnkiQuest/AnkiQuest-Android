@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_sign_in_again">Sign in to AnkiQuest again</string>
+    <string name="aq_sign_in_again_body">Your sign-in now stays on this phone and is never part of a phone backup. That takes one new sign-in after this update, or on a new phone. Your settings are still here, and reviews you do in the meantime are sent once you have signed in.</string>
+</resources>

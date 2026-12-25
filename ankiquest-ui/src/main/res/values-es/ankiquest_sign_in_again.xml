@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_sign_in_again">Vuelve a iniciar sesión en AnkiQuest</string>
+    <string name="aq_sign_in_again_body">Tu sesión ahora se queda en este teléfono y nunca forma parte de una copia de seguridad. Por eso tienes que iniciar sesión una vez después de esta actualización o en un teléfono nuevo. Tus ajustes siguen aquí y los repasos que hagas mientras tanto se envían cuando inicies sesión.</string>
+</resources>

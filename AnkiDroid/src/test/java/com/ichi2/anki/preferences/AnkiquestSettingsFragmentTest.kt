@@ -40,6 +40,7 @@ import com.ichi2.anki.ankiquest.AnkiquestPreferences
 import com.ichi2.anki.ankiquest.AnkiquestRwkv
 import com.ichi2.anki.ankiquest.AnkiquestSharing
 import com.ichi2.anki.ankiquest.AnkiquestSubscriptions
+import com.ichi2.anki.ankiquest.AnkiquestTestSignIn
 import com.ichi2.anki.ankiquest.AnkiquestUpdater
 import com.ichi2.anki.ankiquest.HomeAccount
 import com.ichi2.anki.ankiquest.IncomingSubscriptions
@@ -126,6 +127,14 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
         assertTrue(fragment.preference<PreferenceCategory>(R.string.ankiquest_app_group_key).isVisible)
         assertTrue(fragment.preference<Preference>(R.string.ankiquest_sign_in_screen_key).isVisible)
         coVerify(exactly = 0) { AnkiquestCommunity.reminders(any()) }
+    }
+
+    @Test
+    fun `a player the app signed out is told why`() {
+        AnkiquestTestSignIn.end(assertNotNull(HomeAccount.current()))
+        val signIn = open().preference<Preference>(R.string.ankiquest_sign_in_key)
+        assertEquals(targetContext.getString(R.string.aq_sign_in_again_body), signIn.summary)
+        assertTrue(signIn.isSelectable)
     }
 
     @Test

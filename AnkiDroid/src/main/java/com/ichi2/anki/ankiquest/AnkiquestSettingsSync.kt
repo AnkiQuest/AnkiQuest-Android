@@ -50,9 +50,6 @@ internal object AnkiquestSettingsSync {
     /** [PREF_OWNER] when no one is signed in. */
     private const val SIGNED_OUT = ""
 
-    /** The preferences that say who is signed in. */
-    private val ACCOUNT_PREFS = setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)
-
     /** How a preference keeps its value on this phone. */
     private enum class Storage {
         BOOLEAN,
@@ -307,9 +304,14 @@ internal object AnkiquestSettingsSync {
         }
     }
 
-    /** Whose private settings [prefs] are for: the signed-in [HomeAccount.notificationAccount], or [SIGNED_OUT]. */
+    /**
+     * Whose private settings [prefs] are for: the signed-in [HomeAccount.notificationAccount], or
+     * [SIGNED_OUT]. They stay with a player the app asks to sign in again.
+     */
     fun ownerOf(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()): String =
-        HomeAccount.current(prefs)?.takeIf { it.token.isNotEmpty() }?.notificationAccount ?: SIGNED_OUT
+        HomeAccount.current(prefs)?.takeIf { it.token.isNotEmpty() }?.notificationAccount
+            ?: AnkiquestEndedSession.waiting(prefs)?.account
+            ?: SIGNED_OUT
 
     /**
      * Runs [edit] on the private settings of [owner], from [ownerOf] when the player acted. Under the
@@ -635,7 +637,7 @@ internal object AnkiquestSettingsSync {
         key: String?,
     ) {
         val context = app ?: return
-        if (key in ACCOUNT_PREFS) {
+        if (key in AnkiquestPreferences.IDENTITY) {
             switchOwner(prefs)
             return
         }
