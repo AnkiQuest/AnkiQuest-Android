@@ -515,6 +515,17 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
         }
 
     @Test
+    fun `without an account the settings need a server that takes such donations`(): Unit =
+        runBlocking {
+            assertTrue(AnkiquestDonation.offered())
+            features = listOf(AnkiquestDonation.FEATURE)
+            AnkiquestCapabilities.refresh(HomeAccount(server.url, "", ""))
+            assertFalse(AnkiquestDonation.offered())
+            signIn()
+            assertTrue(AnkiquestDonation.offered())
+        }
+
+    @Test
     fun `a lost enrollment keeps the code`(): Unit =
         runBlocking {
             sayYes()

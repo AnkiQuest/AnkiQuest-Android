@@ -708,12 +708,13 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             val movable = AnkiquestDonation.movable()
             val lost = AnkiquestDonation.lost()
             val elsewhere = decision == null && AnkiquestDonation.elsewhere()
+            val offered = decision != null || AnkiquestDonation.offered()
             if (isAdded) {
-                showDonation(decision, elsewhere)
+                showDonation(decision, offered, elsewhere)
                 showPublication(decision, publication)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_id_key, id)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_earlier_key, earlier.joinToString("\n").ifEmpty { null })
-                bindDonationCode(code?.id, movable)
+                bindDonationCode(code?.id, movable, offered)
                 bindLostDonation(lost.firstOrNull())
             }
         }
@@ -740,6 +741,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     private fun bindDonationCode(
         id: String?,
         movable: Boolean,
+        offered: Boolean,
     ) {
         requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_code_key).apply {
             isVisible = id != null
@@ -755,9 +757,12 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 true
             }
         }
-        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_saved_code_key).setOnPreferenceClickListener {
-            askForSavedCode()
-            true
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_saved_code_key).apply {
+            isVisible = offered
+            setOnPreferenceClickListener {
+                askForSavedCode()
+                true
+            }
         }
     }
 
@@ -848,15 +853,16 @@ class AnkiquestSettingsFragment : SettingsFragment() {
 
     private fun showDonation(
         decision: AnkiquestDonationPrompt.Decision?,
+        offered: Boolean = true,
         elsewhere: Boolean = false,
     ) {
         val consent = decision?.current()
         val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
         val campaign = AnkiquestDonation.campaign != null
-        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible = campaign
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible = offered && campaign
         for ((key, recipient) in DONATION_SWITCHES) {
             val donation = requirePreference<SwitchPreferenceCompat>(key)
-            donation.isVisible = campaign || recipient == Recipient.SERVER
+            donation.isVisible = offered && (campaign || recipient == Recipient.SERVER)
             if (decision == null || consent == null) {
                 donation.isEnabled = false
                 donation.isChecked = false
