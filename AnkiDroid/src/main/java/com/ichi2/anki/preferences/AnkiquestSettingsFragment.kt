@@ -671,12 +671,13 @@ class AnkiquestSettingsFragment : SettingsFragment() {
 
     /**
      * The switch is this device's consent, which never leaves it. Until the app can make the
-     * donation export, it is off, disabled and says why; the prompt asks when the export arrives.
+     * donation export, there is nothing to switch, so it is hidden and off.
      */
     private fun bindDonation() {
         val donation = requirePreference<SwitchPreferenceCompat>(AnkiDroidR.string.ankiquest_donation_key)
         val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
         donation.isChecked = available && AnkiquestDonationPrompt.enrolled()
+        donation.isVisible = available
         donation.isEnabled = available
         donation.setSummary(
             if (available) {
