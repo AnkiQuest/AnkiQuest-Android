@@ -480,6 +480,9 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     fun `both donation switches are disabled until verified collection status exists`() {
         AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.MISSING
         val fragment = open()
+        val group = fragment.preference<PreferenceCategory>(AnkiDroidR.string.ankiquest_donation_group_key)
+        assertTrue(group.isVisible)
+        assertEquals(targetContext.getString(AnkiDroidR.string.aq_donation_setting), group.title)
         val keys = listOf(AnkiDroidR.string.ankiquest_donation_key, AnkiDroidR.string.ankiquest_donation_campaign_key)
         for (key in keys) {
             val donation = fragment.switch(key)
@@ -594,6 +597,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
                     assertEquals(targetContext.getString(AnkiDroidR.string.aq_donation_setting_unverified), switch.summary)
                 }
                 assertEquals(offered, fragment.preference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible)
+                assertEquals(offered, fragment.preference<PreferenceCategory>(AnkiDroidR.string.ankiquest_donation_group_key).isVisible)
             }
         }
 

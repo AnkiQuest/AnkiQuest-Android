@@ -140,6 +140,34 @@
             android:persistent="false"
             android:summary="@string/aq_optimize_setting_summary"
             android:title="@string/aq_optimize_setting" />
+        <ListPreference
+            android:defaultValue="stable"
+            android:entries="@array/ankiquest_update_channel_entries"
+            android:entryValues="@array/ankiquest_update_channel_values"
+            android:key="@string/ankiquest_update_channel_key"
+            android:title="@string/ankiquest_update_channel_title"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            android:key="@string/ankiquest_check_updates_key"
+            android:title="@string/ankiquest_check_updates_title" />
+        <Preference
+            android:key="@string/ankiquest_ecosystem_key"
+            android:persistent="false"
+            android:title="@string/ankiquest_ecosystem_title"
+            android:summary="@string/ankiquest_ecosystem_summary" />
+        <Preference
+            android:key="@string/ankiquest_debug_info_key"
+            android:persistent="false"
+            android:title="@string/ankiquest_debug_info_title" />
+        <Preference
+            android:key="@string/aq_privacy_key"
+            android:persistent="false"
+            android:title="@string/aq_privacy_title"
+            android:summary="@string/aq_privacy_summary" />
+    </PreferenceCategory>
+    <PreferenceCategory
+        android:key="@string/ankiquest_donation_group_key"
+        android:title="@string/aq_donation_setting">
         <!-- Consent belongs to the collection on the server. Neither switch persists a local choice. -->
         <SwitchPreferenceCompat
             android:key="@string/ankiquest_donation_key"
@@ -197,29 +225,5 @@
             android:persistent="false"
             android:summary="@string/aq_donation_saved_code_summary"
             android:title="@string/aq_donation_saved_code" />
-        <ListPreference
-            android:defaultValue="stable"
-            android:entries="@array/ankiquest_update_channel_entries"
-            android:entryValues="@array/ankiquest_update_channel_values"
-            android:key="@string/ankiquest_update_channel_key"
-            android:title="@string/ankiquest_update_channel_title"
-            app:useSimpleSummaryProvider="true" />
-        <Preference
-            android:key="@string/ankiquest_check_updates_key"
-            android:title="@string/ankiquest_check_updates_title" />
-        <Preference
-            android:key="@string/ankiquest_ecosystem_key"
-            android:persistent="false"
-            android:title="@string/ankiquest_ecosystem_title"
-            android:summary="@string/ankiquest_ecosystem_summary" />
-        <Preference
-            android:key="@string/ankiquest_debug_info_key"
-            android:persistent="false"
-            android:title="@string/ankiquest_debug_info_title" />
-        <Preference
-            android:key="@string/aq_privacy_key"
-            android:persistent="false"
-            android:title="@string/aq_privacy_title"
-            android:summary="@string/aq_privacy_summary" />
     </PreferenceCategory>
 </PreferenceScreen>
