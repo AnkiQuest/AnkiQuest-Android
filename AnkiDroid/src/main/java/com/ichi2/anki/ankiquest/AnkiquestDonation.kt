@@ -398,7 +398,7 @@ internal object AnkiquestDonation {
     }
 
     fun followLinks(dialog: AlertDialog) {
-        dialog.findViewById<TextView>(android.R.id.message)?.movementMethod = LinkMovementMethod.getInstance()
+        dialog.findViewById<TextView>(R.id.ankiquest_donation_message)?.movementMethod = LinkMovementMethod.getInstance()
     }
 
     /** Enrolls after the player agreed to the disclosure of [decision], and says so when that failed. [publish] is the box below it. */
