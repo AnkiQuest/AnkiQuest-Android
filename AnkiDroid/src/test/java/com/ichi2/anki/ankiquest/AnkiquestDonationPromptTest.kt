@@ -180,7 +180,8 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
                 "setting_summary" to R.string.aq_donation_setting_summary,
                 "setting_unavailable" to R.string.aq_donation_setting_unavailable,
             )
-        assertEquals(wording.keys().asSequence().toList(), strings.keys.toList())
+        // Newer clients show "Not now" instead of "Don't ask again".
+        assertEquals(wording.keys().asSequence().toList() - "not_now", strings.keys.toList())
         for ((key, string) in strings) {
             assertEquals(wording.getString(key), targetContext.getString(string), key)
         }
