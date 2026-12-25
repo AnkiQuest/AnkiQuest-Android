@@ -788,7 +788,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             val dialog = ShadowDialog.getLatestDialog() as AlertDialog
             assertEquals(
                 AnkiquestDonation.disclosure(targetContext, null).toString(),
-                dialog.findViewById<TextView>(android.R.id.message)!!.text.toString(),
+                dialog.findViewById<TextView>(AnkiDroidR.id.ankiquest_donation_message)!!.text.toString(),
             )
             assertFalse(dialog.findViewById<CheckBox>(AnkiDroidR.id.ankiquest_donation_public)!!.isChecked)
             coVerify(exactly = 0) { AnkiquestDonation.accept(any(), any(), any(), any(), any()) }

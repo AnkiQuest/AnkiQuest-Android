@@ -36,7 +36,7 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: ba81ef63d7e4d748118f60df5b1e4ab8cd8667b6
+          TESTED: 2bd96f8c408ff01bf353473c6bcdc98e8bc45b05
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
@@ -83,7 +83,7 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: ba81ef63d7e4d748118f60df5b1e4ab8cd8667b6
+          TESTED: 2bd96f8c408ff01bf353473c6bcdc98e8bc45b05
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
@@ -141,7 +141,7 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: ba81ef63d7e4d748118f60df5b1e4ab8cd8667b6
+          TESTED: 2bd96f8c408ff01bf353473c6bcdc98e8bc45b05
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
@@ -177,7 +177,7 @@ jobs:
         if: always()
         run: |
           mkdir -p question
-          find . -path ./question -prune -o -name '*donation_question*.png' -print0 | xargs -0 -r cp -t question
+          find . -path ./question -prune -o -name '*donation_question*.png' -exec cp {} question/ \;
           ls -la question
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

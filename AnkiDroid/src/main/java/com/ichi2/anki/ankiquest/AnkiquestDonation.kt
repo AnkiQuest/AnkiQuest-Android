@@ -187,6 +187,12 @@ internal object AnkiquestDonation {
     @Volatile
     private var candidate = Candidate()
 
+    /** Forgets the ID and code nobody agreed to yet, as a restarted app would. */
+    @VisibleForTesting
+    fun forgetMemory() {
+        candidate = Candidate()
+    }
+
     /** A yes for a collection without reviews: registered with the server once it has some. */
     private class Waiting(
         val id: String,
@@ -398,7 +404,7 @@ internal object AnkiquestDonation {
     }
 
     fun followLinks(dialog: AlertDialog) {
-        dialog.findViewById<TextView>(android.R.id.message)?.movementMethod = LinkMovementMethod.getInstance()
+        dialog.findViewById<TextView>(R.id.ankiquest_donation_message)?.movementMethod = LinkMovementMethod.getInstance()
     }
 
     /** Enrolls after the player agreed to the disclosure of [decision], and says so when that failed. [publish] is the box below it. */
