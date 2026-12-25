@@ -187,6 +187,12 @@ internal object AnkiquestDonation {
     @Volatile
     private var candidate = Candidate()
 
+    /** Forgets the ID and code nobody agreed to yet, as a restarted app would. */
+    @VisibleForTesting
+    fun forgetMemory() {
+        candidate = Candidate()
+    }
+
     /** A yes for a collection without reviews: registered with the server once it has some. */
     private class Waiting(
         val id: String,

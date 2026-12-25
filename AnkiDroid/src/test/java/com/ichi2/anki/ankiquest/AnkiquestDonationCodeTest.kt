@@ -206,7 +206,10 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
     private suspend fun withdraw(recipient: Recipient) = assertNotNull(AnkiquestDonation.withdraw(targetContext, check(), recipient))
 
     /** As after the app restarts: only what is stored counts. */
-    private fun restart() = AnkiquestDonationCodes.forgetMemory()
+    private fun restart() {
+        AnkiquestDonationCodes.forgetMemory()
+        AnkiquestDonation.forgetMemory()
+    }
 
     @Test
     fun `yes without an account sends reviews under a stored code`(): Unit =
@@ -243,7 +246,8 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
         AnkiquestDonation.firstStart(host)
         advanceRobolectricLooperUntil { dialog<AnkiquestDonationPromptDialog>(host) != null }
         val question = dialog<AnkiquestDonationPromptDialog>(host)!!
-        assertTrue(targetContext.getString(R.string.aq_donation_body_code) in message(question))
+        val body = assertNotNull(question.findViewById<TextView>(R.id.ankiquest_donation_message)).text
+        assertTrue(targetContext.getString(R.string.aq_donation_body_code) in body)
         question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         advanceRobolectricLooperUntil { dialog<AnkiquestDonationCodeDialog>(host) != null }
 
