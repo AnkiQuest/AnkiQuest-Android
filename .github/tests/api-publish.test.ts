@@ -48,8 +48,8 @@ done
 
 // Two release runs of the same version must not both upload it: the publish job
 // waits for any other run of that version and never cancels a different release.
-// Merging is the release, so pushes to the default branch must trigger it.
-test("pushes to master release", () => {
+// Even during a hold, pushes to master must check the version and run tests.
+test("pushes to master trigger the release checks", () => {
     const push = workflow.match(/^  push:\n((?: {4}.*\n)*)/m);
     assert.ok(push, "push trigger exists");
     assert.match(push[1], /^    branches: \[master\]$/m);
@@ -100,3 +100,25 @@ for (const [name, options] of [
         assert.doesNotMatch(result.output, /publish=true/);
     });
 }
+
+test("only an opted-in master release can write or use signing credentials", () => {
+    const publish = job("publish");
+    const guard = "needs.version.outputs.publish == 'true' && github.ref == 'refs/heads/master' && " +
+        "(github.event_name == 'push' || github.event_name == 'workflow_dispatch') && " +
+        "vars.ANKIQUEST_PUBLICATION_ENABLED == 'true'";
+    assert.equal(publish.match(/^    if: (.+)$/m)?.[1], guard);
+    assert.match(publish, /^    needs: \[version, validate\]$/m);
+    assert.match(publish, /^      contents: write/m);
+    const readOnly = workflow.slice(0, workflow.indexOf("\n  publish:\n"));
+    assert.match(readOnly, /^permissions:\n  contents: read$/m);
+    assert.doesNotMatch(readOnly, /secrets\.|: write|persist-credentials: true|git push|:api:publish/);
+});
+
+test("an unreleased version still runs the API tests during a hold", () => {
+    const validate = job("validate");
+    assert.match(validate, /^    needs: version\n    if: needs\.version\.outputs\.publish == 'true'$/m);
+    assert.match(validate, /persist-credentials: false/);
+    assert.match(validate, /cache-disabled: true/);
+    assert.doesNotMatch(validate, /continue-on-error|^ +if: .*vars\.|^ +if: .*steps\./m);
+    assert.match(validate, /run: \.\/gradlew robolectricSdkDownload[\s\S]+run: \.\/gradlew :api:testDebugUnitTest/);
+});

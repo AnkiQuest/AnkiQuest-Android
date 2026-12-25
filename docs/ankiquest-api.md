@@ -35,6 +35,10 @@ Apps that build content URIs from `FlashCardsContract` directly should use `Flas
 
 ## Publishing
 
-`.github/workflows/ankiquest_api_publish.yml` releases automatically. When a push to `master` touches `api/`, or on a manual run, it publishes the `version` in `api/build.gradle.kts` (such as `2.0.0-ankiquest.1`) to Maven Central, signed, if that version is not released yet (no tag `api-v<version>`, no POM on Maven Central), then tags it `api-v<version>`. Release runs of the same version wait for each other, and each checks the tag and POM again before uploading, so a retry during a release does not upload twice. A pull request that changes `api/` without a new `version` fails, since a version on Maven Central can never change. It needs the secrets `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` (a Central Portal user token for the `org.ankiquest` namespace), `SIGNING_PRIVATE_KEY` and `SIGNING_PASSWORD`, as organisation secrets shared with this repository.
+A pull request that changes the library must raise `version` in `api/build.gradle.kts`. Maven Central versions are immutable.
 
-To release: raise `version` in `api/build.gradle.kts` in the pull request and merge it.
+On a push to `master` that touches `api/` or the [workflow](../.github/workflows/ankiquest_api_publish.yml), and on a manual run, the workflow checks for the tag `api-v<version>` and the POM on Maven Central. If both are absent, it runs the API tests with read-only permissions.
+
+The repository variable `ANKIQUEST_PUBLICATION_ENABLED` must be `true` for publication. Leave it unset or false to hold releases. Only a qualifying push to `master` or a manual run on `master` can publish after the tests pass. Changing the variable alone does not start a run.
+
+Runs for the same version wait for each other. The publisher checks the tag and POM again before signing, uploading to Maven Central and pushing the tag. It needs `MAVEN_CENTRAL_USERNAME` and `MAVEN_CENTRAL_PASSWORD` (a Central Portal token for `org.ankiquest`), `SIGNING_PRIVATE_KEY` and `SIGNING_PASSWORD`.
