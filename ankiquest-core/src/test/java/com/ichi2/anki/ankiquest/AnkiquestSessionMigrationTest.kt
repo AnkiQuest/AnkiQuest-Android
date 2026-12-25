@@ -342,6 +342,29 @@ class AnkiquestSessionMigrationTest {
         assertEquals("original", HomeAccount.current(open("default"))?.token)
     }
 
+    @Test
+    fun `the fixture keeps the old token if either preference write fails`() {
+        seed()
+        val prefs = prefs("default")
+        val key = AnkiquestPreferences.PREF_TOKEN
+        val before = prefs.getString(key, null)
+        assertEquals("legacy-default", before)
+        val session = AnkiquestSession(SERVER, "player-default", "replacement")
+
+        assertFailsWith<IllegalStateException> {
+            PreferenceSessions.write(Unsaved(prefs), session) { throw AssertionError("unexpected preference update") }
+        }
+        assertEquals(before, prefs.getString(key, null))
+
+        assertFailsWith<IOException> {
+            PreferenceSessions.write(prefs, session) {
+                assertEquals(session.token, prefs.getString(key, null))
+                throw IOException("Interrupted preference update")
+            }
+        }
+        assertEquals(before, prefs.getString(key, null))
+    }
+
     /** Preferences on a full disk. */
     private class Unsaved(
         private val prefs: SharedPreferences,
