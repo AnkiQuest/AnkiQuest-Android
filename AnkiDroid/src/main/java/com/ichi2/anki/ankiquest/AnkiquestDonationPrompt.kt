@@ -19,6 +19,8 @@ import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Event
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Export
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Inputs
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Prompt
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Recipient
+import com.ichi2.anki.ankiquest.AnkiquestDonationRule.RecipientConsent
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Step
 import com.ichi2.anki.ankiquest.AnkiquestDonationRule.Verdict
 import com.ichi2.anki.common.time.TimeManager
@@ -26,32 +28,109 @@ import kotlinx.coroutines.launch
 import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
+import java.io.IOException
+import java.util.UUID
 
 /**
- * Asks the player once, when the app opens, to donate their review data to improve scheduling.
- *
- * The rule is AnkiQuest-Server's `crates/rules` (`donation_verdict`, `donation_next`,
- * `donation_uploads`), which the server and the desktop add-on follow too, called through
- * [AnkiquestSharedRules] and tested against `tests/fixtures/donation_prompt.json`. Of its two
- * states, the prompt is the synced setting `donation_prompt` ([PREF_PROMPT], [AnkiquestSettingsSync]),
- * one for all the player's devices; the consent is this device's own, kept per account in
- * [PREF_CONSENTS] and never synced, since each device uploads its own export. Until the donation
- * export exists ([export]), no player sees the prompt, only the disabled settings switch.
+ * The shared prompt setting follows the account. Consent is never read from preferences.
+ * The server must confirm the synced collection's state before any device can ask.
  */
 internal object AnkiquestDonationPrompt {
-    /** The preference that holds the prompt, the synced setting `donation_prompt`. */
     const val PREF_PROMPT = "ankiquestDonationPrompt"
-
-    /** This device's consents, one per account and never synced: account -> consent. */
-    @VisibleForTesting
-    internal const val PREF_CONSENTS = "ankiquestDonationConsents"
-
     private const val TAG = "AnkiquestDonationPrompt"
-
-    // The stored states' fields.
     private const val KIND = "kind"
     private const val UNTIL_MS = "until_ms"
     private const val DISCLOSURE = "disclosure"
+    private const val SERVER = "server"
+    private const val CAMPAIGN = "campaign"
+
+    /** A response expires when another lookup starts or the session changes. */
+    class Decision private constructor(
+        val owner: String,
+        private val consent: Consent,
+        private val valid: () -> Boolean,
+    ) {
+        fun current(): Consent? = consent.takeIf { valid() }
+
+        /** One settings view or dialog. A sync conflict requires a new session, even if the old ID returns. */
+        class Session(
+            private val account: HomeAccount,
+            private val currentId: () -> String?,
+        ) {
+            private var id = currentId()?.takeIf(::validId)
+            private var latest = Any()
+
+            private fun activeId(): String? {
+                if (id == null || account.token.isEmpty() || HomeAccount.current()?.scope != account.scope || currentId() != id) {
+                    id = null
+                }
+                return id
+            }
+
+            /** Recheck before each transfer step. A displayed decision or proposed change cannot be reused. */
+            suspend fun permits(
+                recipient: Recipient,
+                read: suspend (HomeAccount, String) -> JSONObject = ::get,
+            ): Boolean {
+                val consent = lookup(read)?.current() ?: return false
+                return try {
+                    uploads(consent, recipient, AnkiquestDonationRule.DISCLOSURE, export())
+                } catch (_: LinkageError) {
+                    false
+                }
+            }
+
+            /** Start and resume on the main thread. No caller sends the GET in this build. */
+            suspend fun lookup(read: suspend (HomeAccount, String) -> JSONObject = ::get): Decision? {
+                val requested = activeId() ?: return null
+                val request = Any()
+                latest = request
+                val answer =
+                    try {
+                        read(account, requested)
+                    } catch (_: IOException) {
+                        return null
+                    } catch (_: JSONException) {
+                        return null
+                    }
+                if (latest !== request || activeId() != requested || answer.length() != 2 || answer.opt("id") != requested) {
+                    return null
+                }
+                val consent = parseConsent(answer.opt("consent")) ?: return null
+                // Registration covers both recipients. Only an unregistered ID can be undecided.
+                if ((consent.server == RecipientConsent.Undecided) != (consent.campaign == RecipientConsent.Undecided)) {
+                    return null
+                }
+                return Decision(account.notificationAccount, consent) { latest === request && activeId() == requested }
+            }
+        }
+
+        companion object {
+            private const val RANDOM_UUID = 4
+            private const val IETF_VARIANT = 2
+
+            private fun validId(id: String): Boolean {
+                val uuid =
+                    try {
+                        UUID.fromString(id)
+                    } catch (_: IllegalArgumentException) {
+                        return false
+                    }
+                return uuid.toString() == id && uuid.version() == RANDOM_UUID && uuid.variant() == IETF_VARIANT
+            }
+
+            private suspend fun get(
+                account: HomeAccount,
+                id: String,
+            ): JSONObject =
+                AnkiquestApi.call(
+                    account,
+                    "GET",
+                    "api/donations/${account.encodedUser}/$id",
+                    token = AnkiquestApi.Token.REQUIRED,
+                )
+        }
+    }
 
     // AnkiQuest-Anki#42: the donation export (ExportCampaignPackage) reaches the app through
     // AnkiQuest-Android-Backend. Until a backend release carries it, this app cannot make it.
@@ -70,22 +149,28 @@ internal object AnkiquestDonationPrompt {
         event: Event,
         nowMs: Long,
         disclosure: Int,
-    ): Step = AnkiquestSharedRules.donationNext(step, event, nowMs, disclosure)
+        export: Export,
+    ): Step = AnkiquestSharedRules.donationNext(step, event, nowMs, disclosure, export)
 
-    /** Whether this device may upload: only when enrolled under the disclosure it shows. */
+    /** Check only fresh server consent, never a proposed change. */
     fun uploads(
-        consent: Consent,
+        consent: Consent?,
+        recipient: Recipient,
         disclosure: Int,
-    ): Boolean = AnkiquestSharedRules.donationUploads(consent, disclosure)
+        export: Export,
+    ): Boolean = AnkiquestSharedRules.donationUploads(consent, recipient, disclosure, export)
 
     /** What the rule reads when the app opens. */
-    fun inputs(nowMs: Long = TimeManager.time.intTimeMS()): Inputs =
+    fun inputs(
+        nowMs: Long = TimeManager.time.intTimeMS(),
+        decision: Decision? = null,
+    ): Inputs =
         Inputs(
             nowMs = nowMs,
             export = export(),
             disclosure = AnkiquestDonationRule.DISCLOSURE,
             prompt = prompt(),
-            consent = consent(),
+            consent = decision?.current(),
         )
 
     /**
@@ -134,87 +219,51 @@ internal object AnkiquestDonationPrompt {
             is Prompt.AskLater -> JSONObject().put(KIND, "ask_later").put(UNTIL_MS, prompt.untilMs)
         }
 
-    /** This device's consent for the account signed in here; missing or unusable is undecided. */
-    fun consent(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()): Consent {
-        val stored = consents(prefs).optJSONObject(AnkiquestSettingsSync.ownerOf(prefs))
-        return parseConsent(stored) ?: Consent.Undecided
+    /** Read exactly the recipient-specific form. Old flat consent never authorizes a transfer. */
+    fun parseConsent(raw: Any?): Consent? {
+        val json = raw as? JSONObject ?: return null
+        if (json.keys().asSequence().toSet() != setOf(SERVER, CAMPAIGN)) {
+            return null
+        }
+        val server = parseChoice(json.opt(SERVER)) ?: return null
+        val campaign = parseChoice(json.opt(CAMPAIGN)) ?: return null
+        return Consent(server, campaign)
     }
 
-    /** Whether this device's switch is on: the player said yes, under whatever disclosure it named. */
-    fun enrolled(prefs: SharedPreferences = AnkiDroidApp.sharedPrefs()): Boolean = consent(prefs) is Consent.Enrolled
-
-    /**
-     * [raw] as this device's consent when it is one exactly as [encodeConsent] writes it. Null
-     * otherwise.
-     */
-    fun parseConsent(raw: Any?): Consent? {
+    private fun parseChoice(raw: Any?): RecipientConsent? {
         val json = raw as? JSONObject ?: return null
         val kind = json.opt(KIND) as? String ?: return null
         val fields = json.keys().asSequence().toSet() - KIND
         return when (kind) {
-            "undecided" -> Consent.Undecided.takeIf { fields.isEmpty() }
-            "opted_out" -> Consent.OptedOut.takeIf { fields.isEmpty() }
+            "undecided" -> RecipientConsent.Undecided.takeIf { fields.isEmpty() }
+            "opted_out" -> RecipientConsent.OptedOut.takeIf { fields.isEmpty() }
             "enrolled" -> {
                 if (fields != setOf(DISCLOSURE)) {
                     return null
                 }
-                (json.opt(DISCLOSURE) as? Int)?.takeIf { it >= 1 }?.let { Consent.Enrolled(it) }
+                val disclosure = (json.opt(DISCLOSURE) as? Int)?.takeIf { it >= 1 } ?: return null
+                RecipientConsent.Enrolled(disclosure)
             }
             else -> null
         }
     }
 
-    fun encodeConsent(consent: Consent): JSONObject =
-        when (consent) {
-            Consent.Undecided -> JSONObject().put(KIND, "undecided")
-            Consent.OptedOut -> JSONObject().put(KIND, "opted_out")
-            is Consent.Enrolled -> JSONObject().put(KIND, "enrolled").put(DISCLOSURE, consent.disclosure)
-        }
-
-    /** Every account's consent on this device, as each one's JSON. */
-    private fun consents(prefs: SharedPreferences): JSONObject =
-        try {
-            JSONObject(prefs.getString(PREF_CONSENTS, null) ?: "{}")
-        } catch (_: JSONException) {
-            JSONObject()
-        } catch (_: ClassCastException) {
-            JSONObject()
-        }
-
-    /** Keeps [consent] as this device's consent for the account signed in here, and nobody else's. */
-    private fun remember(
-        consent: Consent,
-        prefs: SharedPreferences,
-    ) {
-        val consents = consents(prefs)
-        consents.put(AnkiquestSettingsSync.ownerOf(prefs), encodeConsent(consent))
-        prefs.edit { putString(PREF_CONSENTS, consents.toString()) }
-    }
-
-    /**
-     * Applies [event] for the account [owner] shown the choice. An answer changes only the prompt
-     * or only the consent. Nothing is written when another account signed in meanwhile.
-     */
+    /** Save only the reminder. Consent changes wait for the collection API and server confirmation. */
     fun record(
         event: Event,
+        decision: Decision,
         prefs: SharedPreferences = AnkiDroidApp.sharedPrefs(),
-        owner: String = AnkiquestSettingsSync.ownerOf(prefs),
     ) {
-        val now = TimeManager.time.intTimeMS()
-        val written =
-            AnkiquestSettingsSync.editAs(prefs, owner) {
-                val before = Step(prompt(prefs), consent(prefs))
-                val after = next(before, event, now, AnkiquestDonationRule.DISCLOSURE)
-                // The prompt write is the one the settings sync picks up; the consent never syncs.
-                if (after.prompt != before.prompt) {
-                    prefs.edit { putString(PREF_PROMPT, encodePrompt(after.prompt).toString()) }
-                }
-                if (after.consent != before.consent) {
-                    remember(after.consent, prefs)
-                }
+        if (event != Event.NO && event != Event.DONT_ASK_AGAIN) {
+            return
+        }
+        AnkiquestSettingsSync.editAs(prefs, decision.owner) {
+            val current = decision.current() ?: return@editAs
+            val before = Step(prompt(prefs), current)
+            val after = next(before, event, TimeManager.time.intTimeMS(), AnkiquestDonationRule.DISCLOSURE, export())
+            if (after.prompt != before.prompt) {
+                prefs.edit { putString(PREF_PROMPT, encodePrompt(after.prompt).toString()) }
             }
-        if (!written) {
-            Timber.i("AnkiQuest donation prompt: the account changed, the answer is not saved")
         }
     }
 
@@ -230,15 +279,17 @@ internal object AnkiquestDonationPrompt {
     }
 
     /** Asks the player once per run of the app, over the deck list, when the rule says to. */
-    fun offer(activity: FragmentActivity) {
-        if (offer == Offer.MADE) {
+    fun offer(
+        activity: FragmentActivity,
+        decision: Decision? = null,
+    ) {
+        if (offer == Offer.MADE || decision == null) {
             return
         }
         offer = Offer.MADE
-        val owner = AnkiquestSettingsSync.ownerOf()
         val verdict =
             try {
-                verdict(inputs())
+                verdict(inputs(decision = decision))
             } catch (e: LinkageError) {
                 // The shared rules' library did not load: no prompt, rather than no deck list.
                 Timber.w(e, "AnkiQuest donation prompt could not load the shared rules")
@@ -248,15 +299,15 @@ internal object AnkiquestDonationPrompt {
             return
         }
         activity.lifecycleScope.launch {
-            activity.lifecycle.withResumed { show(activity, owner) }
+            activity.lifecycle.withResumed { show(activity, decision) }
         }
     }
 
     private fun show(
         activity: FragmentActivity,
-        owner: String,
+        decision: Decision,
     ) {
-        if (AnkiquestSettingsSync.ownerOf() != owner) {
+        if (decision.current() == null) {
             return
         }
         val manager = activity.supportFragmentManager
@@ -269,7 +320,7 @@ internal object AnkiquestDonationPrompt {
         if (!AnkiquestPostStudyPrompts.ready(activity) || manager.fragments.any { it is DialogFragment && it.dialog?.isShowing == true }) {
             return
         }
-        AnkiquestDonationPromptDialog.forOwner(owner).showNow(manager, TAG)
+        AnkiquestDonationPromptDialog.forDecision(decision).showNow(manager, TAG)
     }
 }
 
@@ -278,10 +329,11 @@ internal object AnkiquestDonationPrompt {
  * puts that kind of answer.
  */
 internal class AnkiquestDonationPromptDialog : DialogFragment() {
-    companion object {
-        private const val ARG_OWNER = "owner"
+    // Never put credentials or consent in saved instance state. A restored dialog needs a fresh lookup.
+    private var decision: AnkiquestDonationPrompt.Decision? = null
 
-        fun forOwner(owner: String) = AnkiquestDonationPromptDialog().apply { arguments = Bundle().apply { putString(ARG_OWNER, owner) } }
+    companion object {
+        fun forDecision(decision: AnkiquestDonationPrompt.Decision) = AnkiquestDonationPromptDialog().apply { this.decision = decision }
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
@@ -295,13 +347,15 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
             .create()
 
     private fun record(event: Event) {
-        val owner = arguments?.getString(ARG_OWNER) ?: return
-        AnkiquestDonationPrompt.record(event, owner = owner)
+        decision?.let { AnkiquestDonationPrompt.record(event, it) }
     }
 
     override fun onStart() {
         super.onStart()
-        // Moments and other AnkiQuest prompts wait until the donation prompt is closed.
+        if (decision?.current() == null) {
+            dismiss()
+            return
+        }
         AnkiquestPostStudyPrompts.track(requireDialog())
     }
 }
