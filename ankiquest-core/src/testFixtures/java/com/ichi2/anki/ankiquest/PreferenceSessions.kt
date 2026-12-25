@@ -3,6 +3,7 @@
 package com.ichi2.anki.ankiquest
 
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
  * Keeps the token in a test's own preferences, so a test sets an account in one edit. Tests of where
@@ -19,7 +20,25 @@ object PreferenceSessions : AnkiquestSessions.Store {
     override fun write(
         prefs: SharedPreferences,
         session: AnkiquestSession?,
+        commitPreferences: () -> Unit,
     ) {
-        prefs.edit().putString(AnkiquestPreferences.PREF_TOKEN, session?.token).commit()
+        val key = AnkiquestPreferences.PREF_TOKEN
+        val previous = prefs.getString(key, null)
+
+        fun save(token: String?) {
+            prefs.edit(commit = true) { putString(key, token) }
+            check(prefs.getString(key, null) == token)
+        }
+
+        save(session?.token)
+        var saved = false
+        try {
+            commitPreferences()
+            saved = true
+        } finally {
+            if (!saved) {
+                save(previous)
+            }
+        }
     }
 }
