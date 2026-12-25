@@ -19,6 +19,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.robolectric.RuntimeEnvironment
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -67,11 +68,12 @@ class AnkiquestDonationScreenshotTest : ScreenshotTest() {
         assertVisible(box)
         captureView("${name}_box", dialog.window!!.decorView)
 
-        scroll.fullScroll(View.FOCUS_DOWN)
+        // At once and only as far as the player can: fullScroll animates.
+        scroll.scrollTo(0, Int.MAX_VALUE / 2)
         advanceRobolectricLooper()
         val help = assertNotNull(dialog.findViewById<View>(R.id.ankiquest_donation_public_help))
         val shown = Rect().also { help.getLocalVisibleRect(it) }
-        assertTrue(shown.bottom == help.height, "the explanation must be readable to its end")
+        assertEquals(help.height, shown.bottom, "the explanation must be readable to its end")
         assertVisible(dialog.getButton(AlertDialog.BUTTON_POSITIVE))
         captureView("${name}_end", dialog.window!!.decorView)
     }
