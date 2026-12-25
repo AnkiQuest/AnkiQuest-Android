@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Unpublished shared rules
+description: >-
+  DO NOT MERGE. Takes the rules a finished workflow run of AnkiQuest-Server built from one exact
+  commit, checks run, commit, archive and file hashes, and compares Kotlin with the canonical binding.
+inputs:
+  token:
+    description: The job's own read-only token.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        SERVER: AnkiQuest/AnkiQuest-Server
+        SOURCE_SHA: 931ff988da3c52f4520575f0ef2258a78206f83b
+        RUN: "51580501879"
+      run: |
+        set -euo pipefail
+        rules="$RUNNER_TEMP/unpublished-rules"
+        mkdir -p "$rules"
+        run=$(gh api "repos/$SERVER/actions/runs/$RUN" --jq '[.head_sha, .path, .conclusion, .head_repository.full_name] | join(" ")')
+        echo "producer: $run"
+        [ "$run" = "$SOURCE_SHA .github/workflows/rules.yml success $SERVER" ]
+        fetch() { # <artifact id> <name> <sha256 of the archive>
+          local meta zip="$RUNNER_TEMP/$2.zip"
+          meta=$(gh api "repos/$SERVER/actions/artifacts/$1" --jq '[.name, .workflow_run.id, .workflow_run.head_sha, .digest] | join(" ")')
+          echo "artifact: $meta"
+          [ "$meta" = "$2 $RUN $SOURCE_SHA sha256:$3" ]
+          gh api "repos/$SERVER/actions/artifacts/$1/zip" > "$zip"
+          echo "$3  $zip" | sha256sum --check
+          unzip -q "$zip" -d "$RUNNER_TEMP/$2"
+        }
+        # All three archives came from attempt 1, which checked out the server merge used for fixtures.
+        fetch 17766086079 ankiquest-rules-bindings fbf9c0a70b6f151ba62ec096b184d4af14c59eff91e5f4bf2ef564ed72b6e875
+        fetch 17767115761 ankiquest-rules-android 186f8a5efac6163d48371f32f246a4ee1c412c2f0fecb3b92c45ecb1ccf33bff
+        fetch 17765457511 ankiquest-rules-linux-x86_64 13f944b893fa45b1bb23c66a1fe6ba81ddbfb52bbad39e89704c0e7691c4a8e6
+        cp "$RUNNER_TEMP"/ankiquest-rules-android/*.so "$RUNNER_TEMP"/ankiquest-rules-android/ankiquest_rules.kt "$rules/"
+        cp "$RUNNER_TEMP/ankiquest-rules-linux-x86_64/libankiquest_rules.so" "$rules/libankiquest_rules-linux-x86_64.so"
+        cp .github/actions/unpublished-rules/SHA256SUMS "$rules/"
+        (cd "$rules" && sha256sum --check SHA256SUMS)
+        cmp "$RUNNER_TEMP/ankiquest-rules-bindings/kotlin/org/ankiquest/rules/ankiquest_rules.kt" "$rules/ankiquest_rules.kt"
