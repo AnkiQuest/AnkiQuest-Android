@@ -6,9 +6,9 @@ import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.core.net.toUri
 import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.ankiquest.ui.R
@@ -71,18 +71,18 @@ internal object AnkiquestTermsPrompt {
                     Timber.w(e, "ankiquest terms could not be checked")
                     return@launch
                 }
-            if (HomeAccount.current()?.scope != account.scope || answered == account.scope || open != null) {
-                return@launch
-            }
-            if (version == null) {
-                answered = account.scope
-                return@launch
-            }
-            if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                return@launch
-            }
-            show(activity, AnkiquestTerms.page(account.server), decline = { answered = account.scope }) {
-                send(activity, account, version)
+            // A fast reply can arrive inside onResume, before the lifecycle reaches RESUMED.
+            activity.lifecycle.withResumed {
+                if (HomeAccount.current()?.scope != account.scope || answered == account.scope || open != null) {
+                    return@withResumed
+                }
+                if (version == null) {
+                    answered = account.scope
+                    return@withResumed
+                }
+                show(activity, AnkiquestTerms.page(account.server), decline = { answered = account.scope }) {
+                    send(activity, account, version)
+                }
             }
         }
     }
@@ -92,6 +92,9 @@ internal object AnkiquestTermsPrompt {
         account: HomeAccount,
         version: Int,
     ) {
+        if (HomeAccount.current()?.scope != account.scope) {
+            return
+        }
         answered = account.scope
         activity.lifecycleScope.launch {
             try {

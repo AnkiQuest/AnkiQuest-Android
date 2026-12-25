@@ -80,6 +80,18 @@ class AnkiquestTermsPromptTest : RobolectricTest() {
     }
 
     @Test
+    fun `a question left open after sign out cannot accept the terms`() {
+        launch()
+        val dialog = question()
+        every { HomeAccount.current(any()) } returns null
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        advanceRobolectricLooper()
+
+        assertNull(AnkiquestTermsPrompt.answered)
+        coVerify(exactly = 0) { AnkiquestApi.call(any(), "POST", PATH, any(), any()) }
+    }
+
+    @Test
     fun `a failed answer is asked again`() {
         coEvery { AnkiquestApi.call(identity, "POST", PATH, any(), any()) } throws IOException("offline")
         launch()
