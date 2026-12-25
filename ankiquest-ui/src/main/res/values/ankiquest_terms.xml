@@ -3,7 +3,6 @@
 <resources>
     <string name="aq_terms_title">Terms of use</string>
     <string name="aq_terms_question">You need to accept the terms of use to share things with other players. They say what isn’t allowed.</string>
-    <string name="aq_terms_accept">Accept</string>
     <string name="aq_terms_read">Read them</string>
     <string name="aq_terms_needed">Accept the terms of use to create an account.</string>
 </resources>

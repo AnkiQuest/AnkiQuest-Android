@@ -3,7 +3,6 @@
 <resources>
     <string name="aq_terms_title">Termos de uso</string>
     <string name="aq_terms_question">Para compartilhar com outras pessoas, você precisa aceitar os termos de uso. Eles dizem o que não é permitido.</string>
-    <string name="aq_terms_accept">Aceitar</string>
     <string name="aq_terms_read">Ler</string>
     <string name="aq_terms_needed">Aceite os termos de uso para criar uma conta.</string>
 </resources>

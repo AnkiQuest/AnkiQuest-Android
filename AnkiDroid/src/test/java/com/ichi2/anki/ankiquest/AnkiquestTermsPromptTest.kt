@@ -110,7 +110,7 @@ class AnkiquestTermsPromptTest : RobolectricTest() {
 
     private fun question(): AlertDialog {
         val dialog = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
-        assertEquals(targetContext.getString(R.string.aq_terms_accept), dialog.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
+        assertEquals(targetContext.getString(R.string.aq_friends_accept), dialog.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
         return dialog
     }
 

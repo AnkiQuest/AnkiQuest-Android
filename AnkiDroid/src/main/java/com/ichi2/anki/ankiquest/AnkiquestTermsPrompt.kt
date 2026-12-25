@@ -37,7 +37,7 @@ internal object AnkiquestTermsPrompt {
                 .setTitle(R.string.aq_terms_title)
                 .setMessage(R.string.aq_terms_question)
                 .setCancelable(false)
-                .setPositiveButton(R.string.aq_terms_accept) { _, _ -> accept() }
+                .setPositiveButton(R.string.aq_friends_accept) { _, _ -> accept() }
                 .setNegativeButton(R.string.ankiquest_deck_share_not_now) { _, _ -> decline() }
                 .setNeutralButton(R.string.aq_terms_read, null)
                 .show()
