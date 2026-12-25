@@ -192,7 +192,7 @@ internal object AnkiquestDonationPublication {
         ticked: Boolean = false,
     ): View =
         LayoutInflater.from(context).inflate(R.layout.dialog_ankiquest_donation, null).apply {
-            findViewById<TextView>(android.R.id.message).apply {
+            findViewById<TextView>(R.id.ankiquest_donation_message).apply {
                 text = message
                 isVisible = message != null
             }

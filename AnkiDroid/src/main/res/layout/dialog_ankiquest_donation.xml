@@ -13,8 +13,9 @@
         android:paddingTop="12dp"
         android:paddingBottom="8dp">
 
+        <!-- Not @android:id/message: the dialog has its own, empty one, which would be found first. -->
         <TextView
-            android:id="@android:id/message"
+            android:id="@+id/ankiquest_donation_message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
