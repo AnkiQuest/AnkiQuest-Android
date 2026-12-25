@@ -2,14 +2,46 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <!-- AnkiQuest-Server tests/fixtures/donation_prompt.json "wording", in its order; the desktop add-on shows the same. -->
+    <string name="ankiquest_donation_group_key" translatable="false">ankiquestDonationGroup</string>
     <string name="ankiquest_donation_key" translatable="false">ankiquestDonationSwitch</string>
+    <string name="ankiquest_donation_campaign_key" translatable="false">ankiquestDonationCampaignSwitch</string>
+    <string name="ankiquest_donation_public_key" translatable="false">ankiquestDonationPublic</string>
+    <string name="ankiquest_donation_id_key" translatable="false">ankiquestDonationId</string>
+    <string name="ankiquest_donation_earlier_key" translatable="false">ankiquestDonationEarlier</string>
+    <string name="ankiquest_donation_page_key" translatable="false">ankiquestDonationPage</string>
+    <string name="link_donation_campaign" translatable="false">https://jschoreels.github.io/anki-rwkv/donations.html</string>
     <string name="aq_donation_title">Donate your review data to improve scheduling?</string>
     <string name="aq_donation_yes">Yes</string>
     <string name="aq_donation_no">No</string>
-    <string name="aq_donation_dont_ask_again">Don\'t ask again</string>
+    <string name="aq_donation_not_now">Not now</string>
     <string name="aq_donation_setting" maxLength="41">Donate review data</string>
-    <string name="aq_donation_setting_summary">Send this device\'s review history to improve scheduling</string>
+    <string name="aq_donation_setting_summary">Donate this collection\'s review history from all synced devices to AnkiQuest and Jonathan Schoreels’ RWKV donation campaign</string>
     <string name="aq_donation_setting_unavailable">This version of Anki can\'t make the donation export</string>
     <!-- One string, so the owner can rewrite the disclosure; a change to it bumps AnkiquestDonationRule.DISCLOSURE. -->
-    <string name="aq_donation_body">You can donate your review history and scheduling data to improve scheduling. No card text is sent. The data goes to the AnkiQuest server and Jonathan Schoreels\' RWKV donation campaign, and is published for anyone to use. You can stop donating in settings at any time; copies already published can\'t be recalled.</string>
+    <!-- Covers "What users must be told" in jschoreels.github.io/anki-rwkv/donations-integration.html; its publication checkbox is aq_donation_public. -->
+    <string name="aq_donation_body">You donate this collection\'s review history (grades, intervals and answer times) and scheduling data, with card, note, deck and preset IDs, from all synced devices, to two recipients. A random campaign ID, which syncs with the collection, goes with it. No card text, tags, media or names of decks, presets or note types are sent. The app sends the data about once a month without asking again. You can stop donating to each recipient separately in the AnkiQuest settings.\n\nAnkiQuest keeps its own copy and may publish that copy later. Copies AnkiQuest has already published can\'t be recalled.\n\nJonathan Schoreels’ RWKV donation campaign uses its copy only to train models, which are published under the MIT License. Unless you tick the box below, the campaign does not publish or share your files, only totals. The files reach it through Dropbox. It logs each upload for 90 days: the app and its version, your campaign ID, the country and network, and a hashed IP address. For each upload, it also keeps your answer about publication, without a time limit. To have the campaign withdraw or delete data it already has, DM @SoundJona on Discord with your campaign ID. The AnkiQuest settings show it. Contact details are on the campaign\'s page: %1$s\n\nYou must be 13 or older, or have a parent\'s permission.</string>
+    <!-- For a build without the campaign's address, which sends it nothing. -->
+    <string name="aq_donation_body_server">You donate this collection\'s review history (grades, intervals and answer times) and scheduling data, with card, note, deck and preset IDs, from all synced devices, to AnkiQuest. A random ID, which syncs with the collection, goes with it. No card text, tags, media or names of decks, presets or note types are sent. The app sends the data about once a month without asking again. You can stop donating in the AnkiQuest settings.\n\nAnkiQuest keeps its own copy and may publish that copy later. Copies AnkiQuest has already published can\'t be recalled.\n\nYou must be 13 or older, or have a parent\'s permission.</string>
+    <string name="aq_donation_setting_summary_server">Donate this collection\'s review history from all synced devices to AnkiQuest</string>
+    <string name="aq_donation_server" maxLength="41">Donate review data to AnkiQuest</string>
+    <string name="aq_donation_campaign" maxLength="41">Donate review data to Jonathan Schoreels</string>
+    <string name="aq_donation_setting_unverified">Donation consent could not be verified</string>
+    <string name="aq_donation_id" maxLength="41">Your campaign ID</string>
+    <string name="aq_donation_copied">Copied</string>
+    <string name="aq_donation_earlier" maxLength="41">Campaign IDs of earlier donations</string>
+    <string name="aq_donation_page" maxLength="41">About the donation campaign</string>
+    <string name="aq_donation_failed_title">Donation not sent</string>
+    <string name="aq_donation_failed">Your review data could not be sent to Jonathan Schoreels’ donation campaign on three days in a row. AnkiQuest keeps trying.</string>
+    <string name="aq_donation_too_large">Your review data is too large to send. AnkiQuest tries again in a month.</string>
+    <string name="aq_donation_paused">Your review data could not be sent on three days in a row. AnkiQuest tries again in a month.</string>
+    <!-- The campaign's wording "dx-consent-v4", word for word, from section 4 of donations-integration.html; the other languages translate it faithfully. Do not reword: see AnkiquestDonationPublication.TEXT. -->
+    <string name="aq_donation_public">Also publish my review history in a public dataset</string>
+    <string name="aq_donation_public_help">Optional. Without this box, your uploads are used only to train models and are never shared. If you tick it, the campaign may publish the review history and scheduling structure of your uploads in a public dataset that anyone can download and reuse, under the MIT License. The published copy follows the campaign’s revlog-only rules: it keeps your reviews and each card’s scheduling data, but no card or field text, tags, names of decks, presets, note types, fields or templates, and no media. A history of review times can still identify you to someone who has your own Anki statistics, such as a screenshot of your review heatmap. Published releases are permanent. Your choice applies to each upload: leaving the box unticked keeps that upload out of the public dataset and does not change your earlier uploads. To withdraw uploads you already allowed, DM @SoundJona on Discord with your campaign ID: they are then left out of future releases, but copies already downloaded can’t be recalled. You must be 13 or older, or have a parent’s permission. The campaign is run by @SoundJona; contact details are on the campaign page.</string>
+    <!-- Shown above that wording, not part of it. -->
+    <string name="aq_donation_public_scope">The box below is only about the copy the RWKV campaign gets, not AnkiQuest’s. You can donate without ticking it and change your answer later in the AnkiQuest settings.</string>
+    <string name="aq_donation_public_device">This is only about the copy the RWKV campaign gets, not AnkiQuest’s. Your answer applies to new uploads from this device. While it allows publication, your other devices can’t.</string>
+    <string name="aq_donation_public_setting" maxLength="41">Publication by the campaign</string>
+    <string name="aq_donation_public_yes">The campaign may publish new uploads from this device</string>
+    <string name="aq_donation_public_no">The campaign may not publish new uploads from this device</string>
+    <string name="aq_donation_public_elsewhere">You allowed publication on another device. You can only change that there. Uploads from this device are not published. To stop all uploads, turn off the donation to Jonathan Schoreels. That stops it on all your devices.</string>
 </resources>

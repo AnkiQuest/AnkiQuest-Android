@@ -48,8 +48,13 @@ jobs:
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
       - name: Fetch the server's API examples and shared fixtures
         env:
-          SERVER_REF: ${{ inputs.server_ref || 'master' }}
+          SERVER_REF: ${{ inputs.server_ref || '7e27a7a4b72b00ebbff4edffa9eda2c46172582e' }}
         run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref "$SERVER_REF"'
+
+      - name: Take the unpublished shared rules
+        uses: ./.github/actions/unpublished-rules
+        with:
+          token: ${{ github.token }}
 
       - name: Configure JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -77,6 +82,8 @@ jobs:
         uses: ./.github/actions/robolectric-sdk-cache
 
       - name: Gradle Dependency Download
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         with:
           timeout_minutes: 10
@@ -85,6 +92,8 @@ jobs:
           command: ./gradlew robolectricSdkDownload --daemon
 
       - name: Run the contract test
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         id: contract
         run: ./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'com.ichi2.anki.ankiquest.AnkiquestApiContractTest' --daemon
 
@@ -98,6 +107,8 @@ jobs:
       # A pull request's checkout is its merge commit, and the merge queue squashes: in both, the
       # first parent is the base.
       - name: Compare with the base commit
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         if: failure() && steps.contract.outcome == 'failure' && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
         timeout-minutes: 20
         run: python3 .github/api_contract.py compare testFullDebugUnitTest HEAD^1
@@ -106,5 +117,6 @@ jobs:
       - name: Compare the server's defaults with the app's
         if: success() || steps.contract.outcome == 'failure'
         env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
           ANKIQUEST_CHECK_SERVER_DEFAULTS: "true"
         run: ./gradlew :AnkiDroid:testFullDebugUnitTest --rerun --tests 'com.ichi2.anki.ankiquest.AnkiquestServerDefaultsTest' --daemon

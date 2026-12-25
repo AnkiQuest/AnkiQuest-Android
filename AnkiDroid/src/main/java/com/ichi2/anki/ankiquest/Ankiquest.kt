@@ -124,6 +124,7 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
         ProcessLifecycleOwner.get().lifecycle.addObserver(AnkiquestIcon)
         AnkiquestPoll.schedule(app)
         AnkiquestPackUpdates.schedule(app)
+        AnkiquestDonation.schedule(app)
         AnkiquestSettingsSync.start(app)
     }
 
