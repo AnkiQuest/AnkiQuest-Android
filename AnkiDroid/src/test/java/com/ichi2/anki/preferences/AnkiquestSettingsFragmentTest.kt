@@ -730,6 +730,21 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
         }
 
     @Test
+    fun `a donation the server doesn't answer for can be stopped`() =
+        withDonation(AnkiquestDonationRule.Consent()) {
+            coEvery { AnkiquestDonation.check() } returns null
+            coEvery { AnkiquestDonation.unverified() } returns DONATION_ID
+            coEvery { AnkiquestDonation.withdrawLost(any(), any()) } returns false
+            val row = open().preference<Preference>(AnkiDroidR.string.ankiquest_donation_lost_key)
+            assertTrue(row.isVisible)
+            assertEquals(targetContext.getString(AnkiDroidR.string.aq_donation_withdraw), row.title)
+            row.performClick()
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            coVerify(exactly = 1) { AnkiquestDonation.withdrawLost(any(), DONATION_ID) }
+        }
+
+    @Test
     fun `a donation owned elsewhere is explained`() =
         withDonation(AnkiquestDonationRule.Consent()) {
             coEvery { AnkiquestDonation.check() } returns null

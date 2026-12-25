@@ -708,6 +708,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             val movable = AnkiquestDonation.movable()
             val lost = AnkiquestDonation.lost()
             val elsewhere = decision == null && AnkiquestDonation.elsewhere()
+            val unverified = if (decision == null && !elsewhere) AnkiquestDonation.unverified() else null
             val offered = decision != null || AnkiquestDonation.offered()
             if (isAdded) {
                 showDonation(decision, offered, elsewhere)
@@ -715,7 +716,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_id_key, id)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_earlier_key, earlier.joinToString("\n").ifEmpty { null })
                 bindDonationCode(code?.id, movable, offered)
-                bindLostDonation(lost.firstOrNull())
+                bindLostDonation(unverified ?: lost.firstOrNull(), unverified != null)
             }
         }
     }
@@ -766,23 +767,35 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
     }
 
-    /** A donation this device started whose ID a sync removed: only this row still leads to it. */
-    private fun bindLostDonation(id: String?) {
+    /**
+     * A donation the switches cannot stop: a sync removed its ID, or the server doesn't answer
+     * ([unverified]). Only this row leads to it.
+     */
+    private fun bindLostDonation(
+        id: String?,
+        unverified: Boolean,
+    ) {
         requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_lost_key).apply {
             isVisible = id != null
+            setTitle(if (unverified) AnkiDroidR.string.aq_donation_withdraw else AnkiDroidR.string.aq_donation_lost)
+            setSummary(if (unverified) AnkiDroidR.string.aq_donation_setting_unverified else AnkiDroidR.string.aq_donation_lost_summary)
             setOnPreferenceClickListener {
-                id?.let(::askAboutLost)
+                id?.let { askAboutLost(it, unverified) }
                 true
             }
         }
     }
 
-    private fun askAboutLost(id: String) {
+    private fun askAboutLost(
+        id: String,
+        unverified: Boolean,
+    ) {
+        val body = if (unverified) AnkiDroidR.string.aq_donation_unverified_body else AnkiDroidR.string.aq_donation_lost_body
         val dialog =
             AlertDialog
                 .Builder(requireContext())
-                .setTitle(AnkiDroidR.string.aq_donation_lost)
-                .setMessage(getString(AnkiDroidR.string.aq_donation_lost_body, id))
+                .setTitle(if (unverified) AnkiDroidR.string.aq_donation_withdraw else AnkiDroidR.string.aq_donation_lost)
+                .setMessage(getString(body, id))
                 .setPositiveButton(AnkiDroidR.string.aq_donation_withdraw) { _, _ ->
                     launchCatchingTask {
                         val done = AnkiquestDonation.withdrawLost(requireContext().applicationContext, id)
