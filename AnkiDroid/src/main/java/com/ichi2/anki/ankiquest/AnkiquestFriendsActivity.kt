@@ -51,6 +51,7 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
     private val views = AnkiquestBoardViews(this)
     private lateinit var undo: AnkiquestUndo
     private var account: HomeAccount? = null
+    private var confirmation: AlertDialog? = null
     private var overview: AnkiquestSocial.Overview? = null
     private var loading = false
 
@@ -120,6 +121,8 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         val current = HomeAccount.current()
         if (current?.scope != account?.scope) {
             undo.clear()
+            confirmation?.dismiss()
+            confirmation = null
             account = current
             overview = null
             status = null
@@ -197,7 +200,9 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         turn: Int,
     ) {
         val shown = overview ?: return
-        val users = (shown.incoming + shown.friends + shown.outgoing + shown.groups.flatMap { it.members } + shown.muted).map { it.user }
+        val users =
+            (shown.incoming + shown.friends + shown.outgoing + shown.groups.flatMap { it.members } + shown.muted + shown.blocked)
+                .map { it.user }
         if (users.isEmpty()) return
         loadCompanions(current, turn)
         lifecycleScope.launch {
@@ -404,7 +409,19 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
             views.section(content, getString(R.string.aq_friends_muted), getString(R.string.aq_friends_muted_hint))
             for (person in shown.muted) {
                 val row = person(content, person)
-                views.chip(views.actions(row), getString(R.string.aq_friends_unmute), enabled = !busy) { unmute(person) }
+                val actions = views.actions(row)
+                views.chip(actions, getString(R.string.aq_friends_unmute), enabled = !busy) { unmute(person) }
+                blockChip(actions, person)
+            }
+        }
+        if (shown.blocked.isNotEmpty()) {
+            views.section(content, getString(R.string.aq_block_title), getString(R.string.aq_block_hint))
+            for (person in shown.blocked) {
+                val actions = views.actions(person(content, person))
+                reportChip(actions, person)
+                views.chip(actions, getString(R.string.aq_block_undo), enabled = !busy) {
+                    change(AnkiquestSocial.Change.Unblock(person.user), { getString(R.string.aq_block_undone, person.display) })
+                }
             }
         }
         renderVisibility(shown)
@@ -444,6 +461,7 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                 views.chip(actions, getString(R.string.aq_challenges_decline), enabled = !busy) {
                     change(AnkiquestSocial.Change.Unfriend(person.user), { getString(R.string.aq_friends_declined) })
                 }
+                blockChip(actions, person)
             }
         }
         views.section(content, getString(R.string.aq_friends_friends), getString(R.string.aq_friends_friends_hint))
@@ -457,7 +475,7 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
             val row = person(content, person)
             val actions = views.actions(row)
             views.chip(actions, getString(R.string.aq_profile_title)) { openProfile(person) }
-            muteChip(actions, shown, person)
+            personChips(actions, shown, person)
             views.chip(actions, getString(R.string.aq_friends_remove), enabled = !busy) {
                 confirm(getString(R.string.aq_friends_remove_confirm, person.display), R.string.aq_friends_remove) {
                     change(AnkiquestSocial.Change.Unfriend(person.user), { getString(R.string.aq_friends_removed, person.display) })
@@ -517,7 +535,7 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                 val row = person(panel, member.copy(display = name), tinted = true)
                 if (member.user == me) continue
                 val actions = views.actions(row)
-                muteChip(actions, shown, member)
+                personChips(actions, shown, member)
                 if (group.owner) {
                     views.chip(actions, getString(R.string.aq_friends_remove), enabled = !busy) {
                         confirm(
@@ -557,19 +575,44 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         }
     }
 
-    private fun muteChip(
+    private fun reportChip(
+        parent: ChipGroup,
+        person: AnkiquestSocial.Person,
+    ) {
+        val reporter = account ?: return
+        if (!AnkiquestReports.available(reporter)) {
+            return
+        }
+        val source = AnkiquestReports.Source.profile(reporter, person.user) ?: return
+        views.chip(parent, getString(R.string.aq_reports_title), enabled = !busy) {
+            AnkiquestReportDialog(this, reporter, source).show()
+        }
+    }
+
+    private fun blockChip(
+        parent: ChipGroup,
+        person: AnkiquestSocial.Person,
+    ) {
+        val current = account ?: return
+        if (!AnkiquestCapabilities.has(current, AnkiquestSocial.BLOCK)) {
+            return
+        }
+        views.chip(parent, getString(R.string.aq_block), enabled = !busy) {
+            val question = getString(R.string.aq_block_confirm, person.display)
+            confirm(question, R.string.aq_block) {
+                undo.clear()
+                change(AnkiquestSocial.Change.Block(person.user), { getString(R.string.aq_block_done, person.display) })
+            }
+        }
+    }
+
+    /** What the player can do about [person]: report, mute and block them. */
+    private fun personChips(
         parent: ChipGroup,
         shown: AnkiquestSocial.Overview,
         person: AnkiquestSocial.Person,
     ) {
-        val reporter = account
-        if (reporter != null && AnkiquestReports.available(reporter)) {
-            AnkiquestReports.Source.profile(reporter, person.user)?.let { source ->
-                views.chip(parent, getString(R.string.aq_reports_title), enabled = !busy) {
-                    AnkiquestReportDialog(this, reporter, source).show()
-                }
-            }
-        }
+        reportChip(parent, person)
         if (shown.isMuted(person.user)) {
             views.chip(parent, getString(R.string.aq_friends_unmute), enabled = !busy) { unmute(person) }
         } else {
@@ -584,6 +627,7 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
                 )
             }
         }
+        blockChip(parent, person)
     }
 
     private fun unmute(person: AnkiquestSocial.Person) {
@@ -700,11 +744,21 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         @StringRes yes: Int,
         go: () -> Unit,
     ) {
-        MaterialAlertDialogBuilder(this)
-            .setMessage(question)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(yes) { _, _ -> go() }
-            .show()
+        val scope = account?.scope ?: return
+        confirmation =
+            MaterialAlertDialogBuilder(this)
+                .setMessage(question)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(yes) { dialog, _ ->
+                    // A queued click can arrive after the player switched accounts.
+                    if (dialog === confirmation && account?.scope == scope && HomeAccount.current()?.scope == scope) {
+                        go()
+                    }
+                }.setOnDismissListener { dialog ->
+                    if (dialog === confirmation) {
+                        confirmation = null
+                    }
+                }.show()
     }
 
     private fun dismissInvite() {
