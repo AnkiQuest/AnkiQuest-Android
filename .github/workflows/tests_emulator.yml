@@ -206,6 +206,8 @@ jobs:
         run: echo "org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8" >> "$GRADLE_USER_HOME/gradle.properties"
 
       - name: Warm Gradle Cache
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         # This makes sure we fetch gradle network resources with a retry.
         # Newer Android Gradle plugin versions have no lintVitalPlayRelease task,
         # and -x naming a missing task fails the whole selection, so the exclusion
@@ -315,6 +317,8 @@ jobs:
             echo "First boot warmup completed."
 
       - name: Run Emulator Tests
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         # TODO: split instrumented tests by module, and only run tests for affected modules.
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         timeout-minutes: 30
@@ -349,6 +353,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         timeout-minutes: 20
         env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
           TEST_RELEASE_BUILD: false
         with:
           api-level: ${{ matrix.api-level }}
@@ -372,6 +377,8 @@ jobs:
         run: python3 .github/report_test_failures.py AnkiDroid/build/outputs/androidTest-results/connected/debug adb-log.txt --title "Quest launcher icon test failures" --suite ":AnkiDroid:connectedPlayDebugAndroidTest"
 
       - name: Build Release Smoke Test
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         run: |
           TASKS=$(./gradlew :AnkiDroid:tasks --all --quiet || true)
           EXTRA=()

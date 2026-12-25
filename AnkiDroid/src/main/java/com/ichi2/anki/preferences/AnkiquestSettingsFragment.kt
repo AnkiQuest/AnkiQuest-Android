@@ -717,6 +717,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_earlier_key, earlier.joinToString("\n").ifEmpty { null })
                 bindDonationCode(code?.id, movable, offered)
                 bindLostDonation(unverified ?: lost.firstOrNull(), unverified != null)
+
+                // Keep withdrawal and ID rows reachable even when enrollment is unavailable.
+                val group = requirePreference<PreferenceCategory>(AnkiDroidR.string.ankiquest_donation_group_key)
+                group.isVisible = (0 until group.preferenceCount).any { group.getPreference(it).isVisible }
             }
         }
     }

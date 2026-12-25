@@ -110,6 +110,8 @@ jobs:
           restore-keys: testkit-${{ runner.os }}-
 
       - name: Warm Gradle Cache
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         # This makes sure we fetch gradle network resources with a retry
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         with:
@@ -121,6 +123,8 @@ jobs:
             ./gradlew :AnkiDroid:compileFullDebugJavaWithJavac :AnkiDroid:generateFullDebugAndroidTestLintModel generateDebugAndroidTestLintModel compileLint lint-rules:compileTestJava --daemon
 
       - name: Test build logic
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         run: ./gradlew -p buildSrc test --daemon
 
       - name: Save TestKit Cache
@@ -131,6 +135,8 @@ jobs:
           key: ${{ steps.testkit-cache.outputs.cache-primary-key }}
 
       - name: Run Lint Debug
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
         # "lintAll" opts in all modules in 1 flavor to lint, pinning :AnkiDroid to lintFullDebug
         # update workflows/README.md when modifying this line
         run: ./gradlew lintAll ktlintCheck lint-rules:test --daemon
