@@ -191,14 +191,8 @@ internal object AnkiquestDonationCodes {
         val file = file()
         return try {
             val sealed = seal.seal(rows.toString().encodeToByteArray())
-            val out = file.startWrite()
-            try {
-                out.write(sealed)
-                file.finishWrite(out)
-            } catch (e: IOException) {
-                file.failWrite(out)
-                throw e
-            }
+            cached = null
+            file.writeDonationBytes(sealed)
             cached = entries
             true
         } catch (e: IOException) {
@@ -256,5 +250,20 @@ internal object AnkiquestDonationCodes {
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))
             return cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
         }
+    }
+}
+
+/** Android can return from finishWrite even when the final rename failed. */
+internal fun AtomicFile.writeDonationBytes(bytes: ByteArray) {
+    val out = startWrite()
+    try {
+        out.write(bytes)
+        finishWrite(out)
+    } catch (e: IOException) {
+        failWrite(out)
+        throw e
+    }
+    if (!readFully().contentEquals(bytes)) {
+        throw IOException("The donation file was not saved")
     }
 }
