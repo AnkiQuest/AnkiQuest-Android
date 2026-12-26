@@ -468,3 +468,16 @@ jobs:
           flags: emulator
           verbose: true
           fail_ci_if_error: true
+
+      - name: Check both profiles with Android local backup and restore
+        if: github.event_name == 'pull_request' && github.head_ref == 'diagnostic/local-restore-750'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        timeout-minutes: 10
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          avd-name: quest-restore
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash .github/check_quest_restore.sh
