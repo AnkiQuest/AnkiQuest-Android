@@ -17,7 +17,7 @@
     <string name="aq_home_quests">Missions quotidiennes</string>
     <string name="aq_home_progress_fraction">%1$d / %2$d</string>
     <string name="aq_home_quest_done">Terminé · %1$d XP</string>
-    <string name="aq_home_connected">Connecte-toi une fois pour partager tes objectifs et ta progression. Tes paquets locaux sont prêts.</string>
+    <string name="aq_home_connected">Connecte-toi une fois pour partager tes objectifs et ta progression.</string>
     <string name="aq_home_connect">Connecter AnkiQuest</string>
     <string name="aq_home_offline">Connexion impossible. L’étude locale fonctionne toujours.</string>
     <string name="aq_home_auth">Ton accès de membre doit être vérifié. Contrôle le serveur, le joueur et le jeton dans les préférences.</string>

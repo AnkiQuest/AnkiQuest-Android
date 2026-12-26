@@ -17,7 +17,7 @@
     <string name="aq_home_quests">Missões diárias</string>
     <string name="aq_home_progress_fraction">%1$d /%2$d</string>
     <string name="aq_home_quest_done">Concluída · %1$d XP</string>
-    <string name="aq_home_connected">Liga-te uma vez para partilhares objetivos e progresso. Os teus baralhos locais estão prontos.</string>
+    <string name="aq_home_connected">Liga-te uma vez para partilhares objetivos e progresso.</string>
     <string name="aq_home_connect">Ligar AnkiQuest</string>
     <string name="aq_home_offline">Não foi possível ligar. O estudo local continua a funcionar.</string>
     <string name="aq_home_auth">O teu acesso de membro precisa de atenção. Verifica o servidor, o jogador e o token nas preferências.</string>

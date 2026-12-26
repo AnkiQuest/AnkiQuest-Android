@@ -17,7 +17,7 @@
     <string name="aq_home_quests">Tägliche Aufgaben</string>
     <string name="aq_home_progress_fraction">%1$d / %2$d</string>
     <string name="aq_home_quest_done">Abgeschlossen · %1$d XP</string>
-    <string name="aq_home_connected">Verbinde dich einmal für gemeinsame Ziele und Fortschritte. Deine lokalen Stapel sind bereit.</string>
+    <string name="aq_home_connected">Verbinde dich einmal für gemeinsame Ziele und Fortschritte.</string>
     <string name="aq_home_connect">AnkiQuest verbinden</string>
     <string name="aq_home_offline">Verbindung fehlgeschlagen. Lokales Lernen funktioniert weiterhin.</string>
     <string name="aq_home_auth">Dein Mitgliedszugang muss geprüft werden. Kontrolliere Server, Spieler und Token in den Einstellungen.</string>
