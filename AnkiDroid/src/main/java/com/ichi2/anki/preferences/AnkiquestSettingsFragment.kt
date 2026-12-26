@@ -65,6 +65,8 @@ import com.ichi2.anki.ankiquest.AnkiquestRwkv
 import com.ichi2.anki.ankiquest.AnkiquestSettingsSync
 import com.ichi2.anki.ankiquest.AnkiquestSharing
 import com.ichi2.anki.ankiquest.AnkiquestSubscriptions
+import com.ichi2.anki.ankiquest.AnkiquestTerms
+import com.ichi2.anki.ankiquest.AnkiquestTermsPrompt
 import com.ichi2.anki.ankiquest.AnkiquestUndo
 import com.ichi2.anki.ankiquest.AnkiquestUpdater
 import com.ichi2.anki.ankiquest.HomeAccount
@@ -322,34 +324,37 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             listOf(display, public, publicHint, hint).forEach { it.visibility = shown }
             submit.setText(if (creating) R.string.ankiquest_sign_in_submit_create else R.string.ankiquest_sign_in_submit)
         }
-        submit.setOnClickListener {
-            val credentials =
-                AnkiquestAccount.Credentials(
-                    url =
-                        server.text
-                            .toString()
-                            .trim()
-                            .trimEnd('/'),
-                    user =
-                        user.text
-                            .toString()
-                            .trim()
-                            .lowercase(),
-                    password = password.text.toString(),
-                    display = display.text.toString().trim(),
-                    create = create.isChecked,
-                    code = if (code.isShown) code.text.toString().trim() else "",
-                    profile = if (public.isChecked) AnkiquestAccount.Profile.PUBLIC else AnkiquestAccount.Profile.PRIVATE,
-                )
+
+        fun readForm() =
+            AnkiquestAccount.Credentials(
+                url =
+                    server.text
+                        .toString()
+                        .trim()
+                        .trimEnd('/'),
+                user =
+                    user.text
+                        .toString()
+                        .trim()
+                        .lowercase(),
+                password = password.text.toString(),
+                display = display.text.toString().trim(),
+                create = create.isChecked,
+                code = if (code.isShown) code.text.toString().trim() else "",
+                profile = if (public.isChecked) AnkiquestAccount.Profile.PUBLIC else AnkiquestAccount.Profile.PRIVATE,
+            )
+
+        fun submitForm(terms: Int? = null) {
+            val credentials = readForm()
             if (credentials.url.isEmpty() || credentials.user.isEmpty() || credentials.password.isEmpty()) {
                 status.setText(R.string.ankiquest_sign_in_missing)
-                return@setOnClickListener
+                return
             }
             submit.isEnabled = false
             status.setText(R.string.ankiquest_sign_in_connecting)
             lifecycleScope.launch {
                 try {
-                    val signed = AnkiquestAccount.submit(credentials)
+                    val signed = AnkiquestAccount.submit(credentials.copy(terms = terms))
                     if (!isAdded) return@launch
                     AnkiquestProfileChoice.signIn(signed)
                     dialog.dismiss()
@@ -371,9 +376,24 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                         code.text.clear()
                         code.requestFocus()
                     }
+                    if (e is AnkiquestAccount.TermsNeeded) {
+                        // A reply and its confirmation belong to the same server and signup form.
+                        fun unchanged() = isAdded && dialog.isShowing && readForm() == credentials
+
+                        if (!unchanged()) {
+                            return@launch
+                        }
+                        AnkiquestTermsPrompt.show(requireActivity() as AnkiActivity, AnkiquestTerms.page(credentials.url)) {
+                            if (unchanged()) {
+                                submitForm(e.version)
+                            }
+                        }
+                    }
                 }
             }
         }
+
+        submit.setOnClickListener { submitForm() }
     }
 
     private fun askProfileRetry(account: HomeAccount) {

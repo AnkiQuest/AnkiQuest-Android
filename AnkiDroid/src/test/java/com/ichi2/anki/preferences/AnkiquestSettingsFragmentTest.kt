@@ -259,6 +259,88 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     }
 
     @Test
+    fun `creating an account asks to accept the server's terms, then signs up`() {
+        AnkiquestAccountSettings.signOut(assertNotNull(HomeAccount.current()))
+        val sent = mutableListOf<AnkiquestAccount.Credentials>()
+        mockkObject(AnkiquestAccount)
+        try {
+            coEvery { AnkiquestAccount.submit(any(), any()) } answers {
+                val credentials = firstArg<AnkiquestAccount.Credentials>()
+                sent += credentials
+                if (credentials.terms == null) throw AnkiquestAccount.TermsNeeded(3)
+                AnkiquestAccount.Signed(credentials.url, credentials.user, "device-token")
+            }
+            val fragment = open()
+            fragment.preference<Preference>(R.string.ankiquest_sign_in_key).performClick()
+            val dialog = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
+            dialog.findViewById<CheckBox>(R.id.ankiquest_sign_in_create)!!.isChecked = true
+            dialog.findViewById<EditText>(R.id.ankiquest_sign_in_password)!!.setText("long enough pw")
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            // Not now: no account, and the form stays.
+            val question = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
+            question.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(dialog.isShowing)
+            assertNull(HomeAccount.current())
+
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(listOf(null, null, 3), sent.map { it.terms })
+            assertEquals("device-token", HomeAccount.current()?.token)
+        } finally {
+            unmockkObject(AnkiquestAccount)
+        }
+    }
+
+    @Test
+    fun `a terms reply or confirmation cannot follow a change of server`() {
+        AnkiquestAccountSettings.signOut(assertNotNull(HomeAccount.current()))
+        val reply = CompletableDeferred<Unit>()
+        mockkObject(AnkiquestAccount)
+        try {
+            coEvery { AnkiquestAccount.submit(any(), any()) } coAnswers {
+                reply.await()
+                throw AnkiquestAccount.TermsNeeded(3)
+            }
+            val fragment = open()
+            fragment.preference<Preference>(R.string.ankiquest_sign_in_key).performClick()
+            val dialog = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
+            val server = dialog.findViewById<EditText>(R.id.ankiquest_sign_in_server)!!
+            val submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            dialog.findViewById<CheckBox>(R.id.ankiquest_sign_in_create)!!.isChecked = true
+            dialog.findViewById<EditText>(R.id.ankiquest_sign_in_password)!!.setText("long enough pw")
+            submit.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            coVerify(exactly = 1) { AnkiquestAccount.submit(any(), any()) }
+
+            server.setText("https://other.example")
+            reply.complete(Unit)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(ShadowDialog.getLatestDialog() === dialog)
+            assertTrue(submit.isEnabled)
+
+            // A question already on screen also belongs to the form that opened it.
+            dialog.findViewById<EditText>(R.id.ankiquest_sign_in_user)!!.setText("member")
+            submit.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val question = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
+            assertTrue(question !== dialog)
+            server.setText("https://quest.example")
+            question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            coVerify(exactly = 2) { AnkiquestAccount.submit(any(), any()) }
+            assertNull(HomeAccount.current())
+            dialog.dismiss()
+        } finally {
+            unmockkObject(AnkiquestAccount)
+        }
+    }
+
+    @Test
     fun `a failed visibility request offers retry without asking for the password again`() {
         checkProfilePrompt(false, R.string.ankiquest_profile_retry)
     }

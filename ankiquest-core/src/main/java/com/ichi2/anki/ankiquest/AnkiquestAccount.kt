@@ -31,7 +31,8 @@ object AnkiquestAccount {
 
     /**
      * [code] is the two-factor code or a recovery code, sent only once the server asked for one.
-     * [profile] counts only when [create] is set.
+     * [profile] and [terms], the version of the terms of use the player accepted, count only when
+     * [create] is set.
      */
     data class Credentials(
         val url: String,
@@ -41,6 +42,7 @@ object AnkiquestAccount {
         val create: Boolean,
         val code: String = "",
         val profile: Profile = Profile.PRIVATE,
+        val terms: Int? = null,
     )
 
     data class Signed(
@@ -63,6 +65,7 @@ object AnkiquestAccount {
                 .put("password", request.password)
                 .put("device", device)
         if (request.create && request.display.isNotBlank()) body.put("display", request.display)
+        if (request.create && request.terms != null) body.put("terms", request.terms)
         if (!request.create && request.code.isNotBlank()) body.put("code", request.code.trim())
         return Request
             .Builder()
@@ -92,9 +95,15 @@ object AnkiquestAccount {
         val step: SecondFactor,
     ) : IOException("The server asks for a two-factor code")
 
+    /** The server asks new players to accept [version] of its terms; no account was made. */
+    class TermsNeeded(
+        val version: Int,
+    ) : IOException("The server asks to accept its terms")
+
     /**
      * @throws InsecureServer when [Credentials.url] is refused by [AnkiquestHosts.secure]
      * @throws SecondFactorNeeded when the password is right and the account wants its two-factor code
+     * @throws TermsNeeded when a new player has not accepted the server's terms
      * @throws AnkiquestHttpException when the server turns the request down otherwise
      */
     suspend fun submit(
@@ -103,6 +112,10 @@ object AnkiquestAccount {
     ): Signed =
         withContext(Dispatchers.IO) {
             if (AnkiquestHosts.insecure(request.url)) throw InsecureServer()
+            if (request.create) {
+                val offered = AnkiquestTerms.offered(request.url)
+                if (offered != null && offered != request.terms) throw TermsNeeded(offered)
+            }
             val answer =
                 try {
                     AnkiquestApi.anonymous(httpRequest(request, device))
