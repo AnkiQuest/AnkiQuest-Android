@@ -417,7 +417,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         val dialog = showPrompt(host)
         assertEquals(wording.getString("title"), shadowOf(dialog).title.toString())
         assertEquals(
-            AnkiquestDonation.disclosure(targetContext).toString(),
+            AnkiquestDonation.disclosure(targetContext, null).toString(),
             dialog.findViewById<TextView>(R.id.ankiquest_donation_message)?.text.toString(),
         )
         val message = assertNotNull(dialog.findViewById<TextView>(R.id.ankiquest_donation_message))

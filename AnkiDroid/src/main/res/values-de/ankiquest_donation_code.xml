@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_donation_body_code">Du spendest ohne Konto. Dieses Gerät erstellt einen Widerrufscode. Wenn du das Handy verlierst, brauchst du die Kampagnen-ID und diesen Code, um das Spenden zu beenden. Ohne beide können wir deine Daten nicht finden. Von AnkiQuest bereits veröffentlichte Kopien lassen sich auch mit dem Code nicht zurückholen.</string>
+    <string name="aq_donation_code">Widerrufscode</string>
+    <string name="aq_donation_code_summary">Der Code, mit dem du deine Spende ohne Konto von einem anderen Gerät aus beendest</string>
+    <string name="aq_donation_code_text">AnkiQuest-Spende ohne Konto\nKampagnen-ID: %1$s\nWiderrufscode: %2$s</string>
+    <string name="aq_donation_code_body">Speichere beides jetzt. Wenn du dieses Handy verlierst und keine Kopie gespeichert hast, kann niemand die Spende beenden, auch wir nicht. Wer beides hat, kann deine Spende beenden. Du findest sie später in den AnkiQuest-Einstellungen wieder.</string>
+    <string name="aq_donation_code_copy">Kopieren</string>
+    <string name="aq_donation_code_done">Fertig</string>
+    <string name="aq_donation_code_saved">Gespeichert</string>
+    <string name="aq_donation_code_not_saved">Die Datei konnte nicht gespeichert werden</string>
+    <string name="aq_donation_move">Spende ins Konto verschieben</string>
+    <string name="aq_donation_move_summary">Nicht mehr ohne Konto spenden, sondern dein Konto entscheiden lassen</string>
+    <string name="aq_donation_move_body">Diese Sammlung spendet ohne Konto. Soll die Spende in dein Konto verschoben werden? Die Empfänger und was sie bekommen, bleiben gleich. Danach entscheidet dein Konto, ob es weitergeht, und der Widerrufscode funktioniert nicht mehr. Wenn du sie nicht verschiebst, läuft die Spende mit dem Code weiter.</string>
+    <string name="aq_donation_move_yes">Verschieben</string>
+    <string name="aq_donation_move_no">Code behalten</string>
+    <string name="aq_donation_moved">Die Spende gehört jetzt zu deinem Konto</string>
+    <string name="aq_donation_move_failed">Die Spende konnte nicht verschoben werden. Versuche es später noch einmal.</string>
+    <string name="aq_donation_saved_code">Spende mit einem Code beenden</string>
+    <string name="aq_donation_saved_code_summary">Für eine Spende ohne Konto, die auf einem anderen Gerät begann</string>
+    <string name="aq_donation_saved_code_hint">Kampagnen-ID und Widerrufscode einfügen</string>
+    <string name="aq_donation_withdraw">Spenden beenden</string>
+    <string name="aq_donation_withdrawn">Die Spende ist beendet</string>
+    <string name="aq_donation_withdraw_failed">Die Spende konnte nicht beendet werden. Prüfe die ID und den Code.</string>
+    <string name="aq_donation_code_campaign">Jonathan Schoreels’ RWKV-Spendenaktion</string>
+    <string name="aq_donation_setting_elsewhere">Die Spende dieser Sammlung wurde ohne Konto auf einem anderen Gerät oder mit einem anderen Konto begonnen. Nur dieses Gerät oder Konto kann sie ändern oder verschieben. Mit dem gespeicherten Code kannst du sie unten beenden.</string>
+    <string name="aq_donation_lost">Spende ohne Verknüpfung</string>
+    <string name="aq_donation_lost_summary">Eine Synchronisierung hat die Verknüpfung dieser Sammlung mit einer Spende entfernt. AnkiQuest hat die Spende noch.</string>
+    <string name="aq_donation_lost_body">Eine Synchronisierung hat die Verknüpfung dieser Sammlung mit der Spende mit der ID %1$s entfernt. Dieses Gerät sendet dafür keine Daten mehr, andere Geräte möglicherweise schon, und AnkiQuest hat seine Kopie noch. Du kannst die Spende hier beenden.</string>
+    <string name="aq_donation_unverified_body">AnkiQuest kann die Spende mit der ID %1$s gerade nicht prüfen. Du kannst sie hier ganz beenden. Dieses Gerät sendet sofort nichts mehr und teilt es dem Server mit, sobald er erreichbar ist.</string>
+    <string name="aq_donation_withdraw_later">Die Spende endet, sobald der Server erreichbar ist</string>
+</resources>

@@ -308,6 +308,7 @@ object AnkiquestDeckPickerHooks {
             } else {
                 AnkiquestOptimizeReminder.offer(activity)
             }
+            AnkiquestDonation.firstStart(activity)
             return false
         }
         if (!studyRequested) backgroundSync()
