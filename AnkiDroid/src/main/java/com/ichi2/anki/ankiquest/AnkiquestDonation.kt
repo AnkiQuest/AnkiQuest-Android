@@ -708,18 +708,12 @@ internal object AnkiquestDonation {
         val file = leftFile()
         if (accounts.isEmpty()) {
             file.delete()
-            return true
+            return !file.baseFile.exists()
         }
         return try {
-            val out = file.startWrite()
-            try {
-                out.write(JSONArray(accounts.map { JSONArray(listOf(it.server, it.user, it.token)) }).toString().encodeToByteArray())
-                file.finishWrite(out)
-                true
-            } catch (e: IOException) {
-                file.failWrite(out)
-                throw e
-            }
+            val rows = JSONArray(accounts.map { JSONArray(listOf(it.server, it.user, it.token)) })
+            file.writeDonationBytes(rows.toString().encodeToByteArray())
+            true
         } catch (_: IOException) {
             Timber.w("AnkiQuest could not keep a sign-in for the withdrawal")
             false

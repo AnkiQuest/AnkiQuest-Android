@@ -771,6 +771,30 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
         }
 
     @Test
+    fun `a failed rename cannot leave a withdrawal code only in memory`() {
+        val first = AnkiquestDonationCodes.Entry("a", "first", server.url)
+        val second = AnkiquestDonationCodes.Entry("b", "second", server.url)
+        assertTrue(AnkiquestDonationCodes.save(first))
+        // Obstruct the next rename after the store has cached its first entry.
+        assertTrue(codes.delete())
+        assertTrue(codes.mkdir())
+        val obstacle = File(codes, "keep")
+        obstacle.writeText("other")
+        try {
+            assertFalse(AnkiquestDonationCodes.save(second))
+            assertNull(AnkiquestDonationCodes.find(second.id))
+            assertEquals("other", obstacle.readText())
+        } finally {
+            obstacle.delete()
+            codes.delete()
+        }
+
+        assertTrue(AnkiquestDonationCodes.save(second))
+        AnkiquestDonationCodes.forgetMemory()
+        assertEquals(second.code, AnkiquestDonationCodes.find(second.id)?.code)
+    }
+
+    @Test
     fun `an unreadable code file is never overwritten`() {
         assertTrue(AnkiquestDonationCodes.save(AnkiquestDonationCodes.Entry("a", "secret", "https://example.org")))
         val written = codes.readBytes()
