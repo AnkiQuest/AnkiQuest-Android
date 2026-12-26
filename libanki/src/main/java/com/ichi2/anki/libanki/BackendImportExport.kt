@@ -4,7 +4,9 @@
 package com.ichi2.anki.libanki
 
 import anki.import_export.ExportLimit
+import anki.import_export.campaignNotetypeSelection
 import anki.import_export.exportAnkiPackageOptions
+import com.ichi2.anki.libanki.utils.NotInPyLib
 import net.ankiweb.rsdroid.Backend
 
 /**
@@ -49,6 +51,26 @@ fun Collection.exportAnkiPackage(
         }
     backend.exportAnkiPackage(outPath, options, limit)
 }
+
+/**
+ * AnkiQuest: write the donation export to [outPath], as a new collection labelled [collectionId].
+ * Every deck and note type is included with no field, layout or name selected, so the file holds
+ * reviews and scheduling data but no card text. Core refuses an ID the collection no longer has.
+ */
+@NotInPyLib
+fun Collection.exportDonation(
+    outPath: String,
+    collectionId: String,
+) = backend.exportCampaignPackage(
+    outPath = outPath,
+    selections = notetypes.allNamesAndIds().map { campaignNotetypeSelection { notetypeId = it.id } }.toList(),
+    collectionId = collectionId,
+    homeDeckIds = decks.allNamesAndIds(includeFiltered = false).map { it.id },
+)
+
+/** AnkiQuest: the graded answers in a donation of the whole collection. */
+@NotInPyLib
+fun Collection.donationReviews(): Long = backend.getCampaignReviewCounts().sumOf { it.reviews }
 
 fun Collection.exportNotesCsv(
     outPath: String,

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_donation_body_code">Doas sem uma conta. Este dispositivo cria um código de retirada. Se perderes o telemóvel, precisas do ID de campanha e deste código para parar de doar. Sem ambos, não conseguimos encontrar os teus dados. As cópias que o AnkiQuest já tenha publicado não podem ser retiradas, nem com o código.</string>
+    <string name="aq_donation_code">Código de retirada</string>
+    <string name="aq_donation_code_summary">O código para parar a tua doação sem uma conta a partir de outro dispositivo</string>
+    <string name="aq_donation_code_text">Doação ao AnkiQuest sem uma conta\nID de campanha: %1$s\nCódigo de retirada: %2$s</string>
+    <string name="aq_donation_code_body">Guarda ambos agora. Se perderes este telemóvel sem teres guardado uma cópia, ninguém pode parar a doação, nem mesmo nós. Quem tiver ambos pode parar a tua doação. Podes voltar a vê-los nas definições do AnkiQuest.</string>
+    <string name="aq_donation_code_copy">Copiar</string>
+    <string name="aq_donation_code_done">Concluído</string>
+    <string name="aq_donation_code_saved">Guardado</string>
+    <string name="aq_donation_code_not_saved">Não foi possível guardar o ficheiro</string>
+    <string name="aq_donation_move">Passar a doação para a conta</string>
+    <string name="aq_donation_move_summary">Deixar de doar sem uma conta e deixar a tua conta decidir</string>
+    <string name="aq_donation_move_body">Esta coleção doa sem uma conta. Passar a doação para a tua conta? Os destinatários e o que recebem não mudam. Depois a tua conta decide se continua, e o código de retirada deixa de funcionar. Se não a passares, a doação continua com o código.</string>
+    <string name="aq_donation_move_yes">Passar</string>
+    <string name="aq_donation_move_no">Manter o código</string>
+    <string name="aq_donation_moved">A doação pertence agora à tua conta</string>
+    <string name="aq_donation_move_failed">Não foi possível passar a doação. Tenta mais tarde.</string>
+    <string name="aq_donation_saved_code">Parar uma doação com um código</string>
+    <string name="aq_donation_saved_code_summary">Para uma doação sem uma conta feita noutro dispositivo</string>
+    <string name="aq_donation_saved_code_hint">Cola o ID de campanha e o código de retirada</string>
+    <string name="aq_donation_withdraw">Parar de doar</string>
+    <string name="aq_donation_withdrawn">A doação parou</string>
+    <string name="aq_donation_withdraw_failed">Não foi possível parar a doação. Verifica o ID e o código.</string>
+    <string name="aq_donation_code_campaign">Campanha RWKV de Jonathan Schoreels</string>
+    <string name="aq_donation_setting_elsewhere">A doação desta coleção começou sem uma conta noutro dispositivo ou com outra conta. Só esse dispositivo ou essa conta a pode alterar ou passar. Com o código guardado, podes pará-la abaixo.</string>
+    <string name="aq_donation_lost">Doação sem ligação</string>
+    <string name="aq_donation_lost_summary">Uma sincronização removeu a ligação desta coleção a uma doação. O AnkiQuest ainda tem a doação.</string>
+    <string name="aq_donation_lost_body">Uma sincronização removeu a ligação desta coleção à doação com o ID %1$s. Este dispositivo já não envia dados para ela, mas outros talvez enviem, e o AnkiQuest ainda tem a sua cópia. Podes parar a doação aqui.</string>
+    <string name="aq_donation_unverified_body">O AnkiQuest não consegue verificar agora a doação com o ID %1$s. Podes pará-la por completo aqui. Este dispositivo deixa logo de enviar dados e avisa o servidor assim que for possível contactá-lo.</string>
+    <string name="aq_donation_withdraw_later">A doação para assim que for possível contactar o servidor</string>
+</resources>

@@ -303,9 +303,14 @@ internal object AnkiquestAccountSettings {
 
     /**
      * Ends this device's session on the server when it can, and then forgets the account here either
-     * way: signing out must work offline too.
+     * way: signing out must work offline too. A withdrawn donation the server hasn't heard of yet
+     * keeps the session until it has, without the app being signed in.
      */
     suspend fun signOutHere(account: HomeAccount) {
+        if (AnkiquestDonation.leave(AnkiDroidApp.instance, account)) {
+            signOut(account)
+            return
+        }
         try {
             devices(account).firstOrNull { it.current }?.let { signOutDevice(account, it.id) }
         } catch (e: CancellationException) {
