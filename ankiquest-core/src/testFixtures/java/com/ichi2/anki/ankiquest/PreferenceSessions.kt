@@ -19,7 +19,28 @@ object PreferenceSessions : AnkiquestSessions.Store {
     override fun write(
         prefs: SharedPreferences,
         session: AnkiquestSession?,
+        commitPreferences: () -> Unit,
     ) {
-        prefs.edit().putString(AnkiquestPreferences.PREF_TOKEN, session?.token).commit()
+        val key = AnkiquestPreferences.PREF_TOKEN
+        val previous = prefs.getString(key, null)
+
+        fun save(token: String?) {
+            // A failed commit can still update the in-memory preferences.
+            val editor = prefs.edit()
+            editor.putString(key, token)
+            check(editor.commit())
+            check(prefs.getString(key, null) == token)
+        }
+
+        var saved = false
+        try {
+            save(session?.token)
+            commitPreferences()
+            saved = true
+        } finally {
+            if (!saved && prefs.getString(key, null) != previous) {
+                save(previous)
+            }
+        }
     }
 }

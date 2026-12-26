@@ -65,10 +65,16 @@ class AnkiquestDeviceSessions(
     override fun write(
         prefs: SharedPreferences,
         session: AnkiquestSession?,
-    ) = write(session)
+        commitPreferences: () -> Unit,
+    ) = replace(session, commitPreferences)
+
+    fun write(session: AnkiquestSession?) = replace(session) {}
 
     @Synchronized
-    fun write(session: AnkiquestSession?) {
+    private fun replace(
+        session: AnkiquestSession?,
+        commitPreferences: () -> Unit,
+    ) {
         val file = file
         if (session == null) {
             file.delete()
@@ -76,10 +82,13 @@ class AnkiquestDeviceSessions(
                 throw IOException("The AnkiQuest sign-in could not be removed")
             }
             known = Known.Read(null)
+            commitPreferences()
             return
         }
         directory.mkdirs()
+        val previous = known
         val stream = file.startWrite()
+        var saved = false
         try {
             // Not closed: finishWrite and failWrite close the stream.
             val data = DataOutputStream(stream)
@@ -89,12 +98,25 @@ class AnkiquestDeviceSessions(
             data.writeUTF(session.user)
             data.writeUTF(session.token)
             data.flush()
+            // The edit and its listeners need the new session. Other threads wait on this store.
+            // Keep the live file unchanged until the preferences commit succeeds.
+            known = Known.Read(session)
+            commitPreferences()
             file.finishWrite(stream)
-        } catch (e: IOException) {
-            file.failWrite(stream)
-            throw e
+            saved = true
+        } finally {
+            if (!saved) {
+                known = previous
+                file.failWrite(stream)
+            }
         }
-        known = Known.Read(session)
+
+        // AtomicFile can log a failed rename and still return from finishWrite.
+        // Never keep a session in memory that a new store cannot read.
+        known = Known.Unread
+        if (read() != session) {
+            throw IOException("The AnkiQuest sign-in could not be saved")
+        }
     }
 
     companion object {

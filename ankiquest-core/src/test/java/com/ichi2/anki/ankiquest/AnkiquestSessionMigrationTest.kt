@@ -204,6 +204,26 @@ class AnkiquestSessionMigrationTest {
     }
 
     @Test
+    fun `a failed rename cannot leave a sign-in only in memory`() {
+        val isolated = File(directory, "rename")
+        val store = AnkiquestDeviceSessions(isolated, "default")
+        val target = File(isolated, "default")
+        // A nonempty directory cannot be replaced by the pending file.
+        assertTrue(target.mkdirs())
+        File(target, "other").writeText("keep")
+
+        assertFailsWith<IOException> { store.write(AnkiquestSession.of(SERVER, "player", "new")) }
+        assertNull(store.read())
+        assertNull(AnkiquestDeviceSessions(isolated, "default").read())
+        assertEquals("keep", File(target, "other").readText())
+
+        assertTrue(File(target, "other").delete())
+        assertTrue(target.delete())
+        store.write(AnkiquestSession.of(SERVER, "player", "retry"))
+        assertEquals("retry", AnkiquestDeviceSessions(isolated, "default").read()?.token)
+    }
+
+    @Test
     fun `a damaged or misplaced record signs nobody in`() {
         sessions(profiles[1]).write(AnkiquestSession.of(SERVER, "player", "valid"))
         File(directory, profiles[1]).copyTo(File(directory, profiles[2]))
@@ -311,6 +331,58 @@ class AnkiquestSessionMigrationTest {
         directory.deleteRecursively()
         migrate()
         assertNeedsSignIn("default", scope = null)
+    }
+
+    @Test
+    fun `a failed preference change never puts the replacement in the live file`() {
+        seed()
+        migrate()
+        val prefs = open("default")
+        AnkiquestSessions.enter(prefs, "original")
+        var observed: String? = null
+        assertFailsWith<IOException> {
+            AnkiquestSessions.replace(prefs, AnkiquestSession.of(SERVER, "player-default", "new")) {
+                observed = sessions("default").read()?.token
+                throw IOException("Interrupted preference update")
+            }
+        }
+        assertEquals("original", observed)
+        assertEquals("original", HomeAccount.current(prefs)?.token)
+        assertEquals("original", HomeAccount.current(open("default"))?.token)
+    }
+
+    @Test
+    fun `a failed preference commit preserves the previous device file`() {
+        seed()
+        migrate()
+        val prefs = open("default")
+        AnkiquestSessions.enter(prefs, "original")
+        assertFailsWith<IOException> { AnkiquestSessions.enter(Unsaved(prefs), "new") }
+        assertEquals("original", HomeAccount.current(prefs)?.token)
+        assertEquals("original", HomeAccount.current(open("default"))?.token)
+    }
+
+    @Test
+    fun `the fixture keeps the old token if either preference write fails`() {
+        seed()
+        val prefs = prefs("default")
+        val key = AnkiquestPreferences.PREF_TOKEN
+        val before = prefs.getString(key, null)
+        assertEquals("legacy-default", before)
+        val session = AnkiquestSession(SERVER, "player-default", "replacement")
+
+        assertFailsWith<IllegalStateException> {
+            PreferenceSessions.write(Unsaved(prefs), session) { throw AssertionError("unexpected preference update") }
+        }
+        assertEquals(before, prefs.getString(key, null))
+
+        assertFailsWith<IOException> {
+            PreferenceSessions.write(prefs, session) {
+                assertEquals(session.token, prefs.getString(key, null))
+                throw IOException("Interrupted preference update")
+            }
+        }
+        assertEquals(before, prefs.getString(key, null))
     }
 
     /** Preferences on a full disk. */
