@@ -203,18 +203,7 @@ class IntentHandler : AbstractIntentHandler() {
                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 }
             }
-<<<<<<< HEAD
         reviewIntent.putExtra(NavigationDrawerActivity.EXTRA_STARTED_WITH_SHORTCUT, true)
-        CollectionManager.getColUnsafe().decks.select(deckId)
-        // Clean the stack out under the reviewer to avoid any incorrect activities / dialogs /
-        // data state from prior app usage showing after reviewer exits if going to reviewer directly
-        TaskStackBuilder
-            .create(applicationContext)
-            .addNextIntent(reloadIntent)
-            .addNextIntent(reviewIntent)
-            .startActivities()
-        finish()
-=======
         launchCatchingTask {
             withCol { decks.select(deckId) }
             // Clean the stack out under the reviewer to avoid any incorrect activities / dialogs /
@@ -226,7 +215,6 @@ class IntentHandler : AbstractIntentHandler() {
                 .startActivities()
             finish()
         }
->>>>>>> 7f00fe0548fb9288dfa23e5ba8603bb3f51a19ce
     }
 
     private fun handleSyncIntent(
