@@ -117,6 +117,52 @@ class AnkiquestRestoreTest : InstrumentedTest() {
         assertNull(AnkiquestDeviceSessions(directory, profile).read())
     }
 
+    @Test
+    fun failedPreferenceEditRestoresThePreviousSession() {
+        val directory = AnkiquestDeviceSessions.directory(phone)
+        val profile = AnkiquestDeviceSessions.DEFAULT_PROFILE
+        val sessions = AnkiquestDeviceSessions(directory, profile)
+        val original = assertNotNull(AnkiquestSession.of(SERVER, "player", "original"))
+        val replacement = assertNotNull(AnkiquestSession.of(SERVER, "other", "replacement"))
+        sessions.write(original)
+
+        val failure = IOException("Interrupted preference edit")
+        val thrown =
+            assertFailsWith<IOException> {
+                sessions.write(prefs(profile), replacement) {
+                    assertEquals(replacement, sessions.read())
+                    throw failure
+                }
+            }
+
+        assertEquals(failure, thrown)
+        assertEquals(original, sessions.read())
+        assertEquals(original, AnkiquestDeviceSessions(directory, profile).read())
+        assertNull(AnkiquestDeviceSessions(AnkiquestDeviceSessions.directory(restored), profile).read())
+    }
+
+    @Test
+    fun failedRenameAllowsRetryWithoutAReplacementInMemory() {
+        val directory = AnkiquestDeviceSessions.directory(phone)
+        val profile = AnkiquestDeviceSessions.DEFAULT_PROFILE
+        val sessions = AnkiquestDeviceSessions(directory, profile)
+        val target = File(directory, profile)
+        // Android cannot replace a nonempty directory with the pending file.
+        assertTrue(target.mkdirs())
+        val obstacle = File(target, "other")
+        obstacle.writeText("keep")
+
+        assertFailsWith<IOException> { sessions.write(AnkiquestSession.of(SERVER, "player", "new")) }
+        assertNull(sessions.read())
+        assertNull(AnkiquestDeviceSessions(directory, profile).read())
+        assertEquals("keep", obstacle.readText())
+
+        assertTrue(obstacle.delete())
+        assertTrue(target.delete())
+        sessions.write(AnkiquestSession.of(SERVER, "player", "retry"))
+        assertEquals("retry", AnkiquestDeviceSessions(directory, profile).read()?.token)
+    }
+
     private companion object {
         const val SERVER = "https://quest.example"
         val PROFILES = listOf(AnkiquestDeviceSessions.DEFAULT_PROFILE, "p_00000001", "p_deadbeef")
