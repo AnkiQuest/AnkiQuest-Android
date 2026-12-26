@@ -102,19 +102,27 @@ internal object AnkiquestTermsPrompt {
         account: HomeAccount,
         version: Int,
     ) {
-        if (HomeAccount.current()?.scope != account.scope) {
-            return
-        }
-        answered = account.scope
         activity.lifecycleScope.launch {
+            if (HomeAccount.current()?.scope != account.scope) {
+                return@launch
+            }
+            answered = account.scope
             try {
                 AnkiquestTerms.accept(account, version)
             } catch (e: CancellationException) {
+                if (answered == account.scope) {
+                    answered = null
+                }
                 throw e
             } catch (e: Exception) {
                 Timber.w(e, "ankiquest terms could not be accepted")
                 // Asked again when the screen opens next.
-                answered = null
+                if (answered == account.scope) {
+                    answered = null
+                }
+                if (HomeAccount.current()?.scope != account.scope) {
+                    return@launch
+                }
                 showThemedToast(activity, activity.getString(R.string.aq_friends_change_failed), shortLength = false)
             }
         }

@@ -13,6 +13,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
@@ -99,6 +100,19 @@ class AnkiquestTermsPromptTest : RobolectricTest() {
         question().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         advanceRobolectricLooper()
         assertNull(AnkiquestTermsPrompt.answered)
+    }
+
+    @Test
+    fun `a cancelled answer leaves the question available on the next visit`() {
+        coEvery { AnkiquestApi.call(identity, "POST", PATH, any(), any()) } throws CancellationException("screen closed")
+        launch()
+        question().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        advanceRobolectricLooper()
+        assertNull(AnkiquestTermsPrompt.answered)
+        ShadowDialog.reset()
+        launch()
+        assertTrue(question().isShowing)
+        coVerify(exactly = 1) { AnkiquestApi.call(identity, "POST", PATH, any(), any()) }
     }
 
     @Test
