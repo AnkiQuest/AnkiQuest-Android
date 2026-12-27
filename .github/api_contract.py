@@ -19,7 +19,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
-CLASS = "com.ichi2.anki.ankiquest.AnkiquestApiContractTest"
+CLASS = "org.ankiquest.AnkiquestApiContractTest"
 SOURCE = Path("AnkiDroid/src/test/java", *CLASS.split(".")).with_suffix(".kt")
 DATA = Path("ankiquest-core/src/test/resources")
 
