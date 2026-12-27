@@ -23,7 +23,7 @@ import com.ichi2.anki.ui.internationalization.sentenceCase
 import com.ichi2.anki.utils.ext.requireLong
 import com.ichi2.anki.utils.ext.setFragmentResultListener
 import com.ichi2.utils.title
-import com.ichi2.anki.ankiquest.ui.R as AnkiquestR
+import org.ankiquest.ui.R as AnkiquestR
 
 class DeckPickerContextMenu : AnalyticsDialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {

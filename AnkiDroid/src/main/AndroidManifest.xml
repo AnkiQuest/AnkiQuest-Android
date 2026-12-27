@@ -366,66 +366,66 @@
             android:exported="false"
             />
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestHomeActivity"
+            android:name="org.ankiquest.AnkiquestHomeActivity"
             android:label="@string/ankiquest_screen_title"
             android:exported="false"
             />
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestFriendsActivity"
+            android:name="org.ankiquest.AnkiquestFriendsActivity"
             android:label="@string/ankiquest_nav_friends"
             android:exported="false"
             />
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestChallengesActivity"
+            android:name="org.ankiquest.AnkiquestChallengesActivity"
             android:label="@string/aq_challenges_title"
             android:exported="false"
             />
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestGalleryActivity"
+            android:name="org.ankiquest.AnkiquestGalleryActivity"
             android:label="@string/ankiquest_download_picture"
             android:excludeFromRecents="true"
             android:exported="false"
             />
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestShareActivity"
+            android:name="org.ankiquest.AnkiquestShareActivity"
             android:label="@string/ankiquest_share_title"
             android:excludeFromRecents="true"
             android:exported="false"
             />
 
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestProfileActivity"
+            android:name="org.ankiquest.AnkiquestProfileActivity"
             android:label="@string/aq_profile_title"
             android:exported="false"
             />
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestCalendarActivity"
+            android:name="org.ankiquest.AnkiquestCalendarActivity"
             android:label="@string/aq_calendar_title"
             android:exported="false"
             />
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestConquestActivity"
+            android:name="org.ankiquest.AnkiquestConquestActivity"
             android:label="@string/aq_profile_conquest"
             android:exported="false"
             />
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestChangelogActivity"
+            android:name="org.ankiquest.AnkiquestChangelogActivity"
             android:label="@string/ankiquest_changelog"
             android:exported="false"
             />
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestCountdownsActivity"
+            android:name="org.ankiquest.AnkiquestCountdownsActivity"
             android:label="@string/ankiquest_countdowns"
             android:exported="false"
             />
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestEcosystemActivity"
+            android:name="org.ankiquest.AnkiquestEcosystemActivity"
             android:label="@string/ankiquest_ecosystem_title"
             android:exported="false"
             />
 
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestApkHandoffActivity"
+            android:name="org.ankiquest.AnkiquestApkHandoffActivity"
             android:exported="false"
             android:theme="@android:style/Theme.NoDisplay"
             android:excludeFromRecents="true"
@@ -530,7 +530,7 @@
             tools:node="merge" />
         <!-- Keeps the app running off screen during a sync, an update download or an RWKV replay -->
         <service
-            android:name="com.ichi2.anki.ankiquest.BackgroundWorkService"
+            android:name="org.ankiquest.BackgroundWorkService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <service
@@ -550,11 +550,11 @@
             android:exported="false" />
 
         <receiver
-            android:name="com.ichi2.anki.ankiquest.AnkiquestReplyReceiver"
+            android:name="org.ankiquest.AnkiquestReplyReceiver"
             android:exported="false" />
 
         <activity
-            android:name="com.ichi2.anki.ankiquest.AnkiquestWidgetConfig"
+            android:name="org.ankiquest.AnkiquestWidgetConfig"
             android:label="@string/ankiquest_widget_settings_title"
             android:exported="false">
             <intent-filter>
@@ -562,7 +562,7 @@
             </intent-filter>
         </activity>
         <receiver
-            android:name="com.ichi2.anki.ankiquest.AnkiquestWidget"
+            android:name="org.ankiquest.AnkiquestWidget"
             android:label="@string/ankiquest_widget_label"
             android:exported="true">
             <intent-filter>
@@ -573,10 +573,10 @@
                 android:resource="@xml/widget_provider_ankiquest" />
         </receiver>
         <receiver
-            android:name="com.ichi2.anki.ankiquest.AnkiquestWidgetRefreshReceiver"
+            android:name="org.ankiquest.AnkiquestWidgetRefreshReceiver"
             android:exported="false" />
         <receiver
-            android:name="com.ichi2.anki.ankiquest.AnkiquestTransparentWidget"
+            android:name="org.ankiquest.AnkiquestTransparentWidget"
             android:label="@string/ankiquest_widget_transparent_label"
             android:exported="true">
             <intent-filter>
@@ -587,7 +587,7 @@
                 android:resource="@xml/widget_provider_ankiquest_transparent" />
         </receiver>
         <receiver
-            android:name="com.ichi2.anki.ankiquest.AnkiquestStreakWidget"
+            android:name="org.ankiquest.AnkiquestStreakWidget"
             android:label="@string/ankiquest_streak_widget_label"
             android:exported="true">
             <intent-filter>
@@ -598,7 +598,7 @@
                 android:resource="@xml/widget_provider_ankiquest_streak" />
         </receiver>
         <receiver
-            android:name="com.ichi2.anki.ankiquest.AnkiquestClearStreakWidget"
+            android:name="org.ankiquest.AnkiquestClearStreakWidget"
             android:label="@string/ankiquest_streak_clear_label"
             android:exported="true">
             <intent-filter>

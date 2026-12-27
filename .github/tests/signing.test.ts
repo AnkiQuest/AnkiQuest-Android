@@ -48,7 +48,7 @@ test("publishing the new package waits for the final legacy APK release", () => 
 
 // Source files of a quest-24 tag, as the guard sees them. Only the final old-package release has
 // the updater's move notice and the current-signer check; the earlier source has only the provider.
-const BRIDGE = "AnkiDroid/src/main/java/com/ichi2/anki/ankiquest";
+const BRIDGE = "AnkiDroid/src/main/java/org/ankiquest";
 const SIGNER = "b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d";
 const FINAL_SOURCE = {
     "AnkiDroid/build.gradle.kts": 'applicationId = "com.ichi2.anki"\n',
