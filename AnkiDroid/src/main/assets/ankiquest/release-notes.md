@@ -18,6 +18,8 @@ AnkiDroid with [AnkiQuest](https://github.com/AnkiQuest/AnkiQuest-Desktop): stud
 
 **RWKV.** The reviewer shows how many reviews RWKV is holding back to space them apart, and says so when only those are left.
 
+**Block and report.** If your server offers it, you can block a player in Friends or on their profile. Neither of you can see or contact the other, a friendship ends, and they are not told. You can also report players to the server, and it may ask you to accept its terms of use.
+
 **Donate review data.** If your server offers it, you can choose to donate review history and scheduling data. No card text is sent. AnkiQuest does not publish its copy. Where Jonathan Schoreels’ RWKV campaign also receives donations, it can publish new uploads from this device only if you tick a separate box. Published copies cannot be recalled. You can stop donations to either recipient in Settings → AnkiQuest.
 
 **Privacy.** The app no longer contains Google Analytics. Builds for app stores connect to AnkiQuest servers only over HTTPS.
