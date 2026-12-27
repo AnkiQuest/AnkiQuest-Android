@@ -205,15 +205,24 @@ internal object AnkiquestDonation {
     fun summary(context: Context): String =
         context.getString(if (campaign == null) R.string.aq_donation_short_server else R.string.aq_donation_short)
 
-    /** What the player agrees to, with the campaign's page as a link; [followLinks] makes it work. */
-    fun disclosure(context: Context): CharSequence =
-        SpannableString(
+    /** What the player agrees to, with the privacy notice and the campaign's page as links; [followLinks] makes them work. */
+    fun disclosure(context: Context): CharSequence {
+        val operator = operator(context)
+        return SpannableString(
             if (campaign == null) {
-                context.getString(R.string.aq_donation_body_server)
+                context.getString(R.string.aq_donation_body_server, operator)
             } else {
-                context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign))
+                context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign), operator)
             },
         ).also { Linkify.addLinks(it, Linkify.WEB_URLS) }
+    }
+
+    /** Who is responsible for AnkiQuest's copy. The app knows the name for ankiquest.org only; another server's own notice gives it. */
+    private fun operator(context: Context): String {
+        val server = HomeAccount.current()?.server ?: AnkiquestAccount.DEFAULT_SERVER
+        val text = if (server == AnkiquestAccount.DEFAULT_SERVER) R.string.aq_donation_operator else R.string.aq_donation_operator_other
+        return context.getString(text, "$server/privacy")
+    }
 
     fun followLinks(dialog: AlertDialog) {
         dialog.findViewById<TextView>(R.id.ankiquest_donation_message)?.movementMethod = LinkMovementMethod.getInstance()
