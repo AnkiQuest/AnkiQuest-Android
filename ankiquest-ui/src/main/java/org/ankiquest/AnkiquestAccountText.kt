@@ -31,6 +31,7 @@ fun AnkiquestAccount.message(
                 AnkiquestAccount.SecondFactor.REFUSED -> context.getString(R.string.ankiquest_two_factor_refused)
                 AnkiquestAccount.SecondFactor.LOCKED -> context.getString(R.string.ankiquest_two_factor_locked)
             }
+        is AnkiquestAccount.TermsNeeded -> context.getString(R.string.aq_terms_needed)
         is AnkiquestAccount.InsecureServer -> context.getString(R.string.ankiquest_check_insecure, url)
         is UnknownHostException -> context.getString(R.string.ankiquest_check_unreachable, url)
         is IllegalArgumentException -> context.getString(R.string.ankiquest_check_bad_url, url)

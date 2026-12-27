@@ -39,6 +39,7 @@ class AnkiquestReportsTest : RobolectricTest() {
     private lateinit var account: HomeAccount
     private val receipt = "a".repeat(64)
     private var reports = """{"reports":[]}"""
+    private var features = """["reports"]"""
 
     @Before
     fun start() {
@@ -49,7 +50,7 @@ class AnkiquestReportsTest : RobolectricTest() {
                     return@AnkiquestTestServer TestResponse.json(reports)
                 }
                 when (request.method) {
-                    "GET" -> TestResponse.json("""{"features":["reports"]}""")
+                    "GET" -> TestResponse.json("""{"features":$features}""")
                     "POST" -> TestResponse.json(JSONObject().put("receipt", receipt))
                     "DELETE" -> TestResponse(HTTP_NO_CONTENT)
                     else -> null
@@ -71,15 +72,20 @@ class AnkiquestReportsTest : RobolectricTest() {
     }
 
     @Test
-    fun `even a server advertising reports cannot enable the list or either write`() =
+    fun `only a signed-in player on a server with reports can use them`() =
         runBlocking {
             assertTrue("reports" in AnkiquestCapabilities.refresh(account))
+            assertTrue(AnkiquestReports.available(account))
+            assertFalse(AnkiquestReports.available(account.copy(token = "")))
+
+            features = "[]"
+            AnkiquestCapabilities.refresh(account)
             assertFalse(AnkiquestReports.available(account))
             val source = assertNotNull(Source.profile(account, "other"))
             assertFailsWith<IllegalStateException> { AnkiquestReports.history(account) }
             assertFailsWith<IllegalStateException> { AnkiquestReports.send(account, source, Reason.SPAM) }
             assertFailsWith<IllegalStateException> { AnkiquestReports.withdraw(account, receipt) }
-            assertEquals(listOf("GET"), server.requests.map { it.method })
+            assertEquals(listOf("GET", "GET"), server.requests.map { it.method })
         }
 
     @Test

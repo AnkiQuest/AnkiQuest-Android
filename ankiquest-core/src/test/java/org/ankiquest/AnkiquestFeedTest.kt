@@ -242,6 +242,26 @@ class AnkiquestFeedTest {
         }
 
     @Test
+    fun `a post refused for the terms asks the player to accept them`() =
+        runBlocking {
+            var asked = 0
+            AnkiquestApi.termsRefused = { asked++ }
+            try {
+                answer = { Answer(403, """{"error":"Only friends."}""") }
+                assertFalse(assertFailsWith<AnkiquestHttpException> { AnkiquestMessages.send(account, "ana", "Hi") }.terms)
+                assertEquals(0, asked)
+
+                answer = { Answer(403, """{"error":"Update the app.","terms":1}""") }
+                val refusal = assertFailsWith<AnkiquestHttpException> { AnkiquestMessages.send(account, "ana", "Hi") }
+                assertTrue(refusal.terms)
+                assertNull(refusal.explanation, "the app has its own question")
+                assertEquals(1, asked)
+            } finally {
+                AnkiquestApi.termsRefused = {}
+            }
+        }
+
+    @Test
     fun `a group invitation names its group until it is answered, and a message can be answered`() {
         // The rows of the server's activity_messages.json example.
         val page = AnkiquestFeed.parsePage(JSONObject(MESSAGES))
