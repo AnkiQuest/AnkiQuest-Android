@@ -785,8 +785,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     @Test
     fun `turning donations on asks the same question first`() =
         withDonation(AnkiquestDonationRule.Consent()) { decision ->
-            val fragment = open()
-            val donation = fragment.switch(AnkiDroidR.string.ankiquest_donation_key)
+            val donation = open().switch(AnkiDroidR.string.ankiquest_donation_key)
             assertTrue(donation.isEnabled)
             donation.performClick()
             assertFalse(donation.isChecked)
@@ -809,7 +808,8 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             question.cancel()
             shadowOf(Looper.getMainLooper()).idle()
             for (ticked in listOf(false, true)) {
-                donation.performClick()
+                // A yes disables the switch until the server answers, which it never does here.
+                open().switch(AnkiDroidR.string.ankiquest_donation_key).performClick()
                 (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
                 shadowOf(Looper.getMainLooper()).idle()
                 coVerify(exactly = 0) { AnkiquestDonation.accept(any(), decision, any(), ticked, any()) }
@@ -822,7 +822,7 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
                 coVerify(exactly = 1) { AnkiquestDonation.accept(any(), decision, AnkiquestDonationRule.Event.TURN_ON, ticked, any()) }
             }
 
-            donation.performClick()
+            open().switch(AnkiDroidR.string.ankiquest_donation_key).performClick()
             (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
             coVerify(exactly = 2) { AnkiquestDonation.accept(any(), any(), any(), any(), any()) }
