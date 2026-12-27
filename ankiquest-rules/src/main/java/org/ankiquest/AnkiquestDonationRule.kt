@@ -13,8 +13,8 @@ package org.ankiquest
  */
 object AnkiquestDonationRule {
     /**
-     * The version of the disclosure this app shows: what the prompt's body (`aq_donation_body`)
-     * says is sent and to whom. A consent given under another version doesn't count: the player
+     * The version of the disclosure this app shows: what the prompt's details (`aq_donation_body`)
+     * say is sent and to whom. A consent given under another version doesn't count: the player
      * is asked again. Bump it with every change to the recipients or the contents.
      */
     const val DISCLOSURE = 1

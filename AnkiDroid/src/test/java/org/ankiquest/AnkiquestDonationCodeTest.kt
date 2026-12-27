@@ -4,6 +4,7 @@ package org.ankiquest
 
 import android.content.ClipboardManager
 import android.content.Intent
+import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
@@ -36,6 +37,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import java.net.HttpURLConnection.HTTP_CONFLICT
 import java.net.HttpURLConnection.HTTP_NOT_FOUND
@@ -247,8 +249,19 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
         advanceRobolectricLooperUntil { dialog<AnkiquestDonationPromptDialog>(host) != null }
         val question = dialog<AnkiquestDonationPromptDialog>(host)!!
         val body = assertNotNull(question.findViewById<TextView>(R.id.ankiquest_donation_message)).text
-        assertTrue(targetContext.getString(R.string.aq_donation_body_code) in body)
+        assertTrue(targetContext.getString(R.string.aq_donation_short_code) in body)
+        question.findViewById<View>(R.id.ankiquest_donation_details)!!.performClick()
+        val details = ShadowDialog.getLatestDialog() as AlertDialog
+        val disclosure = assertNotNull(details.findViewById<TextView>(R.id.ankiquest_donation_message)).text
+        assertTrue(targetContext.getString(R.string.aq_donation_body_code) in disclosure)
+        details.cancel()
         question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        advanceRobolectricLooper()
+        // With the campaign's address, the box comes before the code.
+        dialog<AnkiquestDonationPublicationDialog>(host)?.let {
+            assertNull(dialog<AnkiquestDonationCodeDialog>(host))
+            it.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        }
         advanceRobolectricLooperUntil { dialog<AnkiquestDonationCodeDialog>(host) != null }
 
         val shown = dialog<AnkiquestDonationCodeDialog>(host)!!
