@@ -415,7 +415,10 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             val message = assertNotNull(details.findViewById<TextView>(R.id.ankiquest_donation_message))
             assertTrue(message.movementMethod is LinkMovementMethod, "the link opens")
             val links = (message.text as Spanned).getSpans(0, Int.MAX_VALUE, URLSpan::class.java)
-            assertEquals(listOf(targetContext.getString(R.string.link_donation_campaign)), links.map { it.url })
+            assertEquals(
+                setOf("https://ankiquest.test/privacy", targetContext.getString(R.string.link_donation_campaign)),
+                links.map { it.url }.toSet(),
+            )
             back(details)
             advanceRobolectricLooper()
             assertFalse(details.isShowing)
@@ -535,7 +538,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             assertEquals(targetContext.getString(R.string.aq_donation_short_server), question.text(R.id.ankiquest_donation_message))
             question.findViewById<View>(R.id.ankiquest_donation_details)!!.performClick()
             val details = ShadowDialog.getLatestDialog() as AlertDialog
-            assertEquals(targetContext.getString(R.string.aq_donation_body_server), details.text(R.id.ankiquest_donation_message))
+            assertEquals(AnkiquestDonation.disclosure(targetContext).toString(), details.text(R.id.ankiquest_donation_message))
             details.cancel()
             question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             advanceRobolectricLooper()
