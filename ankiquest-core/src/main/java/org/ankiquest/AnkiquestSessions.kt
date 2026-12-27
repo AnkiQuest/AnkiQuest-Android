@@ -44,11 +44,12 @@ object AnkiquestSessions {
         /** The session, or null. [setting] reads a text preference. */
         fun read(setting: (String) -> String?): AnkiquestSession?
 
-        /** Saves [session], or removes it when null. */
+        /** Save [session] with [commitPreferences]. A failed change must not install a new token. */
         @Throws(IOException::class)
         fun write(
             prefs: SharedPreferences,
             session: AnkiquestSession?,
+            commitPreferences: () -> Unit,
         )
     }
 
@@ -72,8 +73,7 @@ object AnkiquestSessions {
     internal fun read(settings: Map<String, *>): AnkiquestSession? = store()?.read { settings[it] as? String }
 
     /**
-     * Saves [session] and the preferences [update] changes. A null [session] signs out.
-     * If preferences fail to commit, discard the new token and report the failure.
+     * Saves [session] with the changes made by [update]. A null [session] signs out.
      */
     @Synchronized
     @Throws(IOException::class)
@@ -83,23 +83,20 @@ object AnkiquestSessions {
         update: SharedPreferences.Editor.() -> Unit = {},
     ) {
         val store = store() ?: throw IOException("AnkiQuest cannot save a sign-in without a profile store")
-        store.write(prefs, session)
-
-        // A backup may run before settings sync records its owner. Save the account with this change.
-        val editor = prefs.edit()
-        editor.update()
-        editor.putString(AnkiquestPreferences.PREF_SESSION, UUID.randomUUID().toString())
-        val account =
-            session?.let {
-                val player = it.user.ifEmpty { prefs.text("username").orEmpty().trim() }
-                sha256(it.server, player)
+        store.write(prefs, session) {
+            // A backup may run before settings sync records its owner.
+            val editor = prefs.edit()
+            editor.update()
+            editor.putString(AnkiquestPreferences.PREF_SESSION, UUID.randomUUID().toString())
+            val account =
+                session?.let {
+                    val player = it.user.ifEmpty { prefs.text("username").orEmpty().trim() }
+                    sha256(it.server, player)
+                }
+            editor.putString(AnkiquestPreferences.PREF_SESSION_ACCOUNT, account.orEmpty())
+            if (!editor.commit()) {
+                throw IOException("AnkiQuest could not save the sign-in preferences")
             }
-        editor.putString(AnkiquestPreferences.PREF_SESSION_ACCOUNT, account.orEmpty())
-        if (!editor.commit()) {
-            if (session != null) {
-                store.write(prefs, null)
-            }
-            throw IOException("AnkiQuest could not save the sign-in preferences")
         }
     }
 
