@@ -18,7 +18,7 @@ AnkiDroid with [AnkiQuest](https://github.com/AnkiQuest/AnkiQuest-Desktop): stud
 
 **RWKV.** The reviewer shows how many reviews RWKV is holding back to space them apart, and says so when only those are left.
 
-**Donate review data.** You can donate your review history and scheduling data to AnkiQuest and Jonathan Schoreels' RWKV donation campaign to improve scheduling. It is off until you say yes, and no card text is sent. AnkiQuest may publish its copy later. The campaign publishes yours only if you tick the optional box for that. You can stop at any time in Settings → AnkiQuest.
+**Donate review data.** If your server offers it, you can choose to donate review history and scheduling data. No card text is sent. AnkiQuest does not publish its copy. Where Jonathan Schoreels’ RWKV campaign also receives donations, it can publish new uploads from this device only if you tick a separate box. Published copies cannot be recalled. You can stop donations to either recipient in Settings → AnkiQuest.
 
 **Privacy.** The app no longer contains Google Analytics. Builds for app stores connect to AnkiQuest servers only over HTTPS.
 
