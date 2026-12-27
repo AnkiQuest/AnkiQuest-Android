@@ -140,12 +140,6 @@
             android:persistent="false"
             android:summary="@string/aq_optimize_setting_summary"
             android:title="@string/aq_optimize_setting" />
-        <!-- AnkiquestDonationPrompt keeps this device's consent per account, so it is not stored here. -->
-        <SwitchPreferenceCompat
-            android:key="@string/ankiquest_donation_key"
-            android:persistent="false"
-            android:summary="@string/aq_donation_setting_summary"
-            android:title="@string/aq_donation_setting" />
         <ListPreference
             android:defaultValue="stable"
             android:entries="@array/ankiquest_update_channel_entries"
@@ -170,5 +164,20 @@
             android:persistent="false"
             android:title="@string/aq_privacy_title"
             android:summary="@string/aq_privacy_summary" />
+    </PreferenceCategory>
+    <PreferenceCategory
+        android:key="@string/ankiquest_donation_group_key"
+        android:title="@string/aq_donation_setting">
+        <!-- Consent belongs to the collection on the server. Neither switch persists a local choice. -->
+        <SwitchPreferenceCompat
+            android:key="@string/ankiquest_donation_key"
+            android:persistent="false"
+            android:summary="@string/aq_donation_setting_summary"
+            android:title="@string/aq_donation_server" />
+        <SwitchPreferenceCompat
+            android:key="@string/ankiquest_donation_campaign_key"
+            android:persistent="false"
+            android:summary="@string/aq_donation_setting_summary"
+            android:title="@string/aq_donation_campaign" />
     </PreferenceCategory>
 </PreferenceScreen>
