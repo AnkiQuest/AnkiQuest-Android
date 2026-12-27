@@ -2,6 +2,8 @@
 
 package org.ankiquest
 
+import android.app.Activity
+import android.appwidget.AppWidgetHostView
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
@@ -12,12 +14,15 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.RemoteViews
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.edit
 import androidx.core.view.allViews
 import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
+import androidx.core.widget.RemoteViewsCompat
 import com.ichi2.anki.DeckPicker
 import com.ichi2.anki.Reviewer
 import com.ichi2.anki.ReviewerTest
@@ -45,6 +50,7 @@ import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
+import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import java.io.IOException
 import java.time.LocalDate
@@ -139,11 +145,12 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
             )
         val decks =
             listOf(
-                HomeDeck(12, "Spanish", 8, 3, 27),
-                HomeDeck(13, "Japanese::Kanji", 5, 2, 14),
-                HomeDeck(14, "Biology", 0, 1, 9),
+                HomeDeck(12, "Spanish", 0, 0, SPANISH.size),
+                HomeDeck(13, "Japanese::Kanji", 5, 0, 14),
+                HomeDeck(14, "Biology", 2, 0, 9),
+                HomeDeck(15, "Music theory", 3, 0, 0),
             )
-        coEvery { AnkiquestHomeData.local() } returns HomeLocal(decks, 12, goal = goal, secondsPerCard = 6.0)
+        coEvery { AnkiquestHomeData.local() } returns HomeLocal(decks, 12, goal = goal, secondsPerCard = 840.0 / 92)
         coEvery { AnkiquestHomeData.profile(any()) } returns JSONObject(HOME)
         // The sample server does not exist: answer at once instead of waiting on its socket.
         coEvery { AnkiquestCompanions.choice(identity) } throws IOException("offline")
@@ -167,9 +174,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         captureScreen("3_today")
     }
 
-    @Test
-    fun leaderboard() {
-        social()
+    private fun sampleBoard(): JSONArray {
         val rows = JSONArray()
         listOf(
             Player("lucia", "Lucía", level = 9, total = 11040, week = 1840, today = 62, streak = 41),
@@ -180,6 +185,13 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
             Player("amara", "Amara", level = 4, total = 1360, week = 530, today = 21, streak = 5),
             Player("jonas", "Jonas", level = 3, total = 670, week = 260, today = 12, streak = 2),
         ).forEach { rows.put(it.row()) }
+        return rows
+    }
+
+    @Test
+    fun leaderboard() {
+        social()
+        val rows = sampleBoard()
         coEvery { AnkiquestBoards.leaderboard(identity, any()) } returns
             AnkiquestBoards.Leaderboard(AnkiquestBoards.parseLeaderboard(rows, AnkiquestBoards.Period.WEEK))
         coEvery { AnkiquestBoards.weekEnds(identity) } returns NOW + 2 * DAY
@@ -196,6 +208,59 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
     }
 
     @Test
+    fun streakWidget() {
+        social()
+        val views = AnkiquestStreakWidget.views(targetContext, sampleBoard(), "mira", AnkiquestStreakWidget.Size.HUGE)
+        val root = hostedWidget(views)
+        check(root.findViewById<TextView>(R.id.ankiquest_streak_number).text.toString() == "23")
+        captureView("6_streak_widget", root)
+    }
+
+    @Test
+    fun friendsWidget() {
+        social()
+        val board = AnkiquestWidget.forPeriod(sampleBoard(), "week", "mira")
+        val views = AnkiquestWidget.layout(targetContext, board, NOW, offline = false, widgetId = 1)
+        RemoteViewsCompat.setRemoteAdapter(
+            targetContext,
+            views,
+            1,
+            R.id.ankiquest_widget_list,
+            AnkiquestWidget.collection(targetContext, board),
+        )
+        val root = hostedWidget(views)
+        val list = root.findViewById<ListView>(R.id.ankiquest_widget_list)
+        check(list.count == board.length() && list.childCount >= 2)
+        val period = root.findViewById<TextView>(R.id.ankiquest_widget_period)
+        val layout = checkNotNull(period.layout)
+        check(layout.lineCount > 0 && (0 until layout.lineCount).all { layout.getEllipsisCount(it) == 0 })
+        captureView("7_friends_widget", root)
+    }
+
+    // Use real RemoteViews in a launcher host, as in AnkiquestWidgetTest. The capture excludes the host.
+    private fun hostedWidget(views: RemoteViews): View {
+        val controller = Robolectric.buildActivity(Activity::class.java).create()
+        saveControllerForCleanup(controller)
+        val activity = controller.get()
+        val host = AppWidgetHostView(activity)
+        val root = views.apply(activity, host)
+        host.addView(root)
+        activity.setContentView(host)
+        controller.start().resume().visible()
+        advanceRobolectricLooper()
+
+        val density = activity.resources.displayMetrics.density
+        val width = (344 * density).toInt()
+        val height = (480 * density).toInt()
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+        )
+        root.layout(0, 0, width, height)
+        return root
+    }
+
+    @Test
     fun profile() {
         social()
         val page =
@@ -204,7 +269,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
                 own = true,
                 wins =
                     listOf(
-                        AnkiquestBoards.Win("Daily goal reached!", "140 cards today in 23 minutes.", NOW / 1000 - 600),
+                        AnkiquestBoards.Win("Study for 10 minutes", "14 minutes today.", NOW / 1000 - 600),
                         AnkiquestBoards.Win("3 week streak!", "21 days in a row.", NOW / 1000 - 2 * DAY / 1000),
                     ),
             )
@@ -267,9 +332,9 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
             repeat(studiedToday) { studied += addBasicNote("$name done $it", "").also { it.moveToDeck(name) }.firstCard() }
         }
         deck("Japanese::Kanji", new = 5, review = 14)
-        deck("Japanese::Vocabulary", new = 0, review = 0, studiedToday = 6)
+        deck("Japanese::Vocabulary", new = 0, review = 0, studiedToday = 56)
         deck("Biology", new = 2, review = 9)
-        deck("Geography", new = 0, review = 0, studiedToday = 4)
+        deck("Geography", new = 0, review = 0, studiedToday = 36)
         deck("Music theory", new = 3, review = 0)
         // The heatmap's history, on a card scheduled well after today.
         val history = addBasicNote("historia", "history").also { it.moveToDeck("Spanish") }.firstCard()
@@ -291,11 +356,14 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         col.updateCards(due + first + studied + history, skipUndoEntry = true)
 
         val tomorrow = col.backend.schedTimingToday().nextDayAt * 1000L
+        // 80 answers at nine seconds and 12 at ten seconds total 14 minutes.
+        check(studied.size == 92)
         studied.forEachIndexed { i, card ->
             col.db.execute(
-                "insert into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) values (?, ?, -1, 3, 9, 4, 2500, 6000, 1)",
+                "insert into revlog (id, cid, usn, ease, ivl, lastIvl, factor, time, type) values (?, ?, -1, 3, 9, 4, 2500, ?, 1)",
                 tomorrow - DAY + 9 * HOUR + i * 60_000L,
                 card.id,
+                if (i < 80) 9000 else 10000,
             )
         }
         // A 23-day streak, with lighter weekends and a few missed days before it, the same on every run.
@@ -372,7 +440,9 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
                 .put("level", level)
                 .put("xp_total", total)
                 .put("today_reviews", today)
-                .put("today_minutes", today / 5)
+                .put("today_minutes", if (user == "mira") 14 else today / 5)
+                .put("streak_minutes", if (user == "mira") 10 else 0)
+                .put("day_ends_at", NOW + 8 * HOUR)
                 .put("streak", streak)
                 .put("streak_state", if (today > 0) "studied" else "pending")
     }
@@ -419,7 +489,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
             "periods": {"week": 1515}, "streak": 23, "streak_state": "studied", "freezes": 1, "stored_freezes": 2,
             "freezes_enabled": true, "at_risk": false,
             "today": {"reviews": 92, "minutes": 14, "xp": 230, "streak_minutes": 10},
-            "lifetime": {"reviews": 6120, "hours": 31, "best_streak": 23, "best_combo": 64, "days_active": 58},
+            "lifetime": {"reviews": 3968, "hours": 8, "best_streak": 23, "best_combo": 64, "days_active": 106},
             "records": {"hour": {"xp": 410, "reviews": 88}},
             "quests": [
                 {"title": "Review 100 cards", "progress": 92, "target": 100, "done": false, "reward": 50},
