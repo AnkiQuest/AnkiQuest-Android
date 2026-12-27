@@ -474,7 +474,11 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         fun load() {
             loading?.cancel()
             buttons.isVisible = false
-            val address = server.text.toString().trim().trimEnd('/')
+            val address =
+                server.text
+                    .toString()
+                    .trim()
+                    .trimEnd('/')
             if (address.isEmpty() || AnkiquestHosts.insecure(address)) return
             loading =
                 lifecycleScope.launch {

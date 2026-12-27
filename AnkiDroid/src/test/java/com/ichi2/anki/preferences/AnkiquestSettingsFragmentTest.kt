@@ -277,7 +277,8 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
 
             assertFalse(dialog.isShowing)
             val opened = assertNotNull(shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity?.data)
-            assertEquals("https://quest.example/auth/oauth/github/app", opened.buildUpon().clearQuery().build().toString())
+            val start = opened.buildUpon().clearQuery().build()
+            assertEquals("https://quest.example/auth/oauth/github/app", start.toString())
             assertEquals("${targetContext.packageName}:/oauth", opened.getQueryParameter("redirect_uri"))
             assertEquals("S256", opened.getQueryParameter("code_challenge_method"))
             val pending = assertNotNull(AnkiquestProviderSignIn.take())
