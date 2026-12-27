@@ -111,6 +111,17 @@ class AnkiquestDeviceSessions(
          */
         fun directory(base: Context): File = File(base.noBackupFilesDir, FOLDER)
 
+        /** Forgets [profile]'s session. A damaged profile ID never had one, and can still be deleted. */
+        @Throws(IOException::class)
+        fun erase(
+            base: Context,
+            profile: String,
+        ) {
+            if (PROFILE.matches(profile)) {
+                AnkiquestDeviceSessions(directory(base), profile).write(session = null)
+            }
+        }
+
         /**
          * Removes the tokens older versions left behind and signs [profile] in with its own session.
          * [base] is as in [directory]. A failed removal is tried again at the next start; it must

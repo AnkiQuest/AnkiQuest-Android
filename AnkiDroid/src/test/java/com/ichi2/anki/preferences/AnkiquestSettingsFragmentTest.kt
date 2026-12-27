@@ -18,6 +18,7 @@ import androidx.preference.PreferenceCategory
 import androidx.preference.SwitchPreferenceCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
+import com.ichi2.anki.CommonString
 import com.ichi2.anki.RobolectricTest
 import org.ankiquest.AnkiquestTestSignIn
 import io.mockk.coEvery
@@ -127,6 +128,30 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
         assertTrue(fragment.preference<PreferenceCategory>(R.string.ankiquest_app_group_key).isVisible)
         assertTrue(fragment.preference<Preference>(R.string.ankiquest_sign_in_screen_key).isVisible)
         coVerify(exactly = 0) { AnkiquestCommunity.reminders(any()) }
+    }
+
+    @Test
+    fun `a sign-out that cannot be saved says so and keeps the sign-in`() {
+        mockkObject(AnkiquestAccountSettings)
+        try {
+            coEvery { AnkiquestAccountSettings.signOutHere(any()) } throws java.io.IOException("disk full")
+            val fragment = open()
+            fragment.preference<Preference>(R.string.ankiquest_sign_out_key).performClick()
+            val dialog = assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            idle()
+
+            val shown =
+                fragment
+                    .requireActivity()
+                    .findViewById<android.widget.TextView>(com.google.android.material.R.id.snackbar_text)
+                    ?.text
+                    ?.toString()
+            assertEquals(targetContext.getString(CommonString.something_wrong), shown)
+            assertEquals("test-token", HomeAccount.current()?.token)
+        } finally {
+            unmockkObject(AnkiquestAccountSettings)
+        }
     }
 
     @Test

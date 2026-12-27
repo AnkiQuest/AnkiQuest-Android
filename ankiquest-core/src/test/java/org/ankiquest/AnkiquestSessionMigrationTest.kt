@@ -9,14 +9,17 @@ import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -253,6 +256,34 @@ class AnkiquestSessionMigrationTest {
     }
 
     @Test
+    fun `a failed commit whose new token cannot be removed never signs in the old player with it`() {
+        seed()
+        migrate()
+        val prefs = open("default")
+        AnkiquestSessions.enter(prefs, "original")
+
+        // The folder turns read-only while the preferences are saved, so the new file stays.
+        val readOnly = directory.setWritable(false) && !Files.isWritable(directory.toPath())
+        directory.setWritable(true)
+        assumeTrue("this system can protect a folder", readOnly)
+        val failing = Unsaved(prefs) { directory.setWritable(false) }
+        try {
+            assertFailsWith<IOException> {
+                AnkiquestSessions.replace(failing, AnkiquestSession.of(SERVER, "other", "new")) {
+                    putString(AnkiquestPreferences.PREF_USER, "other")
+                }
+            }
+            assertNotEquals("new", HomeAccount.current(prefs)?.token)
+            assertNotEquals("new", HomeAccount.current(open("default"))?.token)
+        } finally {
+            directory.setWritable(true)
+        }
+
+        AnkiquestSessions.enter(prefs, "retry")
+        assertEquals("retry", HomeAccount.current(open("default"))?.token)
+    }
+
+    @Test
     fun `a backup before settings sync still asks for a fresh sign-in`() {
         val prefs = open("default")
         prefs.edit(commit = true) {
@@ -316,11 +347,13 @@ class AnkiquestSessionMigrationTest {
     /** Preferences on a full disk. */
     private class Unsaved(
         private val prefs: SharedPreferences,
+        private val onCommit: () -> Any = {},
     ) : SharedPreferences by prefs {
-        override fun edit(): SharedPreferences.Editor = Failing(prefs.edit())
+        override fun edit(): SharedPreferences.Editor = Failing(prefs.edit(), onCommit)
 
         private class Failing(
             private val editor: SharedPreferences.Editor,
+            private val onCommit: () -> Any,
         ) : SharedPreferences.Editor by editor {
             override fun remove(key: String?): SharedPreferences.Editor = apply { editor.remove(key) }
 
@@ -329,7 +362,10 @@ class AnkiquestSessionMigrationTest {
                 value: String?,
             ): SharedPreferences.Editor = apply { editor.putString(key, value) }
 
-            override fun commit(): Boolean = false
+            override fun commit(): Boolean {
+                onCommit()
+                return false
+            }
         }
     }
 

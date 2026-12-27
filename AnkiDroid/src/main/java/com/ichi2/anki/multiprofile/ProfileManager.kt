@@ -448,7 +448,7 @@ class ProfileManager private constructor(
             }
             deleteNamespacedSharedPreferences(appDataRoot, profileId)
         }
-        AnkiquestDeviceSessions(AnkiquestDeviceSessions.directory(profileContext), profileId.value).write(session = null)
+        AnkiquestDeviceSessions.erase(profileContext, profileId.value)
 
         val collectionDir = resolveStoredCollectionDir(profileId)
         if (collectionDir != null) {

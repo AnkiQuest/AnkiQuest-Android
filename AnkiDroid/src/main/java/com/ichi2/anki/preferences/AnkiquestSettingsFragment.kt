@@ -99,6 +99,7 @@ import org.ankiquest.RwkvSwitch
 import org.ankiquest.message
 import org.ankiquest.ui.R
 import org.json.JSONObject
+import timber.log.Timber
 import java.io.IOException
 import java.util.Date
 import java.util.TimeZone
@@ -268,8 +269,15 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.ankiquest_device_sign_out) { _, _ ->
                     lifecycleScope.launch {
-                        AnkiquestAccountSettings.signOutHere(account)
-                        if (isAdded) showSnackbar(R.string.ankiquest_signed_out)
+                        val result =
+                            try {
+                                AnkiquestAccountSettings.signOutHere(account)
+                                R.string.ankiquest_signed_out
+                            } catch (e: IOException) {
+                                Timber.w(e, "AnkiQuest sign-out could not be saved")
+                                CommonString.something_wrong
+                            }
+                        if (isAdded) showSnackbar(result)
                     }
                 }.show()
             true
