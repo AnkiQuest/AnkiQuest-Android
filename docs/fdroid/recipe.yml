@@ -4,9 +4,17 @@
 # See README.md, "Submitting", before removing the disable reason.
 # The Gradle inputs must stay those of the "F-Droid APK" step in
 # .github/workflows/publish.yml; .github/tests/fdroid.test.ts checks it.
+# The optional RWKV data donation uploads to a Dropbox file request
+# (README.md, "Anti-features"). No URL here: donation-campaign.test.ts
+# finds only the campaign's address in this file.
+AntiFeatures:
+  NonFreeNet:
+    en-US: The optional RWKV data donation, offered in prompts, uploads review history
+      to the campaign's Dropbox file request through a Cloudflare Worker.
 Categories:
   - Science & Education
 License: AGPL-3.0-or-later
+AuthorName: AnkiQuest
 WebSite: https://ankiquest.org
 SourceCode: https://github.com/AnkiQuest/AnkiQuest-Android
 IssueTracker: https://github.com/AnkiQuest/AnkiQuest-Android/issues
@@ -16,9 +24,6 @@ AutoName: AnkiQuest
 
 RepoType: git
 Repo: https://github.com/AnkiQuest/AnkiQuest-Android.git
-
-# No anti-features: upstream's metadata/com.ichi2.anki.yml declares none, and
-# AnkiQuest's additions need none (README.md, "Anti-features").
 
 # F-Droid publishes our APK when its rebuild matches it apart from the
 # signature. publish.yml uploads that APK to the `fdroid` release for
@@ -30,13 +35,22 @@ Builds:
   # Provisional first build. quest-25 and quest-26 still bundled pinned art;
   # their build inputs do not match this recipe. Replace the three values
   # and CurrentVersion/CurrentVersionCode with those of the actual release.
-  - versionName: 2.26.0alpha18
+  - versionName: 2.26.0alpha19
     versionCode: 50027000
     disable: pending release and reproduction checks
     commit: quest-27
     subdir: AnkiDroid
+    # JDK 21 as the release build's JetBrains Runtime 21; Rust for the shared rules.
+    sudo:
+      - apt-get update
+      - apt-get install -y build-essential openjdk-21-jdk-headless rustup
+      - update-alternatives --auto java
     gradle:
       - full
+    # The shared rules from source (README.md, "Shared rules"): the commit of
+    # the rules-<N> tag the signed APK records.
+    srclibs:
+      - AnkiQuestServer@bd720a1e934dc9dae0014ccfedab692ae05faccc
     rm:
       - tools
       - docs
@@ -53,14 +67,25 @@ Builds:
       - git fetch --no-tags https://github.com/ankidroid/Anki-Android.git main
       - echo "upstreamCommit=$(git merge-base HEAD FETCH_HEAD)" >> ../gradle.properties
       - echo "systemProp.universal-apk=true" >> ../gradle.properties
+    # The rules library and bindings, built as the rules release builds them,
+    # so the build downloads no binaries. The tag must be the one the signed
+    # APK records in assets/ankiquest/rules-release.json.
+    build:
+      - rustup toolchain install 1.100.0 --profile minimal --target aarch64-linux-android
+        --target armv7-linux-androideabi --target i686-linux-android --target x86_64-linux-android
+      - rustup default 1.100.0
+      - cargo install cargo-ndk --version 4.1.2 --locked
+      - export ANDROID_NDK_HOME=$$NDK$$ PATH="$HOME/.cargo/bin:$PATH"
+      - $$AnkiQuestServer$$/crates/rules/build-android.sh ../ankiquest-rules-assets
+      - echo "ankiquestRulesDir=ankiquest-rules-assets" >> ../gradle.properties
+      - echo "ankiquestRulesTag=rules-10" >> ../gradle.properties
+    ndk: r28c
     output: build/outputs/apk/full/release/*universal*.apk
     gradleprops:
       - ankiquest=true
       - customName=AnkiQuest
       - ankiquestUpdates=none
       - ankiquestDonationCampaign=https://anki-rwkv-donations.jonathan-schoreels.workers.dev
-      # At submission add ankiquestRulesTag=rules-<N> using the tag recorded
-      # inside the signed APK, not the newest rules release available then.
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^quest-[0-9]+$
@@ -69,5 +94,5 @@ UpdateCheckMode: Tags ^quest-[0-9]+$
 UpdateCheckData: '|quest-([0-9]+)|AnkiDroid/build.gradle.kts|versionName = "(.*)"'
 VercodeOperation:
   - 50000000 + %c * 1000
-CurrentVersion: 2.26.0alpha18
+CurrentVersion: 2.26.0alpha19
 CurrentVersionCode: 50027000
