@@ -346,7 +346,7 @@ open class AnkiquestBannerScreenshots : ScreenshotTest() {
         val parts = html.split(Regex("<hr id=answer>", RegexOption.IGNORE_CASE), limit = 2)
         val question = parts[0]
         val answer = parts.getOrElse(1) { "" }
-        val colors = if (theme.isNight) CardColors.NIGHT else CardColors.DAY
+        val colors = if (this@AnkiquestBannerScreenshots.theme.isNight) CardColors.NIGHT else CardColors.DAY
 
         fun part(source: String) =
             TextView(this).apply {
