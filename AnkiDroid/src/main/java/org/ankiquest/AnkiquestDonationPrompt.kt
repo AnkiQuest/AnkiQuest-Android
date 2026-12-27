@@ -368,13 +368,16 @@ internal object AnkiquestDonationPrompt {
 }
 
 /**
- * The donation prompt: the disclosure's body, then Yes, No and Not now, each where Android puts
- * that kind of answer. Closing it counts as Not now.
+ * The donation question: what is sent, to whom and how to stop, then Yes, No and Not now, each
+ * where Android puts that kind of answer. "Details" opens the whole disclosure over it. Closing the
+ * question counts as Not now. After a yes, [AnkiquestDonationPublicationDialog] is the second step.
  */
 internal class AnkiquestDonationPromptDialog : DialogFragment() {
     // Never put credentials or consent in saved instance state. A restored dialog needs a fresh lookup.
     private var decision: AnkiquestDonationPrompt.Decision? = null
     private var moment: Moment? = null
+    private var accept: ((Boolean) -> Unit)? = null
+    private var details: Dialog? = null
 
     companion object {
         fun forDecision(
@@ -384,25 +387,58 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
             this.decision = decision
             this.moment = moment
         }
+
+        /** The player turned a switch on: there is no moment to come back to. [accept] gets the publication answer after a yes. */
+        fun forSettings(
+            decision: AnkiquestDonationPrompt.Decision,
+            accept: (Boolean) -> Unit,
+        ) = AnkiquestDonationPromptDialog().apply {
+            this.decision = decision
+            this.accept = accept
+        }
     }
 
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
-        AlertDialog
-            .Builder(requireContext())
-            .setTitle(R.string.aq_donation_title)
-            .setView(
-                AnkiquestDonationPublication.question(
-                    requireContext(),
-                    AnkiquestDonation.disclosure(requireContext()),
-                    R.string.aq_donation_public_scope,
-                ),
-            ).setPositiveButton(R.string.aq_donation_yes) { _, _ ->
-                val publish = AnkiquestDonationPublication.ticked(dialog as? AlertDialog)
-                record(Answer.YES)
-                decision?.let { AnkiquestDonation.accept(requireContext().applicationContext, it, Event.YES, publish) }
-            }.setNegativeButton(R.string.aq_donation_no) { _, _ -> record(Answer.NO) }
-            .setNeutralButton(R.string.aq_donation_not_now) { _, _ -> record(Answer.NOT_NOW) }
-            .create()
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val context = requireContext()
+        val summary = AnkiquestDonation.summary(context)
+        val question =
+            AlertDialog
+                .Builder(context)
+                .setView(AnkiquestDonationPublication.content(context, R.string.aq_donation_title, summary, ::showDetails))
+                .setPositiveButton(R.string.aq_donation_yes) { _, _ -> agree() }
+                .setNegativeButton(R.string.aq_donation_no) { _, _ -> record(Answer.NO) }
+        if (moment != null) {
+            question.setNeutralButton(R.string.aq_donation_not_now) { _, _ -> record(Answer.NOT_NOW) }
+        }
+        return question.create().also { it.window?.setTitle(getString(R.string.aq_donation_title)) }
+    }
+
+    /** Its button and Android's back return to the question, which stays open below. */
+    private fun showDetails() {
+        if (details?.isShowing == true) {
+            return
+        }
+        val context = requireContext()
+        val disclosure = AnkiquestDonation.disclosure(context)
+        val dialog =
+            AlertDialog
+                .Builder(context)
+                .setView(AnkiquestDonationPublication.content(context, R.string.aq_donation_details, disclosure))
+                .setPositiveButton(R.string.aq_donation_back, null)
+                .create()
+        dialog.window?.setTitle(getString(R.string.aq_donation_details))
+        dialog.show()
+        AnkiquestDonation.followLinks(dialog)
+        details = dialog
+    }
+
+    private fun agree() {
+        val agreed = decision ?: return
+        record(Answer.YES)
+        val context = requireContext().applicationContext
+        val answered: (Boolean) -> Unit = accept ?: { publish -> AnkiquestDonation.accept(context, agreed, Event.YES, publish) }
+        AnkiquestDonationPublicationDialog.ask(parentFragmentManager, answered)
+    }
 
     override fun onCancel(dialog: DialogInterface) {
         super.onCancel(dialog)
@@ -410,7 +446,8 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
     }
 
     private fun record(answer: Answer) {
-        decision?.let { AnkiquestDonationPrompt.record(answer, moment, it) }
+        val asked = moment ?: return
+        decision?.let { AnkiquestDonationPrompt.record(answer, asked, it) }
     }
 
     override fun onStart() {
@@ -419,7 +456,12 @@ internal class AnkiquestDonationPromptDialog : DialogFragment() {
             dismiss()
             return
         }
-        AnkiquestDonation.followLinks(requireDialog() as AlertDialog)
         AnkiquestPostStudyPrompts.track(requireDialog())
+    }
+
+    override fun onDestroyView() {
+        details?.dismiss()
+        details = null
+        super.onDestroyView()
     }
 }

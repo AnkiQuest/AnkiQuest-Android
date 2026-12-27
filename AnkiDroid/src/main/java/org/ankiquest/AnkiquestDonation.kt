@@ -201,6 +201,10 @@ internal object AnkiquestDonation {
     @VisibleForTesting
     suspend fun question(): Decision? = if (campaignId() == null) session()?.undecided() else check()
 
+    /** The question's few sentences; "Details" next to them opens the whole [disclosure]. */
+    fun summary(context: Context): String =
+        context.getString(if (campaign == null) R.string.aq_donation_short_server else R.string.aq_donation_short)
+
     /** What the player agrees to, with the campaign's page as a link; [followLinks] makes it work. */
     fun disclosure(context: Context): CharSequence =
         SpannableString(
@@ -215,7 +219,7 @@ internal object AnkiquestDonation {
         dialog.findViewById<TextView>(R.id.ankiquest_donation_message)?.movementMethod = LinkMovementMethod.getInstance()
     }
 
-    /** Enrolls after the player agreed to the disclosure of [decision], and says so. [publish] is the box below it. */
+    /** Enrolls after the player agreed to the disclosure of [decision], and says so. [publish] is the box after it. */
     fun accept(
         context: Context,
         decision: Decision,

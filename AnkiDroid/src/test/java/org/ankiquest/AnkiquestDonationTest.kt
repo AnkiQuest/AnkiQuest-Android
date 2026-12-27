@@ -858,6 +858,12 @@ class AnkiquestDonationTest : RobolectricTest() {
                 assertTrue(fact in paragraphs[2], "$language: $fact")
             }
             assertTrue("13" in paragraphs[3], language)
+
+            // The question names both recipients and where to stop, in at most four sentences.
+            val summary = AnkiquestDonation.summary(context)
+            assertTrue("Schoreels" in summary && "RWKV" in summary, language)
+            assertEquals(3, summary.split("AnkiQuest").size - 1, "$language: recipient, publication, settings")
+            assertTrue(summary.count { it == '.' } in 3..4, language)
         }
     }
 
@@ -980,7 +986,9 @@ class AnkiquestDonationTest : RobolectricTest() {
             val context = inLanguage(language)
             val paragraphs = AnkiquestDonation.disclosure(context).split("\n\n")
             assertEquals(3, paragraphs.size, language)
-            for (text in paragraphs + context.getString(R.string.aq_donation_setting_summary_server)) {
+            val summary = AnkiquestDonation.summary(context)
+            assertTrue("AnkiQuest" in summary, language)
+            for (text in paragraphs + summary + context.getString(R.string.aq_donation_setting_summary_server)) {
                 for (word in listOf("Schoreels", "RWKV", "Dropbox", "ampa", "%1")) {
                     assertFalse(word in text, "$language: $word")
                 }
