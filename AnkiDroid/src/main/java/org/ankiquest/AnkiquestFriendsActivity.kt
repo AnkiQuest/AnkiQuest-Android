@@ -114,6 +114,7 @@ class AnkiquestFriendsActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         if (!::content.isInitialized) return
         // Another account's friends must never stay on screen after signing out or switching.
         if (HomeAccount.current()?.scope != account?.scope) reload()
+        AnkiquestTermsPrompt.offer(this)
     }
 
     private fun reload() {

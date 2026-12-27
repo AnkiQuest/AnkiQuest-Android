@@ -118,6 +118,7 @@ class AnkiquestProfileActivity : AnkiActivity(AnkiDroidR.layout.activity_ankique
         if (!::content.isInitialized) return
         // Signing out or into another account must never leave what the old one could see here.
         if (HomeAccount.current()?.scope != account?.scope) load()
+        AnkiquestTermsPrompt.offer(this)
     }
 
     /** The player shown: the one asked for, or the signed-in player. */
