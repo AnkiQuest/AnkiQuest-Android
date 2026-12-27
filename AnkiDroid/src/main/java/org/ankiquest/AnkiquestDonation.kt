@@ -396,24 +396,36 @@ internal object AnkiquestDonation {
         return decision?.session?.donor is AnkiquestDonor.Code && !(restarts && signedIn() != null)
     }
 
-    /** What the player agrees to under [decision], with the campaign's page as a link; [followLinks] makes it work. */
+    /** What the player agrees to under [decision], with links to the privacy notice and campaign. */
     fun disclosure(
         context: Context,
         decision: Decision?,
     ): CharSequence {
+        val code = needsCode(decision)
+        val recipient = if (code && decision != null) decision.session.donor.server.server else signedIn()?.server ?: server()
+        val operator = operator(context, recipient)
         val body =
             if (campaign == null) {
-                context.getString(R.string.aq_donation_body_server)
+                context.getString(R.string.aq_donation_body_server, operator)
             } else {
-                context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign))
+                context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign), operator)
             }
         val text =
-            if (needsCode(decision)) {
+            if (code) {
                 body + "\n\n" + context.getString(R.string.aq_donation_body_code)
             } else {
                 body
             }
         return SpannableString(text).also { Linkify.addLinks(it, Linkify.WEB_URLS) }
+    }
+
+    /** Who is responsible for AnkiQuest's copy. The app knows the name for ankiquest.org only; another server's own notice gives it. */
+    private fun operator(
+        context: Context,
+        server: String,
+    ): String {
+        val text = if (server == AnkiquestAccount.DEFAULT_SERVER) R.string.aq_donation_operator else R.string.aq_donation_operator_other
+        return context.getString(text, "$server/privacy")
     }
 
     fun followLinks(dialog: AlertDialog) {

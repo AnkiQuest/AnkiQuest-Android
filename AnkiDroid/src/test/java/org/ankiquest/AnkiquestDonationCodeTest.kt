@@ -254,6 +254,8 @@ class AnkiquestDonationCodeTest : RobolectricTest() {
         val details = ShadowDialog.getLatestDialog() as AlertDialog
         val disclosure = assertNotNull(details.findViewById<TextView>(R.id.ankiquest_donation_message)).text
         assertTrue(targetContext.getString(R.string.aq_donation_body_code) in disclosure)
+        assertTrue("${server.url}/privacy" in disclosure)
+        assertFalse("L. David Weil" in disclosure)
         details.cancel()
         question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         advanceRobolectricLooper()
