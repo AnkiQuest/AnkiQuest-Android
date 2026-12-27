@@ -65,7 +65,9 @@ open class AnkiquestWidget : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle,
     ) {
-        redraw(context, appWidgetManager, styles.first { it.provider == javaClass }, appWidgetId)
+        // The provider is the subclass under the old name; this class itself draws the same style.
+        val style = styles.first { it.provider == javaClass || it.provider.superclass == javaClass }
+        redraw(context, appWidgetManager, style, appWidgetId)
     }
 
     companion object {
@@ -162,17 +164,19 @@ open class AnkiquestWidget : AppWidgetProvider() {
             @LayoutRes val lockLayout: Int,
         )
 
+        // Permanent: Android deletes placed widgets when their provider name goes,
+        // so each style is drawn by the provider under its old name.
         val styles =
             listOf(
                 Style(
-                    AnkiquestWidget::class.java,
+                    AnkiquestQuest25.provider(AnkiquestWidget::class.java),
                     R.layout.widget_ankiquest,
                     R.layout.widget_ankiquest_row,
                     R.drawable.ankiquest_widget_row_self,
                     R.layout.widget_ankiquest_lock,
                 ),
                 Style(
-                    AnkiquestTransparentWidget::class.java,
+                    AnkiquestQuest25.provider(AnkiquestTransparentWidget::class.java),
                     R.layout.widget_ankiquest_transparent,
                     R.layout.widget_ankiquest_row_transparent,
                     R.drawable.ankiquest_widget_row_self_clear,
@@ -811,4 +815,4 @@ open class AnkiquestWidget : AppWidgetProvider() {
 }
 
 /** The same leaderboard without a background, drawn straight on the wallpaper. */
-class AnkiquestTransparentWidget : AnkiquestWidget()
+open class AnkiquestTransparentWidget : AnkiquestWidget()

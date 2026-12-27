@@ -33,6 +33,18 @@ import java.util.concurrent.TimeUnit
  * Runs every 15 minutes and on demand.
  */
 object AnkiquestPoll {
+    @VisibleForTesting
+    internal const val PERIODIC_NAME = "ankiquestPoll"
+
+    /**
+     * [AnkiquestPollWorker]'s name before the code moved to org.ankiquest. WorkManager stored it
+     * and tagged the periodic poll with it; that work can no longer start, and KEEP would keep it
+     * instead of scheduling the poll again. Only org.ankiquest.ankidroid installs from before the
+     * move have it; remove it once none are left.
+     */
+    @VisibleForTesting
+    internal const val LEGACY_POLL_WORKER = "com.ichi2.anki.ankiquest.AnkiquestPollWorker" // ankiquest-packages: keep
+
     /** A rename elsewhere invalidates the inbox path but leaves the device token valid. */
     private suspend fun recoverRename(account: HomeAccount): Boolean {
         if (account.token.isEmpty() || HomeAccount.current()?.scope != account.scope) return false
@@ -47,7 +59,6 @@ object AnkiquestPoll {
         }
     }
 
-    private const val PERIODIC_NAME = "ankiquestPoll"
     private const val NOW_NAME = "ankiquestPollNow"
     private const val DAY_END_NAME = "ankiquestPollDayEnd"
 
@@ -73,9 +84,11 @@ object AnkiquestPoll {
                 PeriodicWorkRequestBuilder<AnkiquestPollWorker>(15, TimeUnit.MINUTES)
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .build()
-            WorkManager
-                .getInstance(context)
-                .enqueueUniquePeriodicWork(PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+            val manager = WorkManager.getInstance(context)
+
+            // Drop the poll stored under the old class name, so KEEP schedules this one.
+            manager.cancelAllWorkByTag(LEGACY_POLL_WORKER)
+            manager.enqueueUniquePeriodicWork(PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         } catch (e: Exception) {
             Timber.w(e, "ankiquest could not schedule polling")
         }
@@ -313,7 +326,7 @@ object AnkiquestPoll {
     }
 }
 
-class AnkiquestPollWorker(
+open class AnkiquestPollWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {

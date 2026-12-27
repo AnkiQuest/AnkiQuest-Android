@@ -2,7 +2,6 @@
 
 package org.ankiquest
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
@@ -175,7 +174,10 @@ class AnkiquestIconTest : RobolectricTest() {
     @Test
     fun `the quest manifest declares every icon`() {
         val manifest = File("src/quest/AndroidManifest.xml").readText()
-        val declared = Regex("org\\.ankiquest\\.(AnkiquestIcon\\w+)").findAll(manifest).map { it.groupValues[1] }.toSet()
+        val declared =
+            Regex(
+                Regex.escape(AnkiquestQuest25.PACKAGE) + "\\.(AnkiquestIcon\\w+)",
+            ).findAll(manifest).map { it.groupValues[1] }.toSet()
         assertEquals(Icon.entries.map { it.alias }.toSet(), declared)
     }
 
@@ -478,7 +480,7 @@ class AnkiquestIconTest : RobolectricTest() {
         }
     }
 
-    private fun component(icon: Icon) = ComponentName(targetContext.packageName, "org.ankiquest.${icon.alias}")
+    private fun component(icon: Icon) = AnkiquestIcon.component(targetContext, icon)
 
     private fun state(icon: Icon) = targetContext.packageManager.getComponentEnabledSetting(component(icon))
 

@@ -29,7 +29,7 @@ class StudyCountsView : LinearLayout {
                 when (queue) {
                     Counts.Queue.NEW -> counts.new
                     Counts.Queue.LRN -> counts.learn
-                    Counts.Queue.REV -> counts.review
+                    Counts.Queue.REV -> counts.reviewText(context)
                 }
             text =
                 if (counts.activeQueue == queue) {

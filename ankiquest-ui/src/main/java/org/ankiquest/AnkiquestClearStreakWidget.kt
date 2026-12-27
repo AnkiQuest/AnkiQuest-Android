@@ -8,7 +8,7 @@ import android.content.Context
 import android.os.Bundle
 
 /** A separate transparent picker entry uses the same refresh and resize lifecycle. */
-class AnkiquestClearStreakWidget : AppWidgetProvider() {
+open class AnkiquestClearStreakWidget : AppWidgetProvider() {
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
