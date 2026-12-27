@@ -3,7 +3,6 @@
 package org.ankiquest
 
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.widget.FrameLayout
@@ -315,7 +314,10 @@ class AnkiquestOwnProfileTest : RobolectricTest() {
     fun `the streak widget is drawn again right after an upload`() =
         runBlocking {
             val manager = AppWidgetManager.getInstance(targetContext)
-            val id = shadowOf(manager).createWidget(AnkiquestStreakWidget::class.java, R.layout.widget_ankiquest_streak)
+            val id =
+                shadowOf(
+                    manager,
+                ).createWidget(AnkiquestQuest25.provider(AnkiquestStreakWidget::class.java), R.layout.widget_ankiquest_streak)
             val row =
                 JSONObject()
                     .put("user", "aldanita")
@@ -388,7 +390,7 @@ class AnkiquestOwnProfileTest : RobolectricTest() {
         }
     }
 
-    private fun component(icon: Icon) = ComponentName(targetContext.packageName, "org.ankiquest.${icon.alias}")
+    private fun component(icon: Icon) = AnkiquestIcon.component(targetContext, icon)
 
     private fun enabled(): List<Icon> =
         Icon.entries.filter { icon ->

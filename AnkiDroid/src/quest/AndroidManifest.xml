@@ -21,8 +21,9 @@
             android:exported="false"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- ankiquest-packages: keep-begin. Permanent: home screens drop a launcher icon when its name goes. -->
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconDefault"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconDefault"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ankiquest_launcher"
@@ -35,7 +36,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconHappy"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconHappy"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ankiquest_launcher_happy"
@@ -48,7 +49,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconWorried"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconWorried"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ankiquest_launcher_worried"
@@ -61,7 +62,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconFrozen"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconFrozen"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ankiquest_launcher_frozen"
@@ -74,7 +75,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconSleepy"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconSleepy"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ankiquest_launcher_sleepy"
@@ -88,7 +89,7 @@
         </activity-alias>
         <!-- Anki-tan by Shigeyuki, CC BY-SA 4.0: the icons for companion anki_tan. -->
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconAnkiTanDefault"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconAnkiTanDefault"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/anki_tan_launcher"
@@ -101,7 +102,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconAnkiTanHappy"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconAnkiTanHappy"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/anki_tan_launcher_happy"
@@ -114,7 +115,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconAnkiTanWorried"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconAnkiTanWorried"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/anki_tan_launcher_worried"
@@ -127,7 +128,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconAnkiTanSleepy"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconAnkiTanSleepy"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/anki_tan_launcher_sleepy"
@@ -141,7 +142,7 @@
         </activity-alias>
         <!-- Ankilope's and Bluma's faces, for every mood. -->
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconAnkilopeDefault"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconAnkilopeDefault"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ankilope_launcher"
@@ -154,7 +155,7 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconBlumaDefault"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconBlumaDefault"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/bluma_launcher"
@@ -168,7 +169,7 @@
         </activity-alias>
         <!-- No companion: AnkiDroid's own icon. -->
         <activity-alias
-            android:name="org.ankiquest.AnkiquestIconPlain"
+            android:name="com.ichi2.anki.ankiquest.AnkiquestIconPlain"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
@@ -180,5 +181,10 @@
                 <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name="com.ichi2.anki.ankiquest.AnkiquestLauncher"
+            android:exported="false"
+            android:targetActivity="org.ankiquest.AnkiquestLauncher" />
+        <!-- ankiquest-packages: keep-end -->
     </application>
 </manifest>

@@ -81,6 +81,8 @@ data class CurrentQueueState(
     val timeboxReached: Collection.TimeboxReached?,
     val learnAheadSecs: Int,
     val customSchedulingJs: String,
+    /** Reviews held back by RWKV-Instant spacing, not part of [counts]. */
+    val rwkvWaitingReviewCount: Int = 0,
 ) {
     fun schedulingStatesWithContext(): SchedulingStatesWithContext =
         anki.frontend.schedulingStatesWithContext {
@@ -100,9 +102,10 @@ open class Scheduler(
                 Card(it).apply { startTimer() }
             }
 
-    fun currentQueueState(): CurrentQueueState? {
-        val queue = queuedCards
-        return queue.cardsList.firstOrNull()?.let {
+    fun currentQueueState(): CurrentQueueState? = currentQueueState(queuedCards)
+
+    internal fun currentQueueState(queue: QueuedCards): CurrentQueueState? =
+        queue.cardsList.firstOrNull()?.let {
             CurrentQueueState(
                 topCard = Card(it.card).apply { startTimer() },
                 countsIndex =
@@ -118,9 +121,9 @@ open class Scheduler(
                 timeboxReached = col.timeboxReached(),
                 learnAheadSecs = learnAheadSeconds(),
                 customSchedulingJs = col.config.get("cardStateCustomizer") ?: "",
+                rwkvWaitingReviewCount = queue.rwkvWaitingReviewCount,
             )
         }
-    }
 
     /** The time labels for the four answer buttons. */
     @LibAnkiAlias("describe_next_states")

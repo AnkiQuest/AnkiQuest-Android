@@ -33,6 +33,25 @@ import kotlin.test.assertNull
 
 open class SchedulerTest : InMemoryAnkiTest() {
     @Test
+    fun `current queue keeps RWKV waiting reviews separate`() {
+        addBasicNote("Hello", "World")
+        val queue =
+            col.backend
+                .getQueuedCards(fetchLimit = 1, intradayLearningOnly = false, skipSchedulingStates = false)
+                .toBuilder()
+                .setReviewCount(7)
+                .setRwkvWaitingReviewCount(3)
+                .build()
+
+        val state = assertNotNull(col.sched.currentQueueState(queue))
+
+        Assert.assertEquals(7, state.counts.rev)
+        Assert.assertEquals(3, state.rwkvWaitingReviewCount)
+        val ordinaryQueue = queue.toBuilder().clearRwkvWaitingReviewCount().build()
+        Assert.assertEquals(0, assertNotNull(col.sched.currentQueueState(ordinaryQueue)).rwkvWaitingReviewCount)
+    }
+
+    @Test
     @Throws(ConfirmModSchemaException::class)
     fun handlesSmallSteps() {
         // a delay of 0 crashed the app (step of 0.01).
