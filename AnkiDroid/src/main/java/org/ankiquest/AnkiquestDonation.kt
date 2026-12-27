@@ -381,6 +381,21 @@ internal object AnkiquestDonation {
         return agreed && !stopped(decision, recipient)
     }
 
+    /** The question's few sentences under [decision]; "Details" next to them opens the whole [disclosure]. */
+    fun summary(
+        context: Context,
+        decision: Decision?,
+    ): String {
+        val text = context.getString(if (campaign == null) R.string.aq_donation_short_server else R.string.aq_donation_short)
+        return if (needsCode(decision)) text + "\n\n" + context.getString(R.string.aq_donation_short_code) else text
+    }
+
+    /** Whether the donation runs without an account. After withdrawing from both, a signed-in player starts again with the account. */
+    private fun needsCode(decision: Decision?): Boolean {
+        val restarts = decision?.current() == Consent(RecipientConsent.OptedOut, RecipientConsent.OptedOut)
+        return decision?.session?.donor is AnkiquestDonor.Code && !(restarts && signedIn() != null)
+    }
+
     /** What the player agrees to under [decision], with the campaign's page as a link; [followLinks] makes it work. */
     fun disclosure(
         context: Context,
@@ -392,10 +407,8 @@ internal object AnkiquestDonation {
             } else {
                 context.getString(R.string.aq_donation_body, context.getString(R.string.link_donation_campaign))
             }
-        // After withdrawing from both, a signed-in player starts again with the account.
-        val restarts = decision?.current() == Consent(RecipientConsent.OptedOut, RecipientConsent.OptedOut)
         val text =
-            if (decision?.session?.donor is AnkiquestDonor.Code && !(restarts && signedIn() != null)) {
+            if (needsCode(decision)) {
                 body + "\n\n" + context.getString(R.string.aq_donation_body_code)
             } else {
                 body
@@ -407,7 +420,7 @@ internal object AnkiquestDonation {
         dialog.findViewById<TextView>(R.id.ankiquest_donation_message)?.movementMethod = LinkMovementMethod.getInstance()
     }
 
-    /** Enrolls after the player agreed to the disclosure of [decision], and says so when that failed. [publish] is the box below it. */
+    /** Enrolls after the player agreed to the disclosure of [decision], and says so when that failed. [publish] is the box after it. */
     fun accept(
         context: Context,
         decision: Decision,

@@ -74,6 +74,7 @@ import org.ankiquest.AnkiquestDonation
 import org.ankiquest.AnkiquestDonationCodeDialog
 import org.ankiquest.AnkiquestDonationCodes
 import org.ankiquest.AnkiquestDonationPrompt
+import org.ankiquest.AnkiquestDonationPromptDialog
 import org.ankiquest.AnkiquestDonationPublication
 import org.ankiquest.AnkiquestDonationRule
 import org.ankiquest.AnkiquestDonationRule.Recipient
@@ -952,8 +953,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     ) {
         AlertDialog
             .Builder(requireContext())
-            .setTitle(AnkiDroidR.string.aq_donation_public_setting)
-            .setView(AnkiquestDonationPublication.question(requireContext(), null, AnkiDroidR.string.aq_donation_public_device, ticked))
+            .setView(AnkiquestDonationPublication.box(requireContext(), AnkiDroidR.string.aq_donation_public_device, ticked))
             .setPositiveButton(CommonR.string.save) { dialog, _ ->
                 val publish = AnkiquestDonationPublication.ticked(dialog as? AlertDialog)
                 launchCatchingTask {
@@ -963,33 +963,26 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                     }
                 }
             }.setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .apply { window?.setTitle(getString(AnkiDroidR.string.aq_donation_public_setting)) }
             .show()
     }
 
-    /** Turning a switch on enrolls both recipients, so the player reads the same disclosure as in the prompt. */
+    /** Turning a switch on enrolls both recipients, so the player gets the same question as at the prompt's moments. */
     private fun askToDonate(decision: AnkiquestDonationPrompt.Decision) {
-        AlertDialog
-            .Builder(requireContext())
-            .setTitle(AnkiDroidR.string.aq_donation_title)
-            .setView(
-                AnkiquestDonationPublication.question(
-                    requireContext(),
-                    AnkiquestDonation.disclosure(requireContext(), decision),
-                    AnkiDroidR.string.aq_donation_public_scope,
-                ),
-            ).setPositiveButton(AnkiDroidR.string.aq_donation_yes) { dialog, _ ->
-                val publish = AnkiquestDonationPublication.ticked(dialog as? AlertDialog)
-                showDonation(null)
-                val event = AnkiquestDonationRule.Event.TURN_ON
-                AnkiquestDonation.accept(requireContext().applicationContext, decision, event, publish) { confirmed ->
+        val context = requireContext().applicationContext
+        AnkiquestDonationPromptDialog
+            .forSettings(decision) { publish ->
+                if (isAdded) {
+                    showDonation(null)
+                }
+                AnkiquestDonation.accept(context, decision, AnkiquestDonationRule.Event.TURN_ON, publish) { confirmed ->
                     if (isAdded) {
                         bindDonation()
                         AnkiquestDonationCodeDialog.offer(requireActivity(), confirmed)
                     }
                 }
-            }.setNegativeButton(AnkiDroidR.string.aq_donation_no, null)
-            .show()
-            .also(AnkiquestDonation::followLinks)
+            }.showNow(parentFragmentManager, "AnkiquestDonationSettings")
     }
 
     /**

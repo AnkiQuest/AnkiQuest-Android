@@ -3,14 +3,20 @@
 package org.ankiquest
 
 import android.annotation.SuppressLint
+import android.app.Dialog
 import android.content.Context
+import android.content.DialogInterface
+import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.CheckBox
 import android.widget.TextView
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.FragmentManager
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.R
@@ -181,32 +187,97 @@ internal object AnkiquestDonationPublication {
     }
 
     /**
-     * [message], if any, and the box with its whole explanation, in one scrolling view. Without the
-     * campaign's address there is nothing to publish, so there is no box.
+     * A donation dialog's [title], [message] and "Details" button, in one scrolling view. The title
+     * is part of it because a dialog's own title is cut off at large text sizes.
      */
     @SuppressLint("InflateParams") // A dialog's content has no parent yet.
-    fun question(
+    fun content(
         context: Context,
-        message: CharSequence?,
-        scope: Int,
-        ticked: Boolean = false,
+        title: Int,
+        message: CharSequence? = null,
+        onDetails: (() -> Unit)? = null,
     ): View =
         LayoutInflater.from(context).inflate(R.layout.dialog_ankiquest_donation, null).apply {
+            findViewById<TextView>(R.id.ankiquest_donation_heading).apply {
+                setText(title)
+                ViewCompat.setAccessibilityHeading(this, true)
+            }
             findViewById<TextView>(R.id.ankiquest_donation_message).apply {
                 text = message
                 isVisible = message != null
             }
-            findViewById<TextView>(R.id.ankiquest_donation_public_scope).setText(scope)
-            for (part in listOf(
-                R.id.ankiquest_donation_public_scope,
-                R.id.ankiquest_donation_public,
-                R.id.ankiquest_donation_public_help,
-            )) {
-                findViewById<View>(part).isVisible = AnkiquestDonation.campaign != null
+            findViewById<View>(R.id.ankiquest_donation_details).apply {
+                isVisible = onDetails != null
+                setOnClickListener { onDetails?.invoke() }
             }
+        }
+
+    /** The box with its whole explanation, below [scope], which says what it covers. */
+    fun box(
+        context: Context,
+        scope: Int,
+        ticked: Boolean = false,
+    ): View =
+        content(context, R.string.aq_donation_public_setting).apply {
+            findViewById<View>(R.id.ankiquest_donation_publication).isVisible = true
+            findViewById<TextView>(R.id.ankiquest_donation_public_scope).setText(scope)
             findViewById<CheckBox>(R.id.ankiquest_donation_public).isChecked = ticked
         }
 
-    /** The box of [question] in [dialog]. */
+    /** The [box] in [dialog]. */
     fun ticked(dialog: AlertDialog?): Boolean = dialog?.findViewById<CheckBox>(R.id.ankiquest_donation_public)?.isChecked == true
+}
+
+/**
+ * The second step, after a yes: whether the campaign may publish its copy. Leaving it in any way
+ * but its button is a no to that and keeps the yes to the donation.
+ */
+internal class AnkiquestDonationPublicationDialog : DialogFragment() {
+    // Not in saved instance state: when Android ends the screen, the donation is accepted with a no.
+    private var accept: ((Boolean) -> Unit)? = null
+
+    companion object {
+        private const val TAG = "AnkiquestDonationPublication"
+
+        /** Calls [accept] once, with the box's answer. Without the campaign's address there is nothing to publish. */
+        fun ask(
+            manager: FragmentManager,
+            accept: (Boolean) -> Unit,
+        ) {
+            if (AnkiquestDonation.campaign == null || manager.isStateSaved) {
+                accept(false)
+                return
+            }
+            AnkiquestDonationPublicationDialog().apply { this.accept = accept }.showNow(manager, TAG)
+        }
+    }
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
+        AlertDialog
+            .Builder(requireContext())
+            .setView(AnkiquestDonationPublication.box(requireContext(), R.string.aq_donation_public_scope))
+            .setPositiveButton(R.string.aq_donation_done) { _, _ -> answer(AnkiquestDonationPublication.ticked(dialog as? AlertDialog)) }
+            .create()
+            .also { it.window?.setTitle(getString(R.string.aq_donation_public_setting)) }
+
+    override fun onStart() {
+        super.onStart()
+        if (accept == null) {
+            dismiss()
+            return
+        }
+        AnkiquestPostStudyPrompts.track(requireDialog())
+    }
+
+    // Also called when the screen is destroyed.
+    override fun onDismiss(dialog: DialogInterface) {
+        super.onDismiss(dialog)
+        answer(false)
+    }
+
+    private fun answer(publish: Boolean) {
+        val waiting = accept ?: return
+        accept = null
+        waiting(publish)
+    }
 }

@@ -17,6 +17,7 @@ import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.core.view.children
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
 import androidx.preference.Preference
@@ -782,30 +783,50 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     private fun editText(view: View): EditText? = view as? EditText ?: (view as? ViewGroup)?.children?.firstNotNullOfOrNull(::editText)
 
     @Test
-    fun `turning donations on shows the disclosure first`() =
+    fun `turning donations on asks the same question first`() =
         withDonation(AnkiquestDonationRule.Consent()) { decision ->
             val fragment = open()
             val donation = fragment.switch(AnkiDroidR.string.ankiquest_donation_key)
             assertTrue(donation.isEnabled)
             donation.performClick()
             assertFalse(donation.isChecked)
-            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            val question = ShadowDialog.getLatestDialog() as AlertDialog
+            assertEquals(
+                AnkiquestDonation.summary(targetContext, null),
+                question.findViewById<TextView>(AnkiDroidR.id.ankiquest_donation_message)!!.text.toString(),
+            )
+            assertFalse(question.getButton(AlertDialog.BUTTON_NEUTRAL).isVisible, "a switch has no later moment")
+            question.findViewById<View>(AnkiDroidR.id.ankiquest_donation_details)!!.performClick()
+            val details = ShadowDialog.getLatestDialog() as AlertDialog
             assertEquals(
                 AnkiquestDonation.disclosure(targetContext, null).toString(),
-                dialog.findViewById<TextView>(AnkiDroidR.id.ankiquest_donation_message)!!.text.toString(),
+                details.findViewById<TextView>(AnkiDroidR.id.ankiquest_donation_message)!!.text.toString(),
             )
-            assertFalse(dialog.findViewById<CheckBox>(AnkiDroidR.id.ankiquest_donation_public)!!.isChecked)
-            coVerify(exactly = 0) { AnkiquestDonation.accept(any(), any(), any(), any(), any()) }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            details.cancel()
+            assertTrue(question.isShowing)
+
+            // The same second step as in the prompt.
+            question.cancel()
             shadowOf(Looper.getMainLooper()).idle()
-            coVerify(exactly = 1) { AnkiquestDonation.accept(any(), decision, AnkiquestDonationRule.Event.TURN_ON, false, any()) }
+            for (ticked in listOf(false, true)) {
+                donation.performClick()
+                (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                coVerify(exactly = 0) { AnkiquestDonation.accept(any(), decision, any(), ticked, any()) }
+                val step = ShadowDialog.getLatestDialog() as AlertDialog
+                val box = step.findViewById<CheckBox>(AnkiDroidR.id.ankiquest_donation_public)!!
+                assertFalse(box.isChecked)
+                if (ticked) box.performClick()
+                step.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                shadowOf(Looper.getMainLooper()).idle()
+                coVerify(exactly = 1) { AnkiquestDonation.accept(any(), decision, AnkiquestDonationRule.Event.TURN_ON, ticked, any()) }
+            }
 
             donation.performClick()
-            val again = ShadowDialog.getLatestDialog() as AlertDialog
-            again.findViewById<CheckBox>(AnkiDroidR.id.ankiquest_donation_public)!!.performClick()
-            again.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
             shadowOf(Looper.getMainLooper()).idle()
-            coVerify(exactly = 1) { AnkiquestDonation.accept(any(), decision, AnkiquestDonationRule.Event.TURN_ON, true, any()) }
+            coVerify(exactly = 2) { AnkiquestDonation.accept(any(), any(), any(), any(), any()) }
+            assertEquals(AnkiquestDonationRule.Prompt.Unasked, AnkiquestDonationPrompt.prompt())
         }
 
     @Test
