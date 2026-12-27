@@ -118,7 +118,11 @@ class AnkiquestClearStreakTest : RobolectricTest() {
     fun `render updates the transparent widget when no card is placed`() {
         val manager = AppWidgetManager.getInstance(targetContext)
         val shadow = shadowOf(manager)
-        val clear = shadow.createWidget(AnkiquestClearStreakWidget::class.java, R.layout.widget_ankiquest_streak_clear)
+        val clear =
+            shadow.createWidget(
+                AnkiquestQuest25.provider(AnkiquestClearStreakWidget::class.java),
+                R.layout.widget_ankiquest_streak_clear,
+            )
         AnkiquestStreakWidget.render(targetContext, JSONArray().put(row("studied")))
         assertEquals(
             "9",
@@ -130,7 +134,7 @@ class AnkiquestClearStreakTest : RobolectricTest() {
         )
         assertNull(shadow.getViewFor(clear).background)
 
-        val card = shadow.createWidget(AnkiquestStreakWidget::class.java, R.layout.widget_ankiquest_streak)
+        val card = shadow.createWidget(AnkiquestQuest25.provider(AnkiquestStreakWidget::class.java), R.layout.widget_ankiquest_streak)
         AnkiquestStreakWidget.render(targetContext, JSONArray().put(row("studied").put("streak", 30)))
         for (id in listOf(clear, card)) {
             assertEquals(
@@ -227,7 +231,7 @@ class AnkiquestClearStreakTest : RobolectricTest() {
 
     @Test
     fun `the picker entry declares its own layout and delegates refresh`() {
-        val component = ComponentName(targetContext, AnkiquestClearStreakWidget::class.java)
+        val component = ComponentName(targetContext, AnkiquestQuest25.provider(AnkiquestClearStreakWidget::class.java))
         val info = targetContext.packageManager.getReceiverInfo(component, android.content.pm.PackageManager.GET_META_DATA)
         assertTrue(info.exported)
         assertEquals(R.string.ankiquest_streak_clear_label, info.labelRes)

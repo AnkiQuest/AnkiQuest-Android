@@ -384,8 +384,9 @@ object AnkiquestIcon : DefaultLifecycleObserver {
             else -> false
         }
 
-    private fun component(
+    // Permanent: home screens drop a launcher icon when its name goes.
+    fun component(
         context: Context,
         icon: Icon,
-    ) = ComponentName(context.packageName, "org.ankiquest.${icon.alias}")
+    ) = ComponentName(context.packageName, "${AnkiquestQuest25.PACKAGE}.${icon.alias}")
 }

@@ -89,7 +89,8 @@ class AnkiquestIconAliasTest {
 
     private companion object {
         const val AKI = "aki"
-        const val ALIAS_PACKAGE = "org.ankiquest"
+
+        const val ALIAS_PACKAGE = AnkiquestQuest25.PACKAGE
         const val PREFS = "ankiquest_icon_alias_test"
 
         /** Instrumentation argument the quest emulator run sets: fail, not skip, without the aliases. */

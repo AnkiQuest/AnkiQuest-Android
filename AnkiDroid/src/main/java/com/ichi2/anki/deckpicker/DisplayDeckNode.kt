@@ -37,8 +37,7 @@ data class DisplayDeckNode private constructor(
             updated.deckNode = this.deckNode
         }
 
-    fun withDailyState(state: org.ankiquest.DailyDeckState?): DisplayDeckNode =
-        copy(dailyState = state).also { it.deckNode = deckNode }
+    fun withDailyState(state: org.ankiquest.DailyDeckState?): DisplayDeckNode = copy(dailyState = state).also { it.deckNode = deckNode }
 
     companion object {
         fun from(

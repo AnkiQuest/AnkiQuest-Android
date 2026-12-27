@@ -184,7 +184,9 @@ object AnkiquestReply {
             .putString(EXTRA_REPLY_SCOPE, intent.getStringExtra(EXTRA_REPLY_SCOPE))
             .putString(EXTRA_SENDER, intent.getStringExtra(EXTRA_SENDER))
             .putBoolean(EXTRA_WIN, intent.getBooleanExtra(EXTRA_WIN, false))
-            .putBoolean(EXTRA_REACT, intent.action == ACTION_CHEER)
+            // A cheer button quest-25 posted carries its action name.
+            // TODO(quest-29): remove; quest-26 compatibility, kept for quest-27 and quest-28
+            .putBoolean(EXTRA_REACT, intent.action == ACTION_CHEER || intent.action == AnkiquestQuest25.ACTION_CHEER)
             .build()
 
     /**
@@ -227,7 +229,7 @@ object AnkiquestReply {
     }
 }
 
-class AnkiquestReplyReceiver : BroadcastReceiver() {
+open class AnkiquestReplyReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
@@ -238,7 +240,7 @@ class AnkiquestReplyReceiver : BroadcastReceiver() {
     }
 }
 
-class AnkiquestReplyWorker(
+open class AnkiquestReplyWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
