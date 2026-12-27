@@ -24,9 +24,11 @@ import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.CollectionManager.TR
+import com.ichi2.anki.CommonString
 import com.ichi2.anki.R
 import com.ichi2.anki.TestUtils.clickChildViewWithId
 import com.ichi2.anki.common.time.TimeManager
@@ -210,7 +212,13 @@ class ReviewRemindersTest : InstrumentedTest() {
         withReminders(reminderCount = 1) {
             onView(withId(R.id.reminders_list_time_text)).perform(click())
             selectTime(ReviewReminderTime(9, 45))
-            onView(withId(android.R.id.button3)).perform(click())
+
+            // The picker can detach before its dim layer stops blocking touches on the editor.
+            // Wait for accessibility events to settle before sending the single Cancel tap.
+            InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(500, 5_000)
+            onView(allOf(withId(android.R.id.button3), withText(CommonString.dialog_cancel)))
+                .inRoot(isDialog())
+                .perform(click())
 
             onView(withId(R.id.add_edit_reminder_toolbar)).check(doesNotExist())
             assertThat(storedReminders(), equalTo(listOf(original)))
