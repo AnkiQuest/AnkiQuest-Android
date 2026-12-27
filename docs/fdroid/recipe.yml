@@ -58,6 +58,7 @@ Builds:
       - ankiquest=true
       - customName=AnkiQuest
       - ankiquestUpdates=none
+      - ankiquestDonationCampaign=https://anki-rwkv-donations.jonathan-schoreels.workers.dev
       # At submission add ankiquestRulesTag=rules-<N> using the tag recorded
       # inside the signed APK, not the newest rules release available then.
 
