@@ -17,7 +17,7 @@
     <string name="aq_home_quests">Misiones diarias</string>
     <string name="aq_home_progress_fraction">%1$d / %2$d</string>
     <string name="aq_home_quest_done">Completada · %1$d XP</string>
-    <string name="aq_home_connected">Conéctate una vez para compartir objetivos y progreso. Tus mazos locales están listos para estudiar.</string>
+    <string name="aq_home_connected">Conéctate una vez para compartir objetivos y progreso.</string>
     <string name="aq_home_connect">Conectar AnkiQuest</string>
     <string name="aq_home_offline">No se pudo conectar. Puedes seguir estudiando sin conexión.</string>
     <string name="aq_home_auth">Revisa tu acceso de miembro. Comprueba el servidor, el usuario y el token en las preferencias.</string>
