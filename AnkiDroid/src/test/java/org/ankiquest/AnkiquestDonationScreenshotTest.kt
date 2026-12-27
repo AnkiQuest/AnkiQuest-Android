@@ -50,7 +50,11 @@ class AnkiquestDonationScreenshotTest : ScreenshotTest() {
     private fun capture(size: TextSize) {
         RuntimeEnvironment.setFontScale(if (size == TextSize.LARGE) 2f else 1f)
         val host = startRegularActivity<AnkiquestChangelogActivity>(AnkiquestChangelogActivity.guideIntent(targetContext))
-        val decision = mockk<AnkiquestDonationPrompt.Decision>(relaxed = true) { every { current() } returns Consent() }
+        val decision =
+            mockk<AnkiquestDonationPrompt.Decision>(relaxed = true) {
+                every { current() } returns Consent()
+                every { session.donor } returns AnkiquestDonor.Account(HomeAccount(AnkiquestAccount.DEFAULT_SERVER, "", ""))
+            }
         val name = "donation_question_${size.name.lowercase()}"
 
         val question = AnkiquestDonationPromptDialog.forDecision(decision, Moment.SIGN_UP)

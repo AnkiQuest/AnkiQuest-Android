@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="aq_donation_short_code">Du spendest ohne Konto: Wenn du dieses Handy verlierst, kannst du das Spenden nur mit der Kampagnen-ID und dem Widerrufscode beenden, die die App dir gibt.</string>
-    <string name="aq_donation_body_code">Du spendest ohne Konto. Dieses Gerät erstellt einen Widerrufscode. Wenn du das Handy verlierst, brauchst du die Kampagnen-ID und diesen Code, um das Spenden zu beenden. Ohne beide können wir deine Daten nicht finden. Von AnkiQuest bereits veröffentlichte Kopien lassen sich auch mit dem Code nicht zurückholen.</string>
+    <string name="aq_donation_body_code">Du spendest ohne Konto. Dieses Gerät erstellt einen Widerrufscode. Wenn du das Handy verlierst, brauchst du die Kampagnen-ID und diesen Code, um das Spenden zu beenden. Ohne beide können wir deine Daten nicht finden.</string>
     <string name="aq_donation_code">Widerrufscode</string>
     <string name="aq_donation_code_summary">Der Code, mit dem du deine Spende ohne Konto von einem anderen Gerät aus beendest</string>
     <string name="aq_donation_code_text">AnkiQuest-Spende ohne Konto\nKampagnen-ID: %1$s\nWiderrufscode: %2$s</string>

@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="aq_donation_short_code">Tu donnes sans compte : si tu perds ce téléphone, tu ne peux arrêter de donner qu’avec l’identifiant de campagne et le code de retrait que l’application te donne.</string>
-    <string name="aq_donation_body_code">Tu donnes sans compte. Cet appareil crée un code de retrait. Si tu perds le téléphone, il te faut l’identifiant de campagne et ce code pour arrêter de donner. Sans les deux, nous ne pouvons pas retrouver tes données. Les copies déjà publiées par AnkiQuest ne peuvent pas être récupérées, même avec le code.</string>
+    <string name="aq_donation_body_code">Tu donnes sans compte. Cet appareil crée un code de retrait. Si tu perds le téléphone, il te faut l’identifiant de campagne et ce code pour arrêter de donner. Sans les deux, nous ne pouvons pas retrouver tes données.</string>
     <string name="aq_donation_code">Code de retrait</string>
     <string name="aq_donation_code_summary">Le code pour arrêter ton don sans compte depuis un autre appareil</string>
     <string name="aq_donation_code_text">Don à AnkiQuest sans compte\nIdentifiant de campagne : %1$s\nCode de retrait : %2$s</string>

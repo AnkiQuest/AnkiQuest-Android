@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <resources>
     <string name="aq_donation_short_code">Doas sem uma conta: se perderes este telemóvel, só podes parar de doar com o ID de campanha e o código de retirada que a aplicação te dá.</string>
-    <string name="aq_donation_body_code">Doas sem uma conta. Este dispositivo cria um código de retirada. Se perderes o telemóvel, precisas do ID de campanha e deste código para parar de doar. Sem ambos, não conseguimos encontrar os teus dados. As cópias que o AnkiQuest já tenha publicado não podem ser retiradas, nem com o código.</string>
+    <string name="aq_donation_body_code">Doas sem uma conta. Este dispositivo cria um código de retirada. Se perderes o telemóvel, precisas do ID de campanha e deste código para parar de doar. Sem ambos, não conseguimos encontrar os teus dados.</string>
     <string name="aq_donation_code">Código de retirada</string>
     <string name="aq_donation_code_summary">O código para parar a tua doação sem uma conta a partir de outro dispositivo</string>
     <string name="aq_donation_code_text">Doação ao AnkiQuest sem uma conta\nID de campanha: %1$s\nCódigo de retirada: %2$s</string>
