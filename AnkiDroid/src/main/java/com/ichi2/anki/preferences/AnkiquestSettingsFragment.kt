@@ -670,28 +670,24 @@ class AnkiquestSettingsFragment : SettingsFragment() {
     }
 
     /**
-     * The switch is this device's consent, which never leaves it. Until the app can make the
-     * donation export, there is nothing to switch, so it is hidden and off.
+     * Neither recipient can be changed locally. Wait for the authenticated collection API. Until the
+     * app can make the donation export, there is nothing to switch, so the group is hidden.
      */
     private fun bindDonation() {
-        val donation = requirePreference<SwitchPreferenceCompat>(AnkiDroidR.string.ankiquest_donation_key)
         val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
-        donation.isChecked = available && AnkiquestDonationPrompt.enrolled()
-        donation.isVisible = available
-        donation.isEnabled = available
-        donation.setSummary(
-            if (available) {
-                AnkiDroidR.string.aq_donation_setting_summary
-            } else {
-                AnkiDroidR.string.aq_donation_setting_unavailable
-            },
-        )
-        val owner = AnkiquestSettingsSync.ownerOf()
-        donation.setOnPreferenceChangeListener { _, enabled ->
-            val event = if (enabled == true) AnkiquestDonationRule.Event.TURN_ON else AnkiquestDonationRule.Event.TURN_OFF
-            AnkiquestDonationPrompt.record(event, owner = owner)
-            donation.isChecked = AnkiquestDonationPrompt.enrolled()
-            false
+        requirePreference<PreferenceCategory>(AnkiDroidR.string.ankiquest_donation_group_key).isVisible = available
+        val keys = listOf(AnkiDroidR.string.ankiquest_donation_key, AnkiDroidR.string.ankiquest_donation_campaign_key)
+        for (key in keys) {
+            val donation = requirePreference<SwitchPreferenceCompat>(key)
+            donation.isEnabled = false
+            donation.isChecked = false
+            donation.setSummary(
+                if (available) {
+                    AnkiDroidR.string.aq_donation_setting_unverified
+                } else {
+                    AnkiDroidR.string.aq_donation_setting_unavailable
+                },
+            )
         }
     }
 
