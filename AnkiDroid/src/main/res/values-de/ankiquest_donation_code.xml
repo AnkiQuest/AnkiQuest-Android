@@ -8,7 +8,6 @@
     <string name="aq_donation_code_text">AnkiQuest-Spende ohne Konto\nKampagnen-ID: %1$s\nWiderrufscode: %2$s</string>
     <string name="aq_donation_code_body">Speichere beides jetzt. Wenn du dieses Handy verlierst und keine Kopie gespeichert hast, kann niemand die Spende beenden, auch wir nicht. Wer beides hat, kann deine Spende beenden. Du findest sie später in den AnkiQuest-Einstellungen wieder.</string>
     <string name="aq_donation_code_copy">Kopieren</string>
-    <string name="aq_donation_code_done">Fertig</string>
     <string name="aq_donation_code_saved">Gespeichert</string>
     <string name="aq_donation_code_not_saved">Die Datei konnte nicht gespeichert werden</string>
     <string name="aq_donation_move">Spende ins Konto verschieben</string>

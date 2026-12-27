@@ -8,7 +8,6 @@
     <string name="aq_donation_code_text">Donación a AnkiQuest sin una cuenta\nID de campaña: %1$s\nCódigo de retirada: %2$s</string>
     <string name="aq_donation_code_body">Guarda ambos ahora. Si pierdes este teléfono y no guardaste una copia, nadie puede detener la donación, ni siquiera nosotros. Quien tenga ambos puede detener tu donación. Puedes volver a verlos en los ajustes de AnkiQuest.</string>
     <string name="aq_donation_code_copy">Copiar</string>
-    <string name="aq_donation_code_done">Listo</string>
     <string name="aq_donation_code_saved">Guardado</string>
     <string name="aq_donation_code_not_saved">No se pudo guardar el archivo</string>
     <string name="aq_donation_move">Pasar la donación a la cuenta</string>

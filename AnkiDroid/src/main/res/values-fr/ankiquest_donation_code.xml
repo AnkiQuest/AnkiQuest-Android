@@ -8,7 +8,6 @@
     <string name="aq_donation_code_text">Don à AnkiQuest sans compte\nIdentifiant de campagne : %1$s\nCode de retrait : %2$s</string>
     <string name="aq_donation_code_body">Enregistre les deux maintenant. Si tu perds ce téléphone sans avoir enregistré de copie, personne ne peut arrêter le don, pas même nous. Toute personne qui a les deux peut arrêter ton don. Tu peux les revoir dans les paramètres AnkiQuest.</string>
     <string name="aq_donation_code_copy">Copier</string>
-    <string name="aq_donation_code_done">Terminé</string>
     <string name="aq_donation_code_saved">Enregistré</string>
     <string name="aq_donation_code_not_saved">Le fichier n’a pas pu être enregistré</string>
     <string name="aq_donation_move">Déplacer le don vers le compte</string>

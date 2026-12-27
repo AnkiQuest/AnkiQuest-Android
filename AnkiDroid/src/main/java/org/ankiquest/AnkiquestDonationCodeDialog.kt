@@ -36,7 +36,7 @@ internal class AnkiquestDonationCodeDialog : DialogFragment() {
             .Builder(requireContext())
             .setTitle(R.string.aq_donation_code)
             .setMessage(text().orEmpty() + "\n\n" + getString(R.string.aq_donation_code_body))
-            .setPositiveButton(R.string.aq_donation_code_done, null)
+            .setPositiveButton(R.string.aq_donation_done, null)
             .setNeutralButton(R.string.aq_donation_code_copy, null)
             .setNegativeButton(CommonString.save, null)
             .create()
