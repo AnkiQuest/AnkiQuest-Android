@@ -10,7 +10,7 @@ import android.content.Intent
  * Handles the widget's refresh button. The widget providers must be exported for the launcher,
  * so the refresh lives here, unexported, where only the app's own PendingIntent can reach it.
  */
-class AnkiquestWidgetRefreshReceiver : BroadcastReceiver() {
+open class AnkiquestWidgetRefreshReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
         intent: Intent,
