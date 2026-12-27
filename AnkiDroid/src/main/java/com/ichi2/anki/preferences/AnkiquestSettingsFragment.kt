@@ -77,6 +77,7 @@ import org.ankiquest.AnkiquestDonationRule
 import org.ankiquest.AnkiquestDonationRule.Recipient
 import org.ankiquest.AnkiquestDonationRule.RecipientConsent
 import org.ankiquest.AnkiquestEcosystemActivity
+import org.ankiquest.AnkiquestEndedSession
 import org.ankiquest.AnkiquestIcon
 import org.ankiquest.AnkiquestNotificationHealth
 import org.ankiquest.AnkiquestNotifier
@@ -109,6 +110,7 @@ import org.ankiquest.RwkvSwitch
 import org.ankiquest.message
 import org.ankiquest.ui.R
 import org.json.JSONObject
+import timber.log.Timber
 import java.io.IOException
 import java.util.Date
 import java.util.TimeZone
@@ -206,7 +208,13 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         requirePreference<Preference>(R.string.ankiquest_sign_in_key).apply {
             if (account == null) {
                 setTitle(R.string.ankiquest_sign_in_title)
-                setSummary(R.string.ankiquest_sign_in_summary)
+                setSummary(
+                    if (AnkiquestEndedSession.waiting() != null) {
+                        R.string.aq_sign_in_again_body
+                    } else {
+                        R.string.ankiquest_sign_in_summary
+                    },
+                )
             } else {
                 title = getString(R.string.ankiquest_signed_in_as, account.user)
                 summary = account.server.toUri().host ?: account.server
@@ -273,8 +281,15 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.ankiquest_device_sign_out) { _, _ ->
                     lifecycleScope.launch {
-                        AnkiquestAccountSettings.signOutHere(account)
-                        if (isAdded) showSnackbar(R.string.ankiquest_signed_out)
+                        val result =
+                            try {
+                                AnkiquestAccountSettings.signOutHere(account)
+                                R.string.ankiquest_signed_out
+                            } catch (e: IOException) {
+                                Timber.w(e, "AnkiQuest sign-out could not be saved")
+                                CommonString.something_wrong
+                            }
+                        if (isAdded) showSnackbar(result)
                     }
                 }.show()
             true
@@ -1257,7 +1272,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         if (key != null && AnkiquestSettingsSync.Setting.entries.any { it.pref == key }) {
             findPreference<SwitchPreferenceCompat>(key)?.let { it.isChecked = sharedPreferences.getBoolean(key, it.isChecked) }
         }
-        if (key in setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)) {
+        if (key in AnkiquestPreferences.IDENTITY) {
             pictureAccount = null
             pictureEditor?.dismiss()
             pictureEditor = null

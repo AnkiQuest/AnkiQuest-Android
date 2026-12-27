@@ -26,6 +26,7 @@ import com.ichi2.anki.exception.StorageAccessException
 import com.ichi2.anki.selectStoragePermissions
 import com.ichi2.anki.servicelayer.ScopedStorageService
 import com.ichi2.anki.startup.getDefaultAnkiDroidDirectory
+import org.ankiquest.AnkiquestDeviceSessions
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
@@ -447,6 +448,7 @@ class ProfileManager private constructor(
             }
             deleteNamespacedSharedPreferences(appDataRoot, profileId)
         }
+        AnkiquestDeviceSessions.erase(profileContext, profileId.value)
 
         val collectionDir = resolveStoredCollectionDir(profileId)
         if (collectionDir != null) {
@@ -601,7 +603,9 @@ class ProfileManager private constructor(
         defaultFolders.forEach { folderName ->
             val folder = File(appDataRoot, folderName)
             if (folder.exists()) {
-                folder.deleteRecursively()
+                // AnkiQuest keeps every profile's sign-in here.
+                folder.listFiles()?.filter { it.name != AnkiquestDeviceSessions.FOLDER }?.forEach { it.deleteRecursively() }
+                folder.delete()
             }
         }
 

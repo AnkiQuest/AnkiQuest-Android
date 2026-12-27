@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -145,6 +146,32 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
         val fragment = open().second
         assertEquals(targetContext.getString(R.string.ankiquest_account_configure), fragment.status().summary)
         coVerify(exactly = 0) { AnkiquestAccountSettings.methods(any()) }
+    }
+
+    @Test
+    fun `a token typed by hand signs in without staying in the field`() {
+        val fragment = open().second
+        val token = fragment.findPreference<EditTextPreference>(targetContext.getString(R.string.ankiquest_token_key))!!
+
+        assertFalse(token.callChangeListener(" typed-token "))
+        assertEquals("typed-token", HomeAccount.current()?.token)
+        assertTrue(token.text.isNullOrEmpty())
+
+        // Saving the field without typing keeps the sign-in.
+        assertFalse(token.callChangeListener(""))
+        assertEquals("typed-token", HomeAccount.current()?.token)
+    }
+
+    @Test
+    fun `correcting the player by hand keeps the token`() {
+        val fragment = open().second
+        val user = fragment.findPreference<EditTextPreference>(targetContext.getString(R.string.ankiquest_user_key))!!
+
+        assertTrue(user.callChangeListener("renamed"))
+        user.text = "renamed"
+
+        val account = assertNotNull(HomeAccount.current())
+        assertEquals("renamed" to "test-token", account.user to account.token)
     }
 
     @Test
