@@ -88,6 +88,10 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
                     keys(
                         AnkiDroidR.string.ankiquest_donation_key,
                         AnkiDroidR.string.ankiquest_donation_campaign_key,
+                        AnkiDroidR.string.ankiquest_donation_public_key,
+                        AnkiDroidR.string.ankiquest_donation_id_key,
+                        AnkiDroidR.string.ankiquest_donation_earlier_key,
+                        AnkiDroidR.string.ankiquest_donation_page_key,
                     ),
             ),
             layout(AnkiDroidR.xml.preferences_ankiquest),

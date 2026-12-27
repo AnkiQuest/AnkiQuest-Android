@@ -182,6 +182,8 @@ android {
         buildConfigField("int", "ANKIQUEST_RELEASE", (project.findProperty("ankiquestRelease") ?: "0").toString())
         buildConfigField("int", "ANKIQUEST_NIGHTLY", (project.findProperty("ankiquestNightly") ?: "0").toString())
         buildConfigField("String", "ANKIQUEST_UPDATES", "\"${ankiquestUpdates.get()}\"")
+        // Where donations to the RWKV campaign go; empty sends it nothing. Test builds name a local stand-in.
+        buildConfigField("String", "ANKIQUEST_DONATION_CAMPAIGN", "\"${project.findProperty("ankiquestDonationCampaign") ?: ""}\"")
         resValue("string", "app_name", "AnkiDroid")
 
         // The version number is of the form:
