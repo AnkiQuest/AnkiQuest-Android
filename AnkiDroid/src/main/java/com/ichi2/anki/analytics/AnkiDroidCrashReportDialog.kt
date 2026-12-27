@@ -60,7 +60,8 @@ class AnkiDroidCrashReportDialog :
     override fun buildCustomView(savedInstanceState: Bundle?): View {
         binding = DialogFeedbackBinding.inflate(layoutInflater)
 
-        binding.alwaysReport.isChecked = this.sharedPrefs().getBoolean("autoreportCheckboxValue", true)
+        // Keep the choice across rotation, never across separate reports in Ask mode.
+        binding.alwaysReport.isChecked = savedInstanceState?.getBoolean(STATE_AUTO_REPORT) == true
         // Set user comment if reloading after the activity has been stopped
         savedInstanceState?.getString(STATE_COMMENT)?.let { savedComment ->
             binding.userComment.setText(savedComment)
@@ -73,13 +74,8 @@ class AnkiDroidCrashReportDialog :
         which: Int,
     ) {
         if (which == DialogInterface.BUTTON_POSITIVE) {
-            // Next time don't tick the auto-report checkbox by default
-            val autoReport = binding.alwaysReport.isChecked
-            val preferences = this.sharedPrefs()
-            preferences.edit { putBoolean("autoreportCheckboxValue", autoReport) }
-            // Set the autoreport value to true if ticked
-            if (autoReport) {
-                preferences.edit {
+            if (binding.alwaysReport.isChecked) {
+                sharedPrefs().edit {
                     putString(
                         CrashReporter.FEEDBACK_REPORT_KEY,
                         CrashReporter.FEEDBACK_REPORT_ALWAYS,
@@ -112,6 +108,7 @@ class AnkiDroidCrashReportDialog :
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_AUTO_REPORT, binding.alwaysReport.isChecked)
         binding.userComment.text?.let { comment ->
             outState.putString(STATE_COMMENT, comment.toString())
         }
@@ -119,5 +116,6 @@ class AnkiDroidCrashReportDialog :
 
     companion object {
         private const val STATE_COMMENT = "comment"
+        private const val STATE_AUTO_REPORT = "autoReport"
     }
 }

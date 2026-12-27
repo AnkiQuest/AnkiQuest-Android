@@ -4,6 +4,7 @@ package org.ankiquest
 
 import android.app.Dialog
 import android.content.Intent
+import android.widget.CheckBox
 import android.widget.TextView
 import com.ichi2.anki.R
 import com.ichi2.anki.ScreenshotTest
@@ -17,6 +18,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -49,8 +51,11 @@ class AnkiquestCrashDialogScreenshotTest : ScreenshotTest() {
         // android.app.AlertDialog, which AnkiDroid's crash dialog builds.
         val dialog: Dialog = assertNotNull(ShadowDialog.getLatestDialog())
         assertTrue(dialog.isShowing)
+        val automatic = assertNotNull(dialog.findViewById<CheckBox>(R.id.always_report))
+        assertFalse(automatic.isChecked)
         val disclaimer = assertNotNull(dialog.findViewById<TextView>(R.id.tvFeedbackDisclaimer))
         assertEquals(targetContext.getString(R.string.ankiquest_feedback_disclaimer), disclaimer.text.toString())
+        assertTrue(disclaimer.text.contains(AnkiquestAccount.DEFAULT_SERVER.removePrefix("https://")))
 
         // The whole dialog: a screen capture places its window above the top edge under Robolectric.
         captureView("feedback_dialog_${size.name.lowercase()}", dialog.window!!.decorView)

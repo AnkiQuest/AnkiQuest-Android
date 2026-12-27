@@ -7,7 +7,7 @@ AnkiQuest:
  - Moments for milestones, level-ups and leaderboard places, to share with friends or other apps
  - Friends and groups, challenges and nudges
  - Friends, Group and Global leaderboards
- - Streak widget
+ - Streak and leaderboard widgets
 
 Flashcard features:
  - Supported card contents: text, images, sounds, video, MathJax
@@ -20,7 +20,7 @@ Flashcard features:
 Network services:
 You can study without an account. Online AnkiQuest features need an account on an AnkiQuest server. ankiquest.org is the public one. The server is free software (AGPL-3.0-or-later) and you can run your own: enter its address when you sign in. When signed in, the app uploads review times, card IDs, intervals, answer times and deck names and progress; normal review uploads do not include card text, images or audio. Card labels and deck copies are sent when you choose to share them. Settings → AnkiQuest → Sharing controls who can see your profile. Only public profiles can appear on the global leaderboard.
 
-Synchronization is opt-in and uses the non-libre AnkiWeb service by default; it can be pointed at a self-hosted Anki sync server. The app downloads companion packs from the AnkiQuest project releases. Optional RWKV models are downloaded from the anki-rwkv project releases. Crash reports go to AnkiQuest only if you agree.
+Synchronization is opt-in and uses the non-libre AnkiWeb service by default; it can be pointed at a self-hosted Anki sync server. The app downloads companion packs from the AnkiQuest project releases. Optional RWKV models are downloaded from the anki-rwkv project releases. If you choose to send crash reports, they go to ankiquest.org even if you use another account server.
 
 AnkiQuest installs next to AnkiDroid. The Google Play build uses app storage on Android 11 and later, so it cannot use AnkiDroid's shared collection folder. Sync or export and import your collection to move it. The full build can use a collection folder you choose in settings.
 

@@ -46,8 +46,8 @@
         <!-- Study Screen colors -->
         <item name="againButtonBackground">@color/material_red_700</item>
         <item name="hardButtonBackground">@color/material_blue_grey_700</item>
-        <item name="goodButtonBackground">@color/material_green_500</item>
-        <item name="easyButtonBackground">@color/material_light_blue_500</item>
+        <item name="goodButtonBackground">@color/material_green_800</item>
+        <item name="easyButtonBackground">@color/material_light_blue_800</item>
         <item name="topBarColor">@color/material_light_blue_100</item>
         <item name="maxTimerColor">@color/material_red_500</item>
         <item name="colorSurfaceDim">#f4f5f9</item>

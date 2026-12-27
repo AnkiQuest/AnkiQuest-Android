@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.EmptyApplicationCategory
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
+import com.ichi2.anki.common.utils.android.getColorFromAttr
 import com.ichi2.testutils.EmptyApplication
 import org.junit.Test
 import org.junit.experimental.categories.Category
@@ -45,6 +46,16 @@ class AnkiquestContrastTest : RobolectricTest(loadBackend = false) {
         val context = ContextThemeWrapper(targetContext, CommonR.style.Theme_AnkiDroid)
         val colors = context.theme.obtainStyledAttributes(intArrayOf(android.R.attr.colorBackground))
         val background = colors.getColor(0, 0).also { colors.recycle() }
+        // The rating label and review interval share the same ink on each reviewer button.
+        for ((ink, fill) in ANSWER_BUTTON_PAIRS) {
+            assertContrast(
+                context.resources.getResourceEntryName(ink),
+                getColorFromAttr(context, ink),
+                getColorFromAttr(context, fill),
+                MIN_TEXT_CONTRAST,
+            )
+        }
+
         // The deck badge inks draw directly on the deck-list background.
         for (foreground in DECK_BADGE_INKS) {
             val name = context.resources.getResourceEntryName(foreground)
@@ -104,6 +115,14 @@ class AnkiquestContrastTest : RobolectricTest(loadBackend = false) {
     private companion object {
         const val MIN_TEXT_CONTRAST = 4.5
         const val MIN_GRAPHIC_CONTRAST = 3.0
+
+        private val ANSWER_BUTTON_PAIRS =
+            listOf(
+                CommonR.attr.againButtonTextColor to CommonR.attr.againButtonBackground,
+                CommonR.attr.hardButtonTextColor to CommonR.attr.hardButtonBackground,
+                CommonR.attr.goodButtonTextColor to CommonR.attr.goodButtonBackground,
+                CommonR.attr.easyButtonTextColor to CommonR.attr.easyButtonBackground,
+            )
 
         // What the Home cards draw as text, on the backgrounds it is drawn over.
         private val TEXT_PAIRS =
