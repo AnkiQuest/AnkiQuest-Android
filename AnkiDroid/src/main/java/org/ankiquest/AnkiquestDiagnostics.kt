@@ -73,10 +73,10 @@ internal object AnkiquestDiagnostics {
         val manager = getAppWidgetManager(context) ?: return "unavailable"
         val providers =
             mapOf(
-                "streak" to AnkiquestStreakWidget::class.java,
-                "transparent streak" to AnkiquestClearStreakWidget::class.java,
-                "leaderboard" to AnkiquestWidget::class.java,
-                "transparent leaderboard" to AnkiquestTransparentWidget::class.java,
+                "streak" to AnkiquestQuest25.provider(AnkiquestStreakWidget::class.java),
+                "transparent streak" to AnkiquestQuest25.provider(AnkiquestClearStreakWidget::class.java),
+                "leaderboard" to AnkiquestQuest25.provider(AnkiquestWidget::class.java),
+                "transparent leaderboard" to AnkiquestQuest25.provider(AnkiquestTransparentWidget::class.java),
             )
         return providers.entries.joinToString(", ") { (name, provider) ->
             "$name: ${manager.getAppWidgetIds(ComponentName(context, provider)).size}"
