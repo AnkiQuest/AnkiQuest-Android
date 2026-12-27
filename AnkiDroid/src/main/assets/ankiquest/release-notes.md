@@ -1,5 +1,7 @@
 AnkiDroid with [AnkiQuest](https://github.com/AnkiQuest/AnkiQuest-Desktop): study, shared goals, and progress in one place.
 
+**Sign in once more.** AnkiQuest now keeps your sign-in on this phone only, so phone backups no longer contain it. After this update, sign in again in each profile. Your settings stay, and reviews you do before that upload afterwards.
+
 **Rest days.** Pick up to two weekdays off on your own profile. Missing one keeps your streak and uses no freeze.
 
 **Streaks and goals.** The day after a streak ends, your companion is hurt until you study again. Today's goal leaves out cards that are buried until tomorrow. Turning streak protection off removes freezes from your whole history; turning it on brings them back.
@@ -15,6 +17,8 @@ AnkiDroid with [AnkiQuest](https://github.com/AnkiQuest/AnkiQuest-Desktop): stud
 **Sync in the background.** A sync you start keeps running when you leave the app or turn the screen off.
 
 **RWKV.** The reviewer shows how many reviews RWKV is holding back to space them apart, and says so when only those are left.
+
+**Donate review data.** You can donate your review history and scheduling data to AnkiQuest and Jonathan Schoreels' RWKV donation campaign to improve scheduling. It is off until you say yes, and no card text is sent. AnkiQuest may publish its copy later. The campaign publishes yours only if you tick the optional box for that. You can stop at any time in Settings → AnkiQuest.
 
 **Privacy.** The app no longer contains Google Analytics. Builds for app stores connect to AnkiQuest servers only over HTTPS.
 
