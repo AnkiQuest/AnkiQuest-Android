@@ -7,7 +7,7 @@
     <string name="ankiquest_donation_move_key" translatable="false">ankiquestDonationMove</string>
     <string name="ankiquest_donation_saved_code_key" translatable="false">ankiquestDonationSavedCode</string>
     <string name="aq_donation_short_code">You donate without an account: if you lose this phone, you can stop donating only with the campaign ID and the retraction code the app gives you.</string>
-    <string name="aq_donation_body_code">You donate without an account. This device makes a retraction code. If you lose the phone, you need the campaign ID and this code to stop donating. Without both, we can\'t find your data. Copies AnkiQuest has already published can\'t be recalled, even with the code.</string>
+    <string name="aq_donation_body_code">You donate without an account. This device makes a retraction code. If you lose the phone, you need the campaign ID and this code to stop donating. Without both, we can\'t find your data. Anyone with both can stop your donation.</string>
     <string name="aq_donation_code" maxLength="41">Retraction code</string>
     <string name="aq_donation_code_summary">The code to stop your donation without an account from another device</string>
     <string name="aq_donation_code_text">AnkiQuest donation without an account\nCampaign ID: %1$s\nRetraction code: %2$s</string>
