@@ -14,7 +14,7 @@ plugins {
 }
 
 configure<LibraryExtension> {
-    namespace = "com.ichi2.anki.ankiquest.rules"
+    namespace = "org.ankiquest.rules"
 
     defaultConfig {
         consumerProguardFiles("consumer-rules.pro")

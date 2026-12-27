@@ -31,7 +31,7 @@ unit tests. `AnkiquestRestoreTest` runs on a device or emulator:
 
 ```sh
 ./gradlew -Pankiquest :AnkiDroid:connectedPlayDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.ichi2.anki.ankiquest.AnkiquestRestoreTest
+  -Pandroid.testInstrumentationRunnerArguments.class=org.ankiquest.AnkiquestRestoreTest
 ```
 
 They simulate a restore by keeping the preferences and starting with an empty
