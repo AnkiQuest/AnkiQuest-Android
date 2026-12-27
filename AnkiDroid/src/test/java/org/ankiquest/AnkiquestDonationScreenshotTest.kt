@@ -84,7 +84,7 @@ class AnkiquestDonationScreenshotTest : ScreenshotTest() {
         val decor = dialog.window!!.decorView
         val title = assertNotNull(dialog.findViewById<TextView>(R.id.ankiquest_donation_heading))
         val lines = assertNotNull(title.layout)
-        assertEquals(0, (0 until lines.lineCount).sumOf(lines::getEllipsisCount), "the title must not be cut")
+        assertEquals(0, (0 until lines.lineCount).sumOf { lines.getEllipsisCount(it) }, "the title must not be cut")
         assertTrue(title.height >= lines.height, "the title must show every line")
         captureView(name, decor)
 
