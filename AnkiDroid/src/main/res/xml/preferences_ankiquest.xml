@@ -200,5 +200,30 @@
             android:key="@string/ankiquest_donation_page_key"
             android:persistent="false"
             android:title="@string/aq_donation_page" />
+        <!-- Shows while the server still has a donation from this device that the collection no longer names. -->
+        <Preference
+            android:key="@string/ankiquest_donation_lost_key"
+            android:persistent="false"
+            android:summary="@string/aq_donation_lost_summary"
+            android:title="@string/aq_donation_lost"
+            app:isPreferenceVisible="false" />
+        <!-- Donations without an account; the first two show only when this device has a code. -->
+        <Preference
+            android:key="@string/ankiquest_donation_code_key"
+            android:persistent="false"
+            android:summary="@string/aq_donation_code_summary"
+            android:title="@string/aq_donation_code"
+            app:isPreferenceVisible="false" />
+        <Preference
+            android:key="@string/ankiquest_donation_move_key"
+            android:persistent="false"
+            android:summary="@string/aq_donation_move_summary"
+            android:title="@string/aq_donation_move"
+            app:isPreferenceVisible="false" />
+        <Preference
+            android:key="@string/ankiquest_donation_saved_code_key"
+            android:persistent="false"
+            android:summary="@string/aq_donation_saved_code_summary"
+            android:title="@string/aq_donation_saved_code" />
     </PreferenceCategory>
 </PreferenceScreen>

@@ -155,6 +155,7 @@ class AnkiquestHomeActivity : AnkiActivity(R.layout.activity_ankiquest_home) {
         deckChoices = AnkiquestDeckChoices(this, ::selectDeck, ::copyChosen)
         if (savedInstanceState == null) focus = intent.getStringExtra(EXTRA_FOCUS)
         render(null)
+        AnkiquestDonation.firstStart(this)
     }
 
     private var localRefreshJob: Job? = null
