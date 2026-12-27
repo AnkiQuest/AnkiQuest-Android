@@ -8,8 +8,8 @@ const test = require("node:test");
 
 const root = path.join(__dirname, "../..");
 const script = path.join(root, ".github/api_contract.py");
-const contractClass = "com.ichi2.anki.ankiquest.AnkiquestApiContractTest";
-const source = "AnkiDroid/src/test/java/com/ichi2/anki/ankiquest/AnkiquestApiContractTest.kt";
+const contractClass = "org.ankiquest.AnkiquestApiContractTest";
+const source = "AnkiDroid/src/test/java/org/ankiquest/AnkiquestApiContractTest.kt";
 const resources = "ankiquest-core/src/test/resources";
 const task = "testPlayDebugUnitTest";
 const report = `AnkiDroid/build/test-results/${task}/TEST-${contractClass}.xml`;
