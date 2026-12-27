@@ -33,6 +33,7 @@ import com.ichi2.anki.testutil.SeenGreetingRule
 import com.ichi2.anki.testutil.awaitResumedActivity
 import com.ichi2.anki.testutil.closeGetStartedScreenIfExists
 import com.ichi2.anki.testutil.grantPermissions
+import com.ichi2.anki.testutil.waitUntil
 import com.ichi2.anki.utils.isWindowCompact
 import org.hamcrest.Matchers.allOf
 import org.junit.Assume.assumeTrue
@@ -89,8 +90,19 @@ class PreferencesNavigationTest {
         openSettings()
         onView(withId(com.bytehamster.lib.preferencesearch.R.id.search)).perform(click())
         onView(allOf(withId(com.bytehamster.lib.preferencesearch.R.id.search), hasFocus())).perform(typeText("Card"), closeSoftKeyboard())
-        onView(withId(com.bytehamster.lib.preferencesearch.R.id.list))
-            .perform(actionOnItem<RecyclerView.ViewHolder>(hasDescendant(withText(CommonString.card_zoom)), click()))
+        val results = onView(withId(com.bytehamster.lib.preferencesearch.R.id.list))
+        // Search can finish after the keyboard closes on a tablet.
+        waitUntil(message = { "Card search did not display any settings" }) {
+            var ready = false
+            results.check { view, missing ->
+                if (missing != null) {
+                    throw missing
+                }
+                ready = view is RecyclerView && isDisplayed().matches(view) && view.childCount > 0
+            }
+            ready
+        }
+        results.perform(actionOnItem<RecyclerView.ViewHolder>(hasDescendant(withText(CommonString.card_zoom)), click()))
         onView(withId(R.id.settings_container)).check(matches(isDisplayed()))
         onView(withText(CommonString.notification_pref)).perform(click())
         pressBack()
