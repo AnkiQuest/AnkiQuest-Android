@@ -669,28 +669,21 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
     }
 
-    /**
-     * The switch is this device's consent, which never leaves it. Until the app can make the
-     * donation export, it is off, disabled and says why; the prompt asks when the export arrives.
-     */
+    /** Neither recipient can be changed locally. Wait for the authenticated collection API. */
     private fun bindDonation() {
-        val donation = requirePreference<SwitchPreferenceCompat>(AnkiDroidR.string.ankiquest_donation_key)
         val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
-        donation.isChecked = available && AnkiquestDonationPrompt.enrolled()
-        donation.isEnabled = available
-        donation.setSummary(
-            if (available) {
-                AnkiDroidR.string.aq_donation_setting_summary
-            } else {
-                AnkiDroidR.string.aq_donation_setting_unavailable
-            },
-        )
-        val owner = AnkiquestSettingsSync.ownerOf()
-        donation.setOnPreferenceChangeListener { _, enabled ->
-            val event = if (enabled == true) AnkiquestDonationRule.Event.TURN_ON else AnkiquestDonationRule.Event.TURN_OFF
-            AnkiquestDonationPrompt.record(event, owner = owner)
-            donation.isChecked = AnkiquestDonationPrompt.enrolled()
-            false
+        val keys = listOf(AnkiDroidR.string.ankiquest_donation_key, AnkiDroidR.string.ankiquest_donation_campaign_key)
+        for (key in keys) {
+            val donation = requirePreference<SwitchPreferenceCompat>(key)
+            donation.isEnabled = false
+            donation.isChecked = false
+            donation.setSummary(
+                if (available) {
+                    AnkiDroidR.string.aq_donation_setting_unverified
+                } else {
+                    AnkiDroidR.string.aq_donation_setting_unavailable
+                },
+            )
         }
     }
 
