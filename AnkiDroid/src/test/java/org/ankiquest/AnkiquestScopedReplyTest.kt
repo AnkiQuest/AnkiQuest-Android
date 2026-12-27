@@ -117,6 +117,34 @@ class AnkiquestScopedReplyTest : RobolectricTest() {
         }
 
     @Test
+    fun `a queued reply waits for the new sign-in and is then sent once`() =
+        runBlocking {
+            val data = replyData()
+            AnkiquestTestSignIn.end(captured)
+
+            // More attempts than a broken connection gets: the player may take days.
+            repeat(AnkiquestReply.ATTEMPTS + 1) { attempt ->
+                assertEquals(AnkiquestReply.Outcome.RETRY, AnkiquestReply.run(targetContext, data, attempt))
+            }
+            assertTrue(requests.isEmpty(), "nothing is sent without a sign-in")
+
+            AnkiquestProfileChoice.signIn(AnkiquestAccount.Signed(captured.server, captured.user, "new-token"))
+            assertEquals(AnkiquestReply.Outcome.SENT, AnkiquestReply.run(targetContext, data, AnkiquestReply.ATTEMPTS + 1))
+            assertEquals(listOf("/api/reply/alice" to "Bearer new-token"), requests.toList())
+        }
+
+    @Test
+    fun `a queued reply is dropped when another player signs in`() =
+        runBlocking {
+            val data = replyData()
+            AnkiquestTestSignIn.end(captured)
+            AnkiquestProfileChoice.signIn(AnkiquestAccount.Signed(captured.server, "bob", "bob-token"))
+
+            assertEquals(AnkiquestReply.Outcome.FAILED, AnkiquestReply.run(targetContext, data, 0))
+            assertTrue(requests.isEmpty())
+        }
+
+    @Test
     fun `a midflight switch cannot change the request owner or publish its response to the next account`() =
         runBlocking {
             switchDuringResponse = true

@@ -102,6 +102,8 @@ jobs:
       # name released self-updaters download. The ABI APKs follow upstream's split config and
       # version codes. The play flavor goes to Google Play as an app bundle, without the
       # self-updater, since Play forbids apps updating themselves (#319).
+      # ankiquestDonationCampaign is the RWKV campaign's broker, without a path. It only lets the
+      # app offer the campaign: nothing is sent unless the server takes donations and the player agrees.
       - name: Assemble
         env:
           RELEASE: ${{ steps.release.outputs.number }}
@@ -111,7 +113,8 @@ jobs:
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
           echo "fatal_warnings=false" >> local.properties
           quest=(-Pankiquest -PcustomName="AnkiQuest" -PankiquestRelease="$RELEASE"
-            -PankiquestNightly="$NIGHTLY" -PupstreamCommit="$UPSTREAM_SHA")
+            -PankiquestNightly="$NIGHTLY" -PupstreamCommit="$UPSTREAM_SHA"
+            -PankiquestDonationCampaign=https://anki-rwkv-donations.jonathan-schoreels.workers.dev)
           ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true --stacktrace -PankiquestUpdates=github "${quest[@]}"
           cp AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-universal-release.apk AnkiQuest.apk
           # Each Gradle invocation would otherwise fetch the newest rules release independently.
@@ -142,7 +145,8 @@ jobs:
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
           ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true --stacktrace \
             -Pankiquest=true -PcustomName=AnkiQuest -PankiquestUpdates=none \
-            -PankiquestRelease="$RELEASE" -PupstreamCommit="$UPSTREAM"
+            -PankiquestRelease="$RELEASE" -PupstreamCommit="$UPSTREAM" \
+            -PankiquestDonationCampaign=https://anki-rwkv-donations.jonathan-schoreels.workers.dev
           cp AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-universal-release.apk fdroid.apk
 
       # Check the tag and all asset hashes, not just the tag. A published release's rules must

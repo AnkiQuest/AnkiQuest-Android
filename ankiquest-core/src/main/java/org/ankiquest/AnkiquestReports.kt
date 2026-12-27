@@ -6,8 +6,6 @@ import org.json.JSONObject
 
 /** The server resolves the selected item. Never copy text, a claimed sender or a picture into the request. */
 object AnkiquestReports {
-    // A server advertising support cannot bypass the pending disclosure and operator review.
-    private const val ENABLED = false
     private const val RECEIPT_LENGTH = 64
     private const val LAST_MS = 253402300799999L // End of year 9999 in UTC.
 
@@ -51,7 +49,7 @@ object AnkiquestReports {
         }
     }
 
-    fun available(account: HomeAccount): Boolean = ENABLED && account.token.isNotBlank() && AnkiquestCapabilities.has(account, "reports")
+    fun available(account: HomeAccount): Boolean = account.token.isNotBlank() && AnkiquestCapabilities.has(account, "reports")
 
     private fun valid(receipt: String): Boolean = receipt.length == RECEIPT_LENGTH && receipt.all { it in '0'..'9' || it in 'a'..'f' }
 

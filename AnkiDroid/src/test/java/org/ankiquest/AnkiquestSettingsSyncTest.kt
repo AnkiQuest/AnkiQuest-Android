@@ -667,6 +667,20 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
     }
 
     @Test
+    fun `private settings stay while the player has to sign in again`() {
+        AnkiquestSettingsSync.switchOwner(prefs())
+        save(SPANISH)
+
+        AnkiquestTestSignIn.end(assertNotNull(HomeAccount.current(prefs())))
+        AnkiquestSettingsSync.switchOwner(prefs())
+        assertEquals(SPANISH, AnkiquestCountdowns.read(prefs()))
+
+        AnkiquestSessions.enter(prefs(), "new-token")
+        AnkiquestSettingsSync.switchOwner(prefs())
+        assertEquals(SPANISH, AnkiquestCountdowns.read(prefs()))
+    }
+
+    @Test
     fun `countdowns made while signed out stay on this phone`() {
         AnkiquestSettingsSync.switchOwner(prefs())
         save(SPANISH)

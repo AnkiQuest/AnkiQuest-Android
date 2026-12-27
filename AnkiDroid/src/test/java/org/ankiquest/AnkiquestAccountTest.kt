@@ -21,13 +21,19 @@ class AnkiquestAccountTest : RobolectricTest() {
     private lateinit var server: AnkiquestTestServer
     private lateinit var url: String
 
-    /** Each request's path and JSON body. */
-    private val received get() = server.requests.map { it.path to JSONObject(it.body) }
+    /** The version of the terms the server asks new players to accept, if any. */
+    private var terms: Int? = null
+
+    /** The path and JSON body of each request that sent something. */
+    private val received get() = server.requests.filter { it.method != "GET" }.map { it.path to JSONObject(it.body) }
 
     @Before
     fun startServer() {
         server =
             AnkiquestTestServer { request ->
+                if (request.path == "/auth/status") {
+                    return@AnkiquestTestServer TestResponse.json(JSONObject().putOpt("terms", terms))
+                }
                 val body = JSONObject(request.body)
                 val (status, answer) =
                     when {
@@ -105,7 +111,28 @@ class AnkiquestAccountTest : RobolectricTest() {
             assertEquals("visibility", received[1].second.getString("action"))
             assertFalse(received[1].second.getBoolean("public"), "private unless the box is ticked")
             assertTrue(received[3].second.getBoolean("public"))
-            assertEquals("Bearer first-token", server.requests[1].headers.getFirst("Authorization"))
+            assertEquals("Bearer first-token", server.requests.first { it.path == "/api/social/bo" }.authorization)
+        }
+
+    @Test
+    fun `a server with terms makes no account until its version is accepted`() =
+        runBlocking {
+            terms = 2
+            val new = credentials(user = "bo", create = true)
+            assertEquals(2, assertFailsWith<AnkiquestAccount.TermsNeeded> { AnkiquestAccount.submit(new) }.version)
+            assertFailsWith<AnkiquestAccount.TermsNeeded> { AnkiquestAccount.submit(new.copy(terms = 1)) }
+            assertTrue(received.isEmpty())
+            AnkiquestAccount.submit(new.copy(terms = 2))
+            assertEquals(2, received.first().second.getInt("terms"))
+        }
+
+    @Test
+    fun `a server without terms is sent none, and signing in asks for none`() =
+        runBlocking {
+            AnkiquestAccount.submit(credentials(user = "bo", create = true))
+            assertFalse(received.first().second.has("terms"), "older servers refuse unknown sign-up fields")
+            terms = 1
+            assertEquals("device-token", AnkiquestAccount.submit(credentials()).token)
         }
 
     @Test

@@ -12,6 +12,8 @@ import org.ankiquest.AnkiquestDailyGoal.Load
 import org.ankiquest.AnkiquestDailyGoal.Mode
 import org.ankiquest.AnkiquestDailyGoal.Settings
 import org.json.JSONObject
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
@@ -24,6 +26,16 @@ import kotlin.test.assertTrue
 @Config(application = EmptyApplication::class)
 class AnkiquestDailyGoalTest {
     private val prefs = RuntimeEnvironment.getApplication().sharedPrefs().also { it.edit { clear() } }
+
+    @Before
+    fun keepTheTokenInPreferences() {
+        AnkiquestSessions.override = PreferenceSessions
+    }
+
+    @After
+    fun forgetTheToken() {
+        AnkiquestSessions.override = null
+    }
 
     @Test
     fun `the default goal is today's cards plus the backlog spread over thirty days`() {

@@ -118,12 +118,22 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
         this.app = app
         AnkiquestHost.install(AnkiquestAppHost)
         AnkiquestApi.drawnCompanions = { AnkiquestCompanion.drawn }
+        AnkiquestApi.termsRefused = {
+            val host = activity.get()
+            if (host == null) {
+                AnkiquestTermsPrompt.refused(null)
+            } else {
+                // Never over a review: Friends asks on the next visit.
+                host.runOnUiThread { AnkiquestTermsPrompt.refused(host.takeUnless(::isReviewing)) }
+            }
+        }
         app.registerActivityLifecycleCallbacks(this)
         ChangeManager.unsubscribe(this)
         ChangeManager.subscribe(this, owner = null)
         ProcessLifecycleOwner.get().lifecycle.addObserver(AnkiquestIcon)
         AnkiquestPoll.schedule(app)
         AnkiquestPackUpdates.schedule(app)
+        AnkiquestDonation.schedule(app)
         AnkiquestSettingsSync.start(app)
     }
 
@@ -295,7 +305,7 @@ object Ankiquest : ChangeManager.Subscriber, Application.ActivityLifecycleCallba
      */
     fun onProviderAnswer(context: Context) {
         val account = HomeAccount.current() ?: return
-        if (account.token.isEmpty()) return
+        if (account.token.isEmpty() && AnkiquestEndedSession.waiting() == null) return
         scope.launch { recordAnswers() }
         AnkiquestPoll.uploadAnswered(context)
     }

@@ -58,7 +58,9 @@ import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.resetMain
 import net.ankiweb.rsdroid.BackendException
 import net.ankiweb.rsdroid.testing.RustBackendLoader
+import org.ankiquest.AnkiquestSessions
 import org.ankiquest.BackgroundWork
+import org.ankiquest.PreferenceSessions
 import org.hamcrest.MatcherAssert
 import org.hamcrest.Matchers
 import org.json.JSONException
@@ -152,6 +154,7 @@ open class RobolectricTest(
         TimeManager.resetWith(MockTime(2020, 7, 7, 7, 0, 0, 0, 10))
         BackgroundWork.reset()
         throwOnShowError = true
+        AnkiquestSessions.override = PreferenceSessions
 
         // See the Android logging (from Timber)
         ShadowLog.stream =
@@ -196,6 +199,7 @@ open class RobolectricTest(
     @CallSuper
     open fun tearDown() {
         throwOnShowError = false
+        AnkiquestSessions.override = null
         // If you don't clean up your ActivityControllers you will get OOM errors
         for (controller in controllersForCleanup) {
             try {

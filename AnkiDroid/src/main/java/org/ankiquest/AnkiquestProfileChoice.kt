@@ -16,16 +16,17 @@ internal object AnkiquestProfileChoice {
 
     private fun key(account: HomeAccount) = scopedKey("ankiquestPendingProfile", account.scope)
 
-    /** Save the token and its pending choice together. The key contains only the session hash. */
+    /** Saves the sign-in with its pending choice; a choice still waiting from an ended sign-in stays. */
     fun signIn(signed: AnkiquestAccount.Signed) {
         val account = HomeAccount(signed.url, signed.user, signed.token)
         val previous = HomeAccount.current()
-        AnkiquestStore.preferences().edit {
+        val prefs = AnkiquestStore.preferences()
+        AnkiquestSessions.replace(prefs, AnkiquestSession.of(signed.url, signed.user, signed.token)) {
             if (previous != null) clear(this, previous)
             putString(AnkiquestPreferences.PREF_URL, signed.url)
             putString(AnkiquestPreferences.PREF_USER, signed.user)
-            putString(AnkiquestPreferences.PREF_TOKEN, signed.token)
-            putString(key(account), signed.pendingProfile?.name)
+            AnkiquestEndedSession.resume(this, prefs, account)
+            signed.pendingProfile?.let { putString(key(account), it.name) }
         }
     }
 
