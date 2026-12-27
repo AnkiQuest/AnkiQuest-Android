@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# The store listing's phone screenshots (fastlane/metadata/android/en-US/images/phoneScreenshots/),
-# recorded by AnkiquestStoreScreenshots: dark mode, 1080x1920.
+# The store listing's screenshots (fastlane/metadata/android/en-US/images/), recorded by
+# AnkiquestStoreScreenshots in dark mode for phones, 7-inch and 10-inch tablets and foldables.
 #
-# Records them and uploads them as the `store-screenshots` artifact. Fails when a recorded or
-# committed screenshot is not 1080x1920, or when the recorded and committed files differ in name.
-# To update the listing, copy the artifact's files into the folder above.
+# Records them and uploads them as the `store-screenshots` artifact, one folder per screen. Fails
+# when a recorded or committed screenshot has the wrong size, or when the recorded and committed
+# files differ in name. To update the listing, copy the artifact's phoneScreenshots/,
+# sevenInchScreenshots/ and tenInchScreenshots/ into the folder above. fastlane has no folder
+# for foldables: upload foldable/ in the Play Console.
 name: ankiquest store screenshots
 
 on:
@@ -28,7 +30,7 @@ env:
   # limit lasts longer than that, so try 7 times with doubling waits from 2s (about 2 minutes).
   GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=7 -Dorg.gradle.internal.repository.initial.backoff=2000
   SCREENS: AnkiDroid/build/outputs/roborazzi/AnkiquestStoreScreenshots
-  LISTING: fastlane/metadata/android/en-US/images/phoneScreenshots
+  LISTING: fastlane/metadata/android/en-US/images
 
 jobs:
   record:
@@ -83,24 +85,57 @@ jobs:
       - name: Record the screenshots
         run: ./gradlew :AnkiDroid:recordRoborazziPlayDebug -Pscreenshot -PstoreListing -Ptheme=dark --tests '*AnkiquestStoreScreenshots*'
 
+      # One folder per screen, named as fastlane names it, with the form's prefix taken off.
+      - name: Sort by screen
+        run: |
+          mkdir -p "$RUNNER_TEMP/store"
+          for png in "$SCREENS"/*.png; do
+            name=$(basename "$png")
+            case "$name" in
+              sevenInch_*) folder=sevenInchScreenshots ;;
+              tenInch_*) folder=tenInchScreenshots ;;
+              fold*) folder=foldable ;;
+              *) folder=phoneScreenshots ;;
+            esac
+            if [ "$folder" != foldable ]; then name=${name#*Inch_}; fi
+            mkdir -p "$RUNNER_TEMP/store/$folder"
+            cp "$png" "$RUNNER_TEMP/store/$folder/$name"
+          done
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: store-screenshots
-          path: ${{ env.SCREENS }}/*.png
+          path: ${{ runner.temp }}/store
           if-no-files-found: error
 
-      # Google Play refuses a phone screenshot whose long side is more than twice its short side.
+      # Play takes 9:16 or 16:9 for phones and tablets and refuses a phone screenshot whose long
+      # side is more than twice its short side. Foldables: 1:1 and 4:3 inner, 10:16 outer screens.
       - name: Check the sizes and names
         run: |
           status=0
-          for png in "$SCREENS"/*.png "$LISTING"/*.png; do
-            if ! file "$png" | grep -q 'PNG image data, 1080 x 1920,'; then
-              echo "::error file=$png::not a 1080x1920 PNG: $(file -b "$png")"
+          size() {
+            case "$(basename "$1")" in
+              foldSquare_*) echo "1392 x 1392" ;;
+              foldWide_*) echo "1856 x 1392" ;;
+              foldOuter_*) echo "1200 x 1920" ;;
+              *) case "$(basename "$(dirname "$1")")" in
+                   sevenInchScreenshots) echo "1260 x 2240" ;;
+                   tenInchScreenshots) echo "2560 x 1440" ;;
+                   *) echo "1080 x 1920" ;;
+                 esac ;;
+            esac
+          }
+          for png in "$RUNNER_TEMP"/store/*/*.png "$LISTING"/{phone,sevenInch,tenInch}Screenshots/*.png; do
+            expected=$(size "$png")
+            if ! file "$png" | grep -q "PNG image data, $expected,"; then
+              echo "::error file=$png::expected a $expected PNG: $(file -b "$png")"
               status=1
             fi
           done
-          if ! diff <(cd "$SCREENS" && ls -1 *.png) <(cd "$LISTING" && ls -1 *.png); then
-            echo "::error::The recorded and committed screenshots differ in name"
-            status=1
-          fi
+          for folder in phoneScreenshots sevenInchScreenshots tenInchScreenshots; do
+            if ! diff <(cd "$RUNNER_TEMP/store/$folder" && ls -1 *.png) <(cd "$LISTING/$folder" && ls -1 *.png); then
+              echo "::error::The recorded and committed $folder differ in name"
+              status=1
+            fi
+          done
           exit "$status"
