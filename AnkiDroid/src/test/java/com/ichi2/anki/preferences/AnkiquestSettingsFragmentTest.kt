@@ -20,7 +20,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CommonString
 import com.ichi2.anki.RobolectricTest
-import org.ankiquest.AnkiquestTestSignIn
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -51,6 +50,7 @@ import org.ankiquest.AnkiquestPreferences
 import org.ankiquest.AnkiquestRwkv
 import org.ankiquest.AnkiquestSharing
 import org.ankiquest.AnkiquestSubscriptions
+import org.ankiquest.AnkiquestTestSignIn
 import org.ankiquest.AnkiquestUpdater
 import org.ankiquest.HomeAccount
 import org.ankiquest.IncomingSubscriptions

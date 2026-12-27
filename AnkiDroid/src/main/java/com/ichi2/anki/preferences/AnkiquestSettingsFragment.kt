@@ -34,7 +34,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CommonString
-import org.ankiquest.AnkiquestEndedSession
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.ioDispatcher
 import com.ichi2.anki.launchCatchingTask
@@ -69,6 +68,7 @@ import org.ankiquest.AnkiquestDialogOwner
 import org.ankiquest.AnkiquestDonationPrompt
 import org.ankiquest.AnkiquestDonationRule
 import org.ankiquest.AnkiquestEcosystemActivity
+import org.ankiquest.AnkiquestEndedSession
 import org.ankiquest.AnkiquestIcon
 import org.ankiquest.AnkiquestNotificationHealth
 import org.ankiquest.AnkiquestNotifier

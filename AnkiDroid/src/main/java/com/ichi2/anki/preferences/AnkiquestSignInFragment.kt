@@ -26,7 +26,6 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CommonString
-import org.ankiquest.AnkiquestSessions
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.launchCatchingTask
@@ -56,6 +55,7 @@ import org.ankiquest.AnkiquestPreferences
 import org.ankiquest.AnkiquestReportDialog
 import org.ankiquest.AnkiquestReports
 import org.ankiquest.AnkiquestServerUpdate
+import org.ankiquest.AnkiquestSessions
 import org.ankiquest.HomeAccount
 import org.ankiquest.HomeAccountChanged
 import org.ankiquest.ui.R
