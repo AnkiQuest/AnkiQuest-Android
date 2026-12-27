@@ -1,5 +1,7 @@
 AnkiDroid with [AnkiQuest](https://github.com/AnkiQuest/AnkiQuest-Desktop): study, shared goals, and progress in one place.
 
+**Sign in with Google, GitHub or GitLab.** On a server that offers it, Settings → AnkiQuest → Sign in has a button for each provider. It signs you in, or creates your account, in the browser, without a token to copy.
+
 **Download companions.** Companion packs now come from [AnkiQuest.github.io](https://github.com/AnkiQuest/ankiquest.github.io/releases). quest-25 and older can no longer download them; this release can.
 
 **RWKV models.** Settings → AnkiQuest → RWKV model files → Download offers every model of JSchoreels/anki-rwkv, Big, Small and Tiny, with the memory each needs for your collection and a recommendation. A guide in the RWKV settings explains the scheduler and the models. Rebuilding your review history keeps running with the app in the background or the screen off, with a progress notification.

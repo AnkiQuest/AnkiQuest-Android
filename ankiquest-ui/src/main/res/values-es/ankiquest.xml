@@ -73,6 +73,9 @@
     <string name="ankiquest_sign_in_invalid">Revisa el nombre de usuario (de 3 a 32 minúsculas, números, - o _) y usa una contraseña de al menos 10 caracteres.</string>
     <string name="ankiquest_sign_in_connecting">Conectando…</string>
     <string name="ankiquest_sign_in_done">Sesión iniciada como %1$s.</string>
+    <string name="ankiquest_sign_in_with">Iniciar sesión con %1$s</string>
+    <string name="ankiquest_sign_in_browser">Termina de iniciar sesión en el navegador.</string>
+    <string name="ankiquest_sign_in_provider_failed">No se pudo iniciar sesión. Vuelve a empezar en la app.</string>
     <string name="ankiquest_check_running">Contactando con el servidor…</string>
     <string name="ankiquest_check_ok">Conectado como %1$s: nivel %2$d, %3$d XP, %4$d repasos en el servidor.</string>
     <string name="ankiquest_check_no_token">No hay token configurado, así que los repasos solo se previsualizan y no se guardan. Los servidores privados requieren tu token de miembro.</string>

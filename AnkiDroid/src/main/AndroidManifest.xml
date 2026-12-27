@@ -370,6 +370,24 @@
             android:label="@string/ankiquest_screen_title"
             android:exported="false"
             />
+        <!-- Where the browser comes back after signing in with Google, GitHub or GitLab: this
+             build's own scheme, so another build of the app cannot take its sign-in. -->
+        <activity
+            android:name="org.ankiquest.AnkiquestProviderReturnActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="${applicationId}"
+                    android:path="/oauth" />
+            </intent-filter>
+        </activity>
         <activity
             android:name="org.ankiquest.AnkiquestFriendsActivity"
             android:label="@string/ankiquest_nav_friends"

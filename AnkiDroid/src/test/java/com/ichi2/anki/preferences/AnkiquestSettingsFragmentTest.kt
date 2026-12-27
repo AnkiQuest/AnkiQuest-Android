@@ -62,6 +62,7 @@ import org.ankiquest.AnkiquestOptimizeReminder
 import org.ankiquest.AnkiquestOptimizeRule
 import org.ankiquest.AnkiquestPoll
 import org.ankiquest.AnkiquestPreferences
+import org.ankiquest.AnkiquestProviderSignIn
 import org.ankiquest.AnkiquestRwkv
 import org.ankiquest.AnkiquestSharing
 import org.ankiquest.AnkiquestSubscriptions
@@ -84,6 +85,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -232,6 +234,57 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
             assertEquals("device-token", AnkiDroidApp.sharedPrefs().getString(AnkiquestPreferences.PREF_TOKEN, null))
         } finally {
             unmockkObject(AnkiquestAccount)
+        }
+    }
+
+    /** Opens the sign-in dialog with [offered] as the providers the server names. */
+    private fun signInDialogWith(offered: List<String>): AlertDialog {
+        AnkiquestAccountSettings.signOut(assertNotNull(HomeAccount.current()))
+        coEvery { AnkiquestProviderSignIn.providers(any()) } returns offered
+        val fragment = open()
+        fragment.preference<Preference>(R.string.ankiquest_sign_in_key).performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        return assertNotNull(ShadowDialog.getLatestDialog() as? AlertDialog)
+    }
+
+    @Test
+    fun `a server without provider sign-in shows no provider buttons`() {
+        mockkObject(AnkiquestProviderSignIn)
+        try {
+            val dialog = signInDialogWith(emptyList())
+            assertFalse(dialog.findViewById<ViewGroup>(R.id.ankiquest_sign_in_providers)!!.isVisible)
+        } finally {
+            unmockkObject(AnkiquestProviderSignIn)
+        }
+    }
+
+    @Test
+    fun `a provider button opens the server's app sign-in in the browser`() {
+        mockkObject(AnkiquestProviderSignIn)
+        try {
+            targetContext.registerWebBrowser()
+            val dialog = signInDialogWith(listOf("google", "github"))
+            val buttons = dialog.findViewById<ViewGroup>(R.id.ankiquest_sign_in_providers)!!
+            assertTrue(buttons.isVisible)
+            assertEquals(
+                listOf("Sign in with Google", "Sign in with GitHub"),
+                buttons.children.map { (it as TextView).text.toString() }.toList(),
+            )
+            shadowOf(RuntimeEnvironment.getApplication()).clearNextStartedActivities()
+
+            buttons.getChildAt(1).performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertFalse(dialog.isShowing)
+            val opened = assertNotNull(shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity?.data)
+            assertEquals("https://quest.example/auth/oauth/github/app", opened.buildUpon().clearQuery().build().toString())
+            assertEquals("${targetContext.packageName}:/oauth", opened.getQueryParameter("redirect_uri"))
+            assertEquals("S256", opened.getQueryParameter("code_challenge_method"))
+            val pending = assertNotNull(AnkiquestProviderSignIn.take())
+            assertEquals(pending.state, opened.getQueryParameter("state"))
+            assertEquals(AnkiquestProviderSignIn.challenge(pending.verifier), opened.getQueryParameter("code_challenge"))
+        } finally {
+            unmockkObject(AnkiquestProviderSignIn)
         }
     }
 

@@ -61,6 +61,9 @@
     <string name="ankiquest_sign_in_invalid">Prüfe den Benutzernamen (3 bis 32 Kleinbuchstaben, Ziffern, - oder _) und verwende ein Passwort mit mindestens 10 Zeichen.</string>
     <string name="ankiquest_sign_in_connecting">Verbinde…</string>
     <string name="ankiquest_sign_in_done">Angemeldet als %1$s.</string>
+    <string name="ankiquest_sign_in_with">Mit %1$s anmelden</string>
+    <string name="ankiquest_sign_in_browser">Schließe die Anmeldung im Browser ab.</string>
+    <string name="ankiquest_sign_in_provider_failed">Die Anmeldung ist fehlgeschlagen. Starte sie in der App neu.</string>
     <string name="ankiquest_check_running">Verbindung zum Server wird hergestellt…</string>
     <string name="ankiquest_check_ok">Verbunden als %1$s: Stufe %2$d, %3$d XP, %4$d Wiederholungen auf dem Server.</string>
     <string name="ankiquest_check_no_token">Ohne Token werden Wiederholungen nur als Vorschau angezeigt und nicht gespeichert. Private Server benötigen dein Mitgliedstoken.</string>
