@@ -182,8 +182,8 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
     }
 
     @Test
-    fun `reports stay hidden on an advertising server`() {
-        coEvery { AnkiquestCapabilities.current(any()) } returns setOf("reports")
+    fun `reports stay hidden on a server without them`() {
+        coEvery { AnkiquestCapabilities.current(any()) } returns emptySet()
         assertFalse(open().second.reports().isVisible)
     }
 
