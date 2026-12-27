@@ -19,10 +19,9 @@ import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
 import com.ichi2.anki.setIntroductionSlidesShown
 import com.ichi2.testutils.BackupManagerTestUtilities
-import io.mockk.justRun
+import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
-import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.ankiquest.AnkiquestDonationPrompt.Decision.Session
@@ -42,13 +41,15 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowDialog
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -392,38 +393,12 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             ).get()
         advanceRobolectricLooper()
 
-        // A build without the campaign's address asks only about AnkiQuest.
-        val campaign = AnkiquestDonation.campaign
-        AnkiquestDonation.campaign = null
-        val serverOnly = showPrompt(host)
-        assertEquals(
-            targetContext.getString(R.string.aq_donation_body_server),
-            serverOnly.findViewById<TextView>(R.id.ankiquest_donation_message)?.text.toString(),
-        )
-        for (part in listOf(
-            R.id.ankiquest_donation_public_scope,
-            R.id.ankiquest_donation_public,
-            R.id.ankiquest_donation_public_help,
-        )) {
-            assertFalse(serverOnly.findViewById<View>(part)!!.isVisible)
-        }
-        serverOnly.dismiss()
-        advanceRobolectricLooper()
-        assertNull(promptDialog(host))
-        AnkiquestDonation.campaign = campaign
-
-        // The fixture's title and buttons, each where Android puts that kind of answer.
+        // The fixture's title and buttons, each where Android puts that kind of answer, and no box yet.
         val wording = fixture.getJSONObject("wording")
         val dialog = showPrompt(host)
-        assertEquals(wording.getString("title"), shadowOf(dialog).title.toString())
-        assertEquals(
-            AnkiquestDonation.disclosure(targetContext).toString(),
-            dialog.findViewById<TextView>(R.id.ankiquest_donation_message)?.text.toString(),
-        )
-        val message = assertNotNull(dialog.findViewById<TextView>(R.id.ankiquest_donation_message))
-        assertTrue(message.movementMethod is LinkMovementMethod, "the link opens")
-        val links = (message.text as Spanned).getSpans(0, Int.MAX_VALUE, URLSpan::class.java)
-        assertEquals(listOf(targetContext.getString(R.string.link_donation_campaign)), links.map { it.url })
+        assertEquals(wording.getString("title"), dialog.text(R.id.ankiquest_donation_heading))
+        assertEquals(targetContext.getString(R.string.aq_donation_short), dialog.text(R.id.ankiquest_donation_message))
+        assertFalse(dialog.findViewById<View>(R.id.ankiquest_donation_publication)!!.isVisible)
         assertEquals(
             listOf("yes", "no", "not_now").map { wording.getString(it) },
             listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).map {
@@ -431,42 +406,30 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             },
         )
 
-        // The box is empty every time, whatever happened to an earlier question, and Yes works without it.
-        val box = dialog.findViewById<CheckBox>(R.id.ankiquest_donation_public)!!
-        assertFalse(box.isChecked)
-        assertEquals(targetContext.getString(R.string.aq_donation_public), box.text.toString())
-        assertEquals(
-            targetContext.getString(R.string.aq_donation_public_help),
-            dialog.findViewById<TextView>(R.id.ankiquest_donation_public_help)!!.text.toString(),
-        )
-        assertEquals(
-            targetContext.getString(R.string.aq_donation_public_scope),
-            dialog.findViewById<TextView>(R.id.ankiquest_donation_public_scope)!!.text.toString(),
-        )
-        assertTrue(dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled)
+        // Details opens the whole disclosure. Both ways back lead to the question, still unanswered.
+        for (back in listOf<(AlertDialog) -> Unit>({ it.getButton(AlertDialog.BUTTON_POSITIVE).performClick() }, { it.cancel() })) {
+            dialog.findViewById<View>(R.id.ankiquest_donation_details)!!.performClick()
+            val details = ShadowDialog.getLatestDialog() as AlertDialog
+            assertNotSame(dialog, details)
+            assertEquals(AnkiquestDonation.disclosure(targetContext).toString(), details.text(R.id.ankiquest_donation_message))
+            val message = assertNotNull(details.findViewById<TextView>(R.id.ankiquest_donation_message))
+            assertTrue(message.movementMethod is LinkMovementMethod, "the link opens")
+            val links = (message.text as Spanned).getSpans(0, Int.MAX_VALUE, URLSpan::class.java)
+            assertEquals(listOf(targetContext.getString(R.string.link_donation_campaign)), links.map { it.url })
+            back(details)
+            advanceRobolectricLooper()
+            assertFalse(details.isShowing)
+            assertTrue(dialog.isShowing)
+            assertSame(dialog, promptDialog(host)?.dialog)
+        }
 
         // Yes requests both recipients. Until confirmation, nothing is saved.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         advanceRobolectricLooper()
+        publicationDialog(host)!!.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        advanceRobolectricLooper()
         assertNull(AnkiquestDonationPrompt.inputs().consent)
         assertEquals(Prompt.Unasked, AnkiquestDonationPrompt.prompt())
-
-        // Only the box of the question that was answered with Yes counts.
-        mockkObject(AnkiquestDonation)
-        try {
-            justRun { AnkiquestDonation.accept(any(), any(), any(), any(), any()) }
-            for (ticked in listOf(true, false)) {
-                val question = showPrompt(host)
-                val shown = question.findViewById<CheckBox>(R.id.ankiquest_donation_public)!!
-                assertFalse(shown.isChecked)
-                if (ticked) shown.performClick()
-                question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-                advanceRobolectricLooper()
-                verify(exactly = 1) { AnkiquestDonation.accept(any(), any(), Event.YES, ticked, any()) }
-            }
-        } finally {
-            unmockkObject(AnkiquestDonation)
-        }
 
         // Not now, or closing the question, leaves the next moment open.
         showPrompt(host).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
@@ -489,6 +452,96 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
         assertNull(AnkiquestDonationPrompt.inputs().consent)
         BackupManagerTestUtilities.reset()
     }
+
+    /** Runs [test] with the publication answers of every donation the player agreed to. */
+    private fun withAnswers(test: (DeckPicker, MutableList<Boolean>) -> Unit) {
+        setIntroductionSlidesShown(true)
+        BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
+        signIn("cerro")
+        AnkiquestDonationPrompt.exported = Export.AVAILABLE
+        val host =
+            startActivityControllerNormallyOpenCollectionWithIntent(
+                DeckPicker::class.java,
+                Intent().putExtra(AnkiquestHomeActivity.EXTRA_SKIP_HOME, true),
+            ).get()
+        advanceRobolectricLooper()
+        val answers = mutableListOf<Boolean>()
+        mockkObject(AnkiquestDonation)
+        try {
+            every { AnkiquestDonation.accept(any(), any(), Event.YES, any(), any()) } answers { answers += arg<Boolean>(3) }
+            test(host, answers)
+        } finally {
+            unmockkObject(AnkiquestDonation)
+            BackupManagerTestUtilities.reset()
+        }
+    }
+
+    private fun sayYes(host: DeckPicker) {
+        showPrompt(host).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        advanceRobolectricLooper()
+    }
+
+    @Test
+    fun `after a yes the box asks about publication, empty every time`() =
+        withAnswers { host, answers ->
+            for (ticked in listOf(true, false)) {
+                answers.clear()
+                sayYes(host)
+                assertNull(promptDialog(host))
+                val step = assertNotNull(publicationDialog(host))
+                assertTrue(answers.isEmpty(), "nothing is sent before the box is answered")
+                val box = step.findViewById<CheckBox>(R.id.ankiquest_donation_public)!!
+                assertTrue(step.findViewById<View>(R.id.ankiquest_donation_publication)!!.isVisible)
+                assertFalse(box.isChecked)
+                assertEquals(targetContext.getString(R.string.aq_donation_public), box.text.toString())
+                assertEquals(targetContext.getString(R.string.aq_donation_public_help), step.text(R.id.ankiquest_donation_public_help))
+                assertEquals(targetContext.getString(R.string.aq_donation_public_scope), step.text(R.id.ankiquest_donation_public_scope))
+                assertFalse(step.getButton(AlertDialog.BUTTON_NEGATIVE).isVisible)
+                assertFalse(step.getButton(AlertDialog.BUTTON_NEUTRAL).isVisible)
+
+                if (ticked) box.performClick()
+                step.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                advanceRobolectricLooper()
+                assertEquals(listOf(ticked), answers)
+                assertNull(publicationDialog(host))
+            }
+        }
+
+    @Test
+    fun `leaving the box in any other way is a yes without publication`() =
+        withAnswers { host, answers ->
+            sayYes(host)
+            val step = assertNotNull(publicationDialog(host))
+            step.findViewById<CheckBox>(R.id.ankiquest_donation_public)!!.performClick()
+            step.cancel()
+            advanceRobolectricLooper()
+            assertEquals(listOf(false), answers)
+
+            // As when Android ends the screen.
+            sayYes(host)
+            val manager = host.supportFragmentManager
+            val fragment = manager.fragments.filterIsInstance<AnkiquestDonationPublicationDialog>().single()
+            (fragment.dialog as AlertDialog).findViewById<CheckBox>(R.id.ankiquest_donation_public)!!.performClick()
+            manager.beginTransaction().remove(fragment).commitNow()
+            advanceRobolectricLooper()
+            assertEquals(listOf(false, false), answers)
+        }
+
+    @Test
+    fun `without the campaign's address a yes is the only step`() =
+        withAnswers { host, answers ->
+            AnkiquestDonation.campaign = null
+            val question = showPrompt(host)
+            assertEquals(targetContext.getString(R.string.aq_donation_short_server), question.text(R.id.ankiquest_donation_message))
+            question.findViewById<View>(R.id.ankiquest_donation_details)!!.performClick()
+            val details = ShadowDialog.getLatestDialog() as AlertDialog
+            assertEquals(targetContext.getString(R.string.aq_donation_body_server), details.text(R.id.ankiquest_donation_message))
+            details.cancel()
+            question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            advanceRobolectricLooper()
+            assertNull(publicationDialog(host))
+            assertEquals(listOf(false), answers)
+        }
 
     @Test
     fun `an answer from the previous account cannot suppress the prompt for the new account`() {
@@ -603,6 +656,14 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             .single()
             .dialog as AlertDialog
     }
+
+    private fun AlertDialog.text(id: Int): String = findViewById<TextView>(id)!!.text.toString()
+
+    private fun publicationDialog(host: DeckPicker) =
+        host.supportFragmentManager.fragments
+            .filterIsInstance<AnkiquestDonationPublicationDialog>()
+            .singleOrNull()
+            ?.dialog as AlertDialog?
 
     private fun promptDialog(host: DeckPicker) =
         host.supportFragmentManager.fragments
