@@ -48,6 +48,15 @@ class AnkiquestWidgetLayoutTest(
         }
     }
 
+    @Test
+    fun `a long leaderboard period can use two lines`() {
+        val period = widgetLayout().descendants().single { it.android("id") == "@+id/ankiquest_widget_period" }
+
+        assertEquals("wrap_content", period.android("layout_height"))
+        assertTrue(period.android("singleLine") != "true")
+        assertEquals("2", period.android("maxLines"))
+    }
+
     private fun leaderboard(root: Element): Element =
         assertNotNull(
             root.descendants().singleOrNull { it.tagName == "ListView" },

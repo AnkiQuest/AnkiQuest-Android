@@ -43,7 +43,7 @@
             android:drawableEnd="@drawable/ankiquest_widget_settings"
             android:drawablePadding="3dp"
             android:ellipsize="end"
-            android:singleLine="true"
+            android:maxLines="2"
             android:text="@string/ankiquest_period_week"
             style="@style/AnkiquestWidgetText.Dim"
             android:textSize="12sp" />

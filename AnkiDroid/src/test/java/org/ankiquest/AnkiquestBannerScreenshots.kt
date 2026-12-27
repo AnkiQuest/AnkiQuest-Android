@@ -172,13 +172,13 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         social()
         val rows = JSONArray()
         listOf(
-            Player("lucia", "Lucía", level = 9, week = 1840, today = 62, streak = 41),
-            Player("mira", "Mira", level = 7, week = 1515, today = 92, streak = 23),
-            Player("kenji", "Kenji", level = 8, week = 1290, today = 40, streak = 12),
-            Player("priya", "Priya", level = 5, week = 960, today = 35, streak = 8),
-            Player("tomas", "Tomás", level = 6, week = 715, today = 0, streak = 0),
-            Player("amara", "Amara", level = 4, week = 530, today = 21, streak = 5),
-            Player("jonas", "Jonas", level = 3, week = 260, today = 12, streak = 2),
+            Player("lucia", "Lucía", level = 9, total = 11040, week = 1840, today = 62, streak = 41),
+            Player("mira", "Mira", level = 7, total = 4930, week = 1515, today = 92, streak = 23),
+            Player("kenji", "Kenji", level = 8, total = 7740, week = 1290, today = 40, streak = 12),
+            Player("priya", "Priya", level = 5, total = 2380, week = 960, today = 35, streak = 8),
+            Player("tomas", "Tomás", level = 6, total = 3690, week = 715, today = 0, streak = 0),
+            Player("amara", "Amara", level = 4, total = 1360, week = 530, today = 21, streak = 5),
+            Player("jonas", "Jonas", level = 3, total = 670, week = 260, today = 12, streak = 2),
         ).forEach { rows.put(it.row()) }
         coEvery { AnkiquestBoards.leaderboard(identity, any()) } returns
             AnkiquestBoards.Leaderboard(AnkiquestBoards.parseLeaderboard(rows, AnkiquestBoards.Period.WEEK))
@@ -360,6 +360,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         val user: String,
         val display: String,
         val level: Int,
+        val total: Long,
         val week: Long,
         val today: Int,
         val streak: Int,
@@ -369,7 +370,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
                 .row(user, week = week, hour = today / 2L)
                 .put("display", display)
                 .put("level", level)
-                .put("xp_total", week * 6)
+                .put("xp_total", total)
                 .put("today_reviews", today)
                 .put("today_minutes", today / 5)
                 .put("streak", streak)
@@ -405,7 +406,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
             )
 
         const val HOME = """{
-            "level": 7, "streak": 23, "streak_state": "studied", "xp_into_level": 640, "xp_for_next": 900,
+            "level": 7, "streak": 23, "streak_state": "studied", "xp_into_level": 640, "xp_for_next": 1850,
             "freezes": 1, "stored_freezes": 2, "freezes_enabled": true,
             "quests": [
                 {"title": "Review 100 cards", "progress": 92, "target": 100, "done": false, "reward": 50},
@@ -414,7 +415,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         }"""
 
         const val PROFILE = """{
-            "user": "mira", "display": "Mira", "level": 7, "xp_total": 8915, "xp_into_level": 640, "xp_for_next": 900,
+            "user": "mira", "display": "Mira", "level": 7, "xp_total": 4930, "xp_into_level": 640, "xp_for_next": 1850,
             "periods": {"week": 1515}, "streak": 23, "streak_state": "studied", "freezes": 1, "stored_freezes": 2,
             "freezes_enabled": true, "at_risk": false,
             "today": {"reviews": 92, "minutes": 14, "xp": 230, "streak_minutes": 10},
