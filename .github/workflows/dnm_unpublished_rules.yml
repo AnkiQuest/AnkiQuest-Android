@@ -36,7 +36,7 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: 503f892cf71a093917e7119cb40679f630e06315
+          TESTED: e62ae63293ebf7fc5368ad95e91599ddf135c068
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
@@ -85,7 +85,7 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: 503f892cf71a093917e7119cb40679f630e06315
+          TESTED: e62ae63293ebf7fc5368ad95e91599ddf135c068
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
@@ -129,6 +129,74 @@ jobs:
         run: |
           grep -rhoE '<testsuite [^>]*' --include='TEST-*.xml' AnkiDroid/build/test-results | cut -c1-170
           python3 .github/report_test_failures.py . --pattern "build/test-results/**/TEST-*.xml" --title "Donation test failures"
+  release:
+    name: Release build with the campaign address
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Show and check the tested commit
+        run: |
+          git log -1 --format='%H %s%n%P'
+          git fetch -q --depth=60 origin "$TESTED"
+          git fetch -q --depth=60 origin "$GITHUB_HEAD_REF"
+          # The branch adds only .github files to the commit under test.
+          git diff --name-only "$TESTED" FETCH_HEAD
+          [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
+        env:
+          TESTED: e62ae63293ebf7fc5368ad95e91599ddf135c068
+      - name: Install ankiquest-ci
+        working-directory: ${{ runner.temp }}
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
+      - name: Fetch AnkiQuest-Server data
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data --ref 7e27a7a4b72b00ebbff4edffa9eda2c46172582e'
+      - name: Take the unpublished shared rules
+        uses: ./.github/actions/unpublished-rules
+        with:
+          token: ${{ github.token }}
+      - name: Configure JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: "jetbrains"
+          java-version: "21"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+      - name: Restore Gradle cache
+        uses: ./.github/actions/gradle-cache
+        with:
+          mode: restore
+          group: unit
+      - name: Build
+        env:
+          ANKIQUEST_RULES_DIR: ${{ runner.temp }}/unpublished-rules
+        run: |
+          echo "fatal_warnings=false" >> local.properties
+          address=$(sed -n 's/^ *-PankiquestDonationCampaign=\([^ )]*\).*/\1/p' .github/workflows/publish.yml | sort -u)
+          [ "$(wc -l <<<"$address")" = 1 ] && [ -n "$address" ]
+          echo "ADDRESS=$address" > "$RUNNER_TEMP/address"
+          ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true --stacktrace -PankiquestUpdates=github \
+            -Pankiquest -PcustomName=AnkiQuest -PankiquestDonationCampaign="$address"
+      - name: The APK has the address and the campaign's texts
+        run: |
+          . "$RUNNER_TEMP/address"
+          apk=AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-universal-release.apk
+          unzip -p "$apk" 'classes*.dex' > "$RUNNER_TEMP/dex"
+          grep -aoF "$ADDRESS" "$RUNNER_TEMP/dex"
+          grep -aoF "v1/upload-link" "$RUNNER_TEMP/dex"
+          grep -aoF "dx-consent-v4" "$RUNNER_TEMP/dex"
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+          "$aapt2" dump resources "$apk" > "$RUNNER_TEMP/res"
+          for text in "Donate review data to Jonathan Schoreels" "Also publish my review history in a public dataset" \
+            "Optional. Without this box, your uploads are used only to train models" "About the donation campaign" "Your campaign ID"; do
+            grep -oF -m1 "$text" "$RUNNER_TEMP/res"
+          done
   question:
     name: Donation question screenshots
     runs-on: ubuntu-latest
@@ -147,7 +215,7 @@ jobs:
           git diff --name-only "$TESTED" FETCH_HEAD
           [ -z "$(git diff --name-only "$TESTED" FETCH_HEAD -- . ':!.github')" ]
         env:
-          TESTED: 503f892cf71a093917e7119cb40679f630e06315
+          TESTED: e62ae63293ebf7fc5368ad95e91599ddf135c068
       - name: Install ankiquest-ci
         working-directory: ${{ runner.temp }}
         run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
