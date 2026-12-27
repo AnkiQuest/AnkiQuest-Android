@@ -4,6 +4,8 @@ package com.ichi2.anki.preferences
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -22,6 +24,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
@@ -34,60 +37,12 @@ import androidx.recyclerview.widget.RecyclerView
 import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CommonString
-import com.ichi2.anki.ankiquest.AndroidRwkvRam
-import com.ichi2.anki.ankiquest.Ankiquest
-import com.ichi2.anki.ankiquest.AnkiquestAccount
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings
-import com.ichi2.anki.ankiquest.AnkiquestAvatarEditor
-import com.ichi2.anki.ankiquest.AnkiquestAvatars
-import com.ichi2.anki.ankiquest.AnkiquestBoards
-import com.ichi2.anki.ankiquest.AnkiquestChangelogActivity
-import com.ichi2.anki.ankiquest.AnkiquestCommunity
-import com.ichi2.anki.ankiquest.AnkiquestCommunity.Reminders
-import com.ichi2.anki.ankiquest.AnkiquestCompanion
-import com.ichi2.anki.ankiquest.AnkiquestCountdownsActivity
-import com.ichi2.anki.ankiquest.AnkiquestDeckAdapter
-import com.ichi2.anki.ankiquest.AnkiquestDeckSharing
-import com.ichi2.anki.ankiquest.AnkiquestDeckTree
-import com.ichi2.anki.ankiquest.AnkiquestDialogOwner
-import com.ichi2.anki.ankiquest.AnkiquestDonationPrompt
-import com.ichi2.anki.ankiquest.AnkiquestDonationRule
-import com.ichi2.anki.ankiquest.AnkiquestEcosystemActivity
-import com.ichi2.anki.ankiquest.AnkiquestEndedSession
-import com.ichi2.anki.ankiquest.AnkiquestIcon
-import com.ichi2.anki.ankiquest.AnkiquestNotificationHealth
-import com.ichi2.anki.ankiquest.AnkiquestNotifier
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeReminder
-import com.ichi2.anki.ankiquest.AnkiquestOptimizeRule
-import com.ichi2.anki.ankiquest.AnkiquestPoll
-import com.ichi2.anki.ankiquest.AnkiquestPreferences
-import com.ichi2.anki.ankiquest.AnkiquestProfileChoice
-import com.ichi2.anki.ankiquest.AnkiquestRwkv
-import com.ichi2.anki.ankiquest.AnkiquestSettingsSync
-import com.ichi2.anki.ankiquest.AnkiquestSharing
-import com.ichi2.anki.ankiquest.AnkiquestSubscriptions
-import com.ichi2.anki.ankiquest.AnkiquestUndo
-import com.ichi2.anki.ankiquest.AnkiquestUpdater
-import com.ichi2.anki.ankiquest.HomeAccount
-import com.ichi2.anki.ankiquest.HomeAccountChanged
-import com.ichi2.anki.ankiquest.RwkvImport
-import com.ichi2.anki.ankiquest.RwkvImportError
-import com.ichi2.anki.ankiquest.RwkvLock
-import com.ichi2.anki.ankiquest.RwkvLockEntry
-import com.ichi2.anki.ankiquest.RwkvOfferAdapter
-import com.ichi2.anki.ankiquest.RwkvOfferWords
-import com.ichi2.anki.ankiquest.RwkvOffers
-import com.ichi2.anki.ankiquest.RwkvPhase
-import com.ichi2.anki.ankiquest.RwkvRam
-import com.ichi2.anki.ankiquest.RwkvState
-import com.ichi2.anki.ankiquest.RwkvSwitch
-import com.ichi2.anki.ankiquest.message
-import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.ioDispatcher
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.servicelayer.DebugInfoService
 import com.ichi2.anki.snackbar.showSnackbar
+import com.ichi2.anki.utils.openUrl
 import com.ichi2.anki.withProgressDialog
 import com.ichi2.utils.Permissions.openAppSettingsScreen
 import com.ichi2.utils.openInputStreamSafe
@@ -98,11 +53,67 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.ankiquest.AndroidRwkvRam
+import org.ankiquest.Ankiquest
+import org.ankiquest.AnkiquestAccount
+import org.ankiquest.AnkiquestAccountSettings
+import org.ankiquest.AnkiquestAvatarEditor
+import org.ankiquest.AnkiquestAvatars
+import org.ankiquest.AnkiquestBoards
+import org.ankiquest.AnkiquestChangelogActivity
+import org.ankiquest.AnkiquestCommunity
+import org.ankiquest.AnkiquestCommunity.Reminders
+import org.ankiquest.AnkiquestCompanion
+import org.ankiquest.AnkiquestCountdownsActivity
+import org.ankiquest.AnkiquestDeckAdapter
+import org.ankiquest.AnkiquestDeckSharing
+import org.ankiquest.AnkiquestDeckTree
+import org.ankiquest.AnkiquestDialogOwner
+import org.ankiquest.AnkiquestDonation
+import org.ankiquest.AnkiquestDonationPrompt
+import org.ankiquest.AnkiquestDonationPromptDialog
+import org.ankiquest.AnkiquestDonationPublication
+import org.ankiquest.AnkiquestDonationRule
+import org.ankiquest.AnkiquestDonationRule.Recipient
+import org.ankiquest.AnkiquestDonationRule.RecipientConsent
+import org.ankiquest.AnkiquestEcosystemActivity
+import org.ankiquest.AnkiquestEndedSession
+import org.ankiquest.AnkiquestIcon
+import org.ankiquest.AnkiquestNotificationHealth
+import org.ankiquest.AnkiquestNotifier
+import org.ankiquest.AnkiquestOptimizeReminder
+import org.ankiquest.AnkiquestOptimizeRule
+import org.ankiquest.AnkiquestPoll
+import org.ankiquest.AnkiquestPreferences
+import org.ankiquest.AnkiquestProfileChoice
+import org.ankiquest.AnkiquestRwkv
+import org.ankiquest.AnkiquestSettingsSync
+import org.ankiquest.AnkiquestSharing
+import org.ankiquest.AnkiquestSubscriptions
+import org.ankiquest.AnkiquestUndo
+import org.ankiquest.AnkiquestUpdater
+import org.ankiquest.HomeAccount
+import org.ankiquest.HomeAccountChanged
+import org.ankiquest.RwkvImport
+import org.ankiquest.RwkvImportError
+import org.ankiquest.RwkvLock
+import org.ankiquest.RwkvLockEntry
+import org.ankiquest.RwkvOfferAdapter
+import org.ankiquest.RwkvOfferWords
+import org.ankiquest.RwkvOffers
+import org.ankiquest.RwkvPhase
+import org.ankiquest.RwkvRam
+import org.ankiquest.RwkvState
+import org.ankiquest.RwkvSwitch
+import org.ankiquest.message
+import org.ankiquest.ui.R
 import org.json.JSONObject
+import timber.log.Timber
 import java.io.IOException
 import java.util.Date
 import java.util.TimeZone
 import com.ichi2.anki.R as AnkiDroidR
+import com.ichi2.anki.common.android.R as CommonR
 
 /**
  * AnkiQuest settings on one short screen: the account, what to be notified about, what friends hear
@@ -268,8 +279,15 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.ankiquest_device_sign_out) { _, _ ->
                     lifecycleScope.launch {
-                        AnkiquestAccountSettings.signOutHere(account)
-                        if (isAdded) showSnackbar(R.string.ankiquest_signed_out)
+                        val result =
+                            try {
+                                AnkiquestAccountSettings.signOutHere(account)
+                                R.string.ankiquest_signed_out
+                            } catch (e: IOException) {
+                                Timber.w(e, "AnkiQuest sign-out could not be saved")
+                                CommonString.something_wrong
+                            }
+                        if (isAdded) showSnackbar(result)
                     }
                 }.show()
             true
@@ -366,6 +384,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                         signedIn()?.let(::askProfileRetry)
                     }
                     AnkiquestPoll.refreshNow(requireContext())
+                    bindDonation()
+                    if (credentials.create) {
+                        askForDonation(AnkiquestDonationRule.Moment.SIGN_UP)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -659,6 +681,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
         bindRwkv()
         bindOptimizeReminder()
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).setOnPreferenceClickListener {
+            requireContext().openUrl(AnkiDroidR.string.link_donation_campaign)
+            true
+        }
         bindDonation()
     }
 
@@ -676,29 +702,164 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
     }
 
-    /**
-     * The switch is this device's consent, which never leaves it. Until the app can make the
-     * donation export, it is off, disabled and says why; the prompt asks when the export arrives.
-     */
+    /** Asks only after [moment] is complete, so no answer can change it. */
+    private fun askForDonation(moment: AnkiquestDonationRule.Moment) {
+        launchCatchingTask { AnkiquestDonation.ask(requireActivity(), moment) }
+    }
+
+    /** Both switches show the server's record for this collection, and stay off and disabled without it. */
     private fun bindDonation() {
-        val donation = requirePreference<SwitchPreferenceCompat>(AnkiDroidR.string.ankiquest_donation_key)
-        val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
-        donation.isChecked = available && AnkiquestDonationPrompt.enrolled()
-        donation.isEnabled = available
-        donation.setSummary(
-            if (available) {
-                AnkiDroidR.string.aq_donation_setting_summary
-            } else {
-                AnkiDroidR.string.aq_donation_setting_unavailable
-            },
-        )
-        val owner = AnkiquestSettingsSync.ownerOf()
-        donation.setOnPreferenceChangeListener { _, enabled ->
-            val event = if (enabled == true) AnkiquestDonationRule.Event.TURN_ON else AnkiquestDonationRule.Event.TURN_OFF
-            AnkiquestDonationPrompt.record(event, owner = owner)
-            donation.isChecked = AnkiquestDonationPrompt.enrolled()
-            false
+        showDonation(null)
+        showPublication(null, null)
+        launchCatchingTask {
+            val decision = AnkiquestDonation.check()
+            val publication = decision?.let { AnkiquestDonation.publication(it) }
+            val id = AnkiquestDonation.campaignId()
+            val earlier = AnkiquestDonation.earlierIds()
+            val offered = decision != null || AnkiquestDonation.offered()
+            if (isAdded) {
+                showDonation(decision, offered)
+                showPublication(decision, publication)
+                bindCampaignId(AnkiDroidR.string.ankiquest_donation_id_key, id)
+                bindCampaignId(AnkiDroidR.string.ankiquest_donation_earlier_key, earlier.joinToString("\n").ifEmpty { null })
+
+                // Keep withdrawal and ID rows reachable even when enrollment is unavailable.
+                val group = requirePreference<PreferenceCategory>(AnkiDroidR.string.ankiquest_donation_group_key)
+                group.isVisible = (0 until group.preferenceCount).any { group.getPreference(it).isVisible }
+            }
         }
+    }
+
+    /** IDs stay after a withdrawal: the campaign needs them to delete what it already has. */
+    private fun bindCampaignId(
+        key: Int,
+        id: String?,
+    ) {
+        requirePreference<Preference>(key).apply {
+            isVisible = id != null
+            summary = id
+            setOnPreferenceClickListener {
+                val clip = ClipData.newPlainText(title, id)
+                requireContext().getSystemService<ClipboardManager>()?.setPrimaryClip(clip)
+                showSnackbar(AnkiDroidR.string.aq_donation_copied)
+                true
+            }
+        }
+    }
+
+    private fun showDonation(
+        decision: AnkiquestDonationPrompt.Decision?,
+        offered: Boolean = true,
+    ) {
+        val consent = decision?.current()
+        val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
+        val campaign = AnkiquestDonation.campaign != null
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible = offered && campaign
+        for ((key, recipient) in DONATION_SWITCHES) {
+            val donation = requirePreference<SwitchPreferenceCompat>(key)
+            donation.isVisible = offered && (campaign || recipient == Recipient.SERVER)
+            if (decision == null || consent == null) {
+                donation.isEnabled = false
+                donation.isChecked = false
+                donation.onPreferenceChangeListener = null
+                donation.setSummary(
+                    if (available) {
+                        AnkiDroidR.string.aq_donation_setting_unverified
+                    } else {
+                        AnkiDroidR.string.aq_donation_setting_unavailable
+                    },
+                )
+                continue
+            }
+            val choices = mapOf(Recipient.SERVER to consent.server, Recipient.CAMPAIGN to consent.campaign)
+            // A withdrawal the server has not confirmed yet already counts here.
+            val donating = { of: Recipient -> choices[of] is RecipientConsent.Enrolled && !AnkiquestDonation.stopped(decision, of) }
+            donation.isChecked = donating(recipient)
+            // Another device can have enrolled the campaign too: then it can be withdrawn here.
+            donation.isVisible = donation.isVisible || donating(recipient)
+            // Enrolling covers both recipients, so one alone cannot be turned on again.
+            donation.isEnabled = donating(recipient) || Recipient.entries.none(donating)
+            val tooLarge = donating(recipient) && AnkiquestDonation.tooLarge(decision, recipient)
+            donation.setSummary(
+                when {
+                    tooLarge -> AnkiDroidR.string.aq_donation_too_large
+                    campaign || recipient == Recipient.CAMPAIGN -> AnkiDroidR.string.aq_donation_setting_summary
+                    else -> AnkiDroidR.string.aq_donation_setting_summary_server
+                },
+            )
+            donation.setOnPreferenceChangeListener { _, enabled ->
+                if (enabled == true) {
+                    askToDonate(decision)
+                } else {
+                    showDonation(null)
+                    launchCatchingTask {
+                        AnkiquestDonation.withdraw(requireContext().applicationContext, decision, recipient)
+                        bindDonation()
+                    }
+                }
+                false
+            }
+        }
+    }
+
+    /** Shows only while the campaign gets this collection's donation. */
+    private fun showPublication(
+        decision: AnkiquestDonationPrompt.Decision?,
+        choice: AnkiquestDonationPublication.Choice?,
+    ) {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_public_key).apply {
+            isVisible = decision != null && choice != null
+            // Another device's yes can only be taken back there, or by withdrawing.
+            isEnabled = choice != AnkiquestDonationPublication.Choice.ELSEWHERE
+            setSummary(
+                when (choice) {
+                    AnkiquestDonationPublication.Choice.YES -> AnkiDroidR.string.aq_donation_public_yes
+                    AnkiquestDonationPublication.Choice.ELSEWHERE -> AnkiDroidR.string.aq_donation_public_elsewhere
+                    else -> AnkiDroidR.string.aq_donation_public_no
+                },
+            )
+            setOnPreferenceClickListener {
+                decision?.let { askToPublish(it, choice == AnkiquestDonationPublication.Choice.YES) }
+                true
+            }
+        }
+    }
+
+    private fun askToPublish(
+        decision: AnkiquestDonationPrompt.Decision,
+        ticked: Boolean,
+    ) {
+        AlertDialog
+            .Builder(requireContext())
+            .setView(AnkiquestDonationPublication.box(requireContext(), AnkiDroidR.string.aq_donation_public_device, ticked))
+            .setPositiveButton(CommonR.string.save) { dialog, _ ->
+                val publish = AnkiquestDonationPublication.ticked(dialog as? AlertDialog)
+                launchCatchingTask {
+                    AnkiquestDonation.publish(decision, publish)
+                    if (isAdded) {
+                        bindDonation()
+                    }
+                }
+            }.setNegativeButton(android.R.string.cancel, null)
+            .create()
+            .apply { window?.setTitle(getString(AnkiDroidR.string.aq_donation_public_setting)) }
+            .show()
+    }
+
+    /** Turning a switch on enrolls both recipients, so the player gets the same question as at the prompt's moments. */
+    private fun askToDonate(decision: AnkiquestDonationPrompt.Decision) {
+        val context = requireContext().applicationContext
+        AnkiquestDonationPromptDialog
+            .forSettings(decision) { publish ->
+                if (isAdded) {
+                    showDonation(null)
+                }
+                AnkiquestDonation.accept(context, decision, AnkiquestDonationRule.Event.TURN_ON, publish) {
+                    if (isAdded) {
+                        bindDonation()
+                    }
+                }
+            }.showNow(parentFragmentManager, "AnkiquestDonationSettings")
     }
 
     /**
@@ -712,6 +873,9 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 runRwkv({ context, ram -> AnkiquestRwkv.enable(context, ram) }) { state ->
                     if (state is RwkvState.Refused) {
                         showSnackbar(AnkiquestRwkv.summary(state))
+                    }
+                    if (state.switch == RwkvSwitch.ON) {
+                        askForDonation(AnkiquestDonationRule.Moment.RWKV_ON)
                     }
                 }
             } else {
@@ -1338,6 +1502,12 @@ class AnkiquestSettingsFragment : SettingsFragment() {
 
     companion object {
         private const val EXTRA_SIGN_IN = "ankiquest.sign_in"
+
+        private val DONATION_SWITCHES =
+            mapOf(
+                AnkiDroidR.string.ankiquest_donation_key to Recipient.SERVER,
+                AnkiDroidR.string.ankiquest_donation_campaign_key to Recipient.CAMPAIGN,
+            )
 
         /** Any file: a release zip or a `.bin`; the lock file decides what is kept. */
         private const val ANY_FILE = "*/*"
