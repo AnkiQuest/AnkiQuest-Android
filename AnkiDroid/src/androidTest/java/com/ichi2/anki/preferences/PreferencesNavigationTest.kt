@@ -11,6 +11,7 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.contrib.DrawerActions
@@ -86,21 +87,29 @@ class PreferencesNavigationTest {
         assumeTrue(isTablet(context))
         ActivityScenario.launch(IntentHandler::class.java)
         closeGetStartedScreenIfExists()
-        openSettings()
+        val cardZoom = openSettings().getString(CommonString.card_zoom)
+
+        // Use the indexed title in the activity's language without synthesizing keyboard events.
         onView(withId(com.bytehamster.lib.preferencesearch.R.id.search)).perform(click())
-        onView(allOf(withId(com.bytehamster.lib.preferencesearch.R.id.search), hasFocus())).perform(typeText("Card"), closeSoftKeyboard())
+        onView(allOf(withId(com.bytehamster.lib.preferencesearch.R.id.search), hasFocus()))
+            .perform(replaceText(cardZoom), closeSoftKeyboard())
+            .check(matches(withText(cardZoom)))
         onView(withId(com.bytehamster.lib.preferencesearch.R.id.list))
+            .check(matches(isDisplayed()))
             .perform(actionOnItem<RecyclerView.ViewHolder>(hasDescendant(withText(CommonString.card_zoom)), click()))
-        onView(withId(R.id.settings_container)).check(matches(isDisplayed()))
+
+        onView(withId(R.id.settings_container))
+            .check(matches(isDisplayed()))
+            .check(matches(hasDescendant(withText(CommonString.card_zoom))))
         onView(withText(CommonString.notification_pref)).perform(click())
         pressBack()
         awaitResumedActivity<DeckPicker>()
     }
 
     /** Opens [PreferencesActivity] via the navigation drawer. */
-    private fun openSettings() {
+    private fun openSettings(): PreferencesActivity {
         onView(withId(R.id.drawer_layout)).perform(DrawerActions.open())
         onView(withId(R.id.nav_settings)).perform(click())
-        awaitResumedActivity<PreferencesActivity>()
+        return awaitResumedActivity<PreferencesActivity>()
     }
 }
