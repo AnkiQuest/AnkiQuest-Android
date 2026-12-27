@@ -2,6 +2,7 @@
 
 package org.ankiquest
 
+import android.app.Activity
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.core.net.toUri
@@ -21,7 +22,7 @@ import timber.log.Timber
 
 /** Asks the player to accept their server's terms: at sign-up, and once for an account from before. */
 internal object AnkiquestTermsPrompt {
-    /** The session that answered since the app started. "Not now" asks again after a restart. */
+    /** The session that answered since the app started. "Not now" asks again after a restart or a refused post. */
     @VisibleForTesting
     var answered: String? = null
 
@@ -63,6 +64,14 @@ internal object AnkiquestTermsPrompt {
             if (open === dialog) open = null
         }
         open = dialog
+    }
+
+    /** The server refused a post until the player accepts: asks on [host], or on the next visit to Friends. */
+    fun refused(host: Activity?) {
+        answered = null
+        if (host is AnkiActivity) {
+            offer(host)
+        }
     }
 
     /** Asks a signed-in player who hasn't accepted the current terms yet. Call it from `onResume`. */

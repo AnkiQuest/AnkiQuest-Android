@@ -82,6 +82,22 @@ class AnkiquestTermsPromptTest : RobolectricTest() {
     }
 
     @Test
+    fun `a refused post asks again after not now`() {
+        val friends = launch()
+        question().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        advanceRobolectricLooper()
+        ShadowDialog.reset()
+
+        AnkiquestTermsPrompt.refused(null)
+        advanceRobolectricLooper()
+        assertNull(ShadowDialog.getLatestDialog(), "no screen to ask on")
+
+        AnkiquestTermsPrompt.refused(friends)
+        advanceRobolectricLooper()
+        assertTrue(question().isShowing)
+    }
+
+    @Test
     fun `a question left open after sign out cannot accept the terms`() {
         launch()
         val dialog = question()
