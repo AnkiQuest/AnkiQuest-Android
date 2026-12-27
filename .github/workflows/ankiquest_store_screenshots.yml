@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The store listing's phone screenshots (fastlane/metadata/android/en-US/images/phoneScreenshots/),
+# recorded by AnkiquestStoreScreenshots: dark mode, 1080x1920.
+#
+# Records them and uploads them as the `store-screenshots` artifact. Fails when a recorded or
+# committed screenshot is not 1080x1920, or when the recorded and committed files differ in name.
+# To update the listing, copy the artifact's files into the folder above.
+name: ankiquest store screenshots
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/ankiquest_store_screenshots.yml'
+      - 'AnkiDroid/src/test/java/org/ankiquest/AnkiquestBannerScreenshots.kt'
+      - 'AnkiDroid/src/test/java/org/ankiquest/AnkiquestStoreScreenshots.kt'
+      - 'fastlane/metadata/android/en-US/images/phoneScreenshots/**'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_TOOL_OPTIONS: -Dkotlin.daemon.options=autoshutdownIdleSeconds=10
+  # Gradle retries HTTP 429 and 5xx, by default 3 tries 1s and 2s apart. Maven Central's rate
+  # limit lasts longer than that, so try 7 times with doubling waits from 2s (about 2 minutes).
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=7 -Dorg.gradle.internal.repository.initial.backoff=2000
+  SCREENS: AnkiDroid/build/outputs/roborazzi/AnkiquestStoreScreenshots
+  LISTING: fastlane/metadata/android/en-US/images/phoneScreenshots
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # Work around Ubuntu 26.04's RAM-backed /tmp until the image fix rolls out.
+      # https://github.com/actions/runner-images/pull/14814
+      - name: Keep /tmp on disk
+        run: |
+          if [ "$(findmnt -n -o FSTYPE --target /tmp)" = "tmpfs" ]; then
+            sudo systemctl mask tmp.mount
+            sudo umount -l /tmp
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The screens read AnkiQuest-Server master's API examples (docs/ankiquest-server-data.md).
+      - name: Install ankiquest-ci
+        working-directory: ${{ runner.temp }}
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
+      - name: Fetch AnkiQuest-Server data
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data'
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: "jetbrains"
+          java-version: "21"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+          gradle-version: wrapper
+
+      - name: Robolectric SDK cache
+        uses: ./.github/actions/robolectric-sdk-cache
+
+      - name: Download Robolectric and compile
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        with:
+          timeout_minutes: 15
+          retry_wait_seconds: 60
+          max_attempts: 3
+          command: ./gradlew robolectricSdkDownload compileScreenshotTests -Pscreenshot --daemon
+
+      - name: Record the screenshots
+        run: ./gradlew :AnkiDroid:recordRoborazziPlayDebug -Pscreenshot -PstoreListing -Ptheme=dark --tests '*AnkiquestStoreScreenshots*'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-screenshots
+          path: ${{ env.SCREENS }}/*.png
+          if-no-files-found: error
+
+      # Google Play refuses a phone screenshot whose long side is more than twice its short side.
+      - name: Check the sizes and names
+        run: |
+          status=0
+          for png in "$SCREENS"/*.png "$LISTING"/*.png; do
+            if ! file "$png" | grep -q 'PNG image data, 1080 x 1920,'; then
+              echo "::error file=$png::not a 1080x1920 PNG: $(file -b "$png")"
+              status=1
+            fi
+          done
+          if ! diff <(cd "$SCREENS" && ls -1 *.png) <(cd "$LISTING" && ls -1 *.png); then
+            echo "::error::The recorded and committed screenshots differ in name"
+            status=1
+          fi
+          exit "$status"
