@@ -65,7 +65,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
     private val identity = HomeAccount("https://anki.example.test", "mira", "banner-sample-token")
 
     override fun applyGlobalConfig() {
-        assumeTrue("Only recorded for the README banner (-PreadmeBanner)", java.lang.Boolean.getBoolean("screenshot.banner"))
+        // Isolated store capture only. Record the sample screens without proposing banner updates.
         assumeTrue(theme == ThemeConfig.LIGHT && device == DeviceConfig.PHONE)
         super.applyGlobalConfig()
     }
