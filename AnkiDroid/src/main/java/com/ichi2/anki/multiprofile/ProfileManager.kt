@@ -13,7 +13,6 @@ import androidx.annotation.CheckResult
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import com.ichi2.anki.ankiquest.AnkiquestDeviceSessions
 import com.ichi2.anki.common.crashreporting.CrashReportService
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.storage.AnkiDroidFolder
@@ -27,6 +26,7 @@ import com.ichi2.anki.exception.StorageAccessException
 import com.ichi2.anki.selectStoragePermissions
 import com.ichi2.anki.servicelayer.ScopedStorageService
 import com.ichi2.anki.startup.getDefaultAnkiDroidDirectory
+import org.ankiquest.AnkiquestDeviceSessions
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
