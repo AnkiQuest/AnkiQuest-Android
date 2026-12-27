@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Friends, friend requests, muted players and groups from `GET /api/social/{user}`, and every change
+ * Friends, friend requests, muted and blocked players and groups from `GET /api/social/{user}`, and every change
  * to them through `POST /api/social/{user}`, which answers the whole overview again
  * (docs/mobile-api.md, "friends and groups for apps").
  */
@@ -51,6 +51,8 @@ object AnkiquestSocial {
         val public: Boolean,
         /** Groups the player is invited to, newest first. */
         val invitations: List<Invitation> = emptyList(),
+        /** Players the player blocked; empty on a server without [BLOCK]. */
+        val blocked: List<Person> = emptyList(),
     ) {
         fun isMuted(user: String): Boolean = muted.any { it.user == user }
 
@@ -116,6 +118,15 @@ object AnkiquestSocial {
             val user: String,
         ) : Change("unmute")
 
+        /** Keeps [user] and the player apart both ways, and ends their friendship. */
+        data class Block(
+            val user: String,
+        ) : Change("block")
+
+        data class Unblock(
+            val user: String,
+        ) : Change("unblock")
+
         data class CreateGroup(
             val name: String,
         ) : Change("create_group")
@@ -169,6 +180,8 @@ object AnkiquestSocial {
                     is Unfriend -> put("user", change.user)
                     is Mute -> put("user", change.user)
                     is Unmute -> put("user", change.user)
+                    is Block -> put("user", change.user)
+                    is Unblock -> put("user", change.user)
                     is CreateGroup -> put("name", change.name)
                     is RenameGroup -> put("group", change.group).put("name", change.name)
                     is NewInvite -> put("group", change.group)
@@ -182,6 +195,9 @@ object AnkiquestSocial {
                 }
             }
     }
+
+    /** The capability of a server that takes [Change.Block]. */
+    const val BLOCK = "block"
 
     /** The server's limits: group names are 1 to 40 characters, usernames at most 32. */
     const val MAX_GROUP_NAME = 40
@@ -278,6 +294,7 @@ object AnkiquestSocial {
                     val from = person(invitation.optJSONObject("from")) ?: return@mapNotNull null
                     Invitation(group, invitation.text("name"), invitation.optInt("members"), from)
                 },
+            blocked = people(json.optJSONArray("blocked")),
         )
 
     fun parseInvite(json: JSONObject): Invite = Invite(json.text("name"), json.optInt("members"))

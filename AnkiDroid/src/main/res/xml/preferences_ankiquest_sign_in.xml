@@ -80,6 +80,7 @@
             app:useSimpleSummaryProvider="true" />
         <com.ichi2.preferences.VersatileTextPreference
             android:key="@string/ankiquest_token_key"
+            android:persistent="false"
             android:title="@string/ankiquest_token_title"
             android:inputType="textPassword" />
         <Preference

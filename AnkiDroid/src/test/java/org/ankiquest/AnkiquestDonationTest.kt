@@ -850,7 +850,7 @@ class AnkiquestDonationTest : RobolectricTest() {
         for (language in listOf("en", "de", "es", "fr", "pt")) {
             val configuration = Configuration(targetContext.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
             val context = targetContext.createConfigurationContext(configuration)
-            val paragraphs = AnkiquestDonation.disclosure(context).split("\n\n")
+            val paragraphs = AnkiquestDonation.disclosure(context, null).split("\n\n")
             assertEquals(4, paragraphs.size, language)
             // AnkiQuest's own copy stays apart from the campaign's.
             assertTrue("AnkiQuest" in paragraphs[1] && "Schoreels" !in paragraphs[1], language)
@@ -860,7 +860,7 @@ class AnkiquestDonationTest : RobolectricTest() {
             assertTrue("16" in paragraphs[3] && "13" in paragraphs[3], language)
 
             // The question names both recipients, the age rule and where to stop, in at most four sentences.
-            val summary = AnkiquestDonation.summary(context)
+            val summary = AnkiquestDonation.summary(context, null)
             assertTrue("Schoreels" in summary && "RWKV" in summary, language)
             assertTrue(paragraphs[3] in summary, "$language: the same age rule")
             assertEquals(2, summary.split("AnkiQuest").size - 1, "$language: recipient, settings")
@@ -878,13 +878,13 @@ class AnkiquestDonationTest : RobolectricTest() {
 
                 // Only ankiquest.org's operator and relay are known here.
                 prefs.edit(commit = true) { putString(AnkiquestPreferences.PREF_URL, AnkiquestAccount.DEFAULT_SERVER) }
-                val ours = AnkiquestDonation.disclosure(context).split("\n\n")[1]
+                val ours = AnkiquestDonation.disclosure(context, null).split("\n\n")[1]
                 for (fact in listOf("L. David Weil", "Cloudflare", "${AnkiquestAccount.DEFAULT_SERVER}/privacy")) {
                     assertTrue(fact in ours, "$language: $fact")
                 }
 
                 prefs.edit(commit = true) { putString(AnkiquestPreferences.PREF_URL, "https://quest.example") }
-                val other = AnkiquestDonation.disclosure(context).split("\n\n")[1]
+                val other = AnkiquestDonation.disclosure(context, null).split("\n\n")[1]
                 assertTrue("https://quest.example/privacy" in other, language)
                 assertFalse("Weil" in other || "Cloudflare" in other, language)
             }
@@ -1008,9 +1008,9 @@ class AnkiquestDonationTest : RobolectricTest() {
         AnkiquestDonation.campaign = null
         for (language in listOf("en", "de", "es", "fr", "pt")) {
             val context = inLanguage(language)
-            val paragraphs = AnkiquestDonation.disclosure(context).split("\n\n")
+            val paragraphs = AnkiquestDonation.disclosure(context, null).split("\n\n")
             assertEquals(3, paragraphs.size, language)
-            val summary = AnkiquestDonation.summary(context)
+            val summary = AnkiquestDonation.summary(context, null)
             assertTrue("AnkiQuest" in summary, language)
             for (text in paragraphs + summary + context.getString(R.string.aq_donation_setting_summary_server)) {
                 for (word in listOf("Schoreels", "RWKV", "Dropbox", "ampa", "%1")) {

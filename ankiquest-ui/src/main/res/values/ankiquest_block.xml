@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_block">Block</string>
+    <string name="aq_block_confirm">Block %s? Neither of you can see or contact the other. If you’re friends, that ends too. They are not told.</string>
+    <string name="aq_block_done">%s is blocked. You can unblock them in Friends.</string>
+    <string name="aq_block_title">Blocked</string>
+    <string name="aq_block_hint">You and these people can’t see or contact each other. They are not told.</string>
+    <string name="aq_block_undo">Unblock</string>
+    <string name="aq_block_undone">%s is no longer blocked.</string>
+</resources>

@@ -12,6 +12,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.text.InputType
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.ArrayAdapter
@@ -70,13 +71,15 @@ import org.ankiquest.AnkiquestDeckSharing
 import org.ankiquest.AnkiquestDeckTree
 import org.ankiquest.AnkiquestDialogOwner
 import org.ankiquest.AnkiquestDonation
+import org.ankiquest.AnkiquestDonationCodeDialog
+import org.ankiquest.AnkiquestDonationCodes
 import org.ankiquest.AnkiquestDonationPrompt
 import org.ankiquest.AnkiquestDonationPromptDialog
 import org.ankiquest.AnkiquestDonationPublication
 import org.ankiquest.AnkiquestDonationRule
 import org.ankiquest.AnkiquestDonationRule.Recipient
-import org.ankiquest.AnkiquestDonationRule.RecipientConsent
 import org.ankiquest.AnkiquestEcosystemActivity
+import org.ankiquest.AnkiquestEndedSession
 import org.ankiquest.AnkiquestIcon
 import org.ankiquest.AnkiquestNotificationHealth
 import org.ankiquest.AnkiquestNotifier
@@ -89,6 +92,8 @@ import org.ankiquest.AnkiquestRwkv
 import org.ankiquest.AnkiquestSettingsSync
 import org.ankiquest.AnkiquestSharing
 import org.ankiquest.AnkiquestSubscriptions
+import org.ankiquest.AnkiquestTerms
+import org.ankiquest.AnkiquestTermsPrompt
 import org.ankiquest.AnkiquestUndo
 import org.ankiquest.AnkiquestUpdater
 import org.ankiquest.HomeAccount
@@ -107,6 +112,7 @@ import org.ankiquest.RwkvSwitch
 import org.ankiquest.message
 import org.ankiquest.ui.R
 import org.json.JSONObject
+import timber.log.Timber
 import java.io.IOException
 import java.util.Date
 import java.util.TimeZone
@@ -204,7 +210,13 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         requirePreference<Preference>(R.string.ankiquest_sign_in_key).apply {
             if (account == null) {
                 setTitle(R.string.ankiquest_sign_in_title)
-                setSummary(R.string.ankiquest_sign_in_summary)
+                setSummary(
+                    if (AnkiquestEndedSession.waiting() != null) {
+                        R.string.aq_sign_in_again_body
+                    } else {
+                        R.string.ankiquest_sign_in_summary
+                    },
+                )
             } else {
                 title = getString(R.string.ankiquest_signed_in_as, account.user)
                 summary = account.server.toUri().host ?: account.server
@@ -271,8 +283,15 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.ankiquest_device_sign_out) { _, _ ->
                     lifecycleScope.launch {
-                        AnkiquestAccountSettings.signOutHere(account)
-                        if (isAdded) showSnackbar(R.string.ankiquest_signed_out)
+                        val result =
+                            try {
+                                AnkiquestAccountSettings.signOutHere(account)
+                                R.string.ankiquest_signed_out
+                            } catch (e: IOException) {
+                                Timber.w(e, "AnkiQuest sign-out could not be saved")
+                                CommonString.something_wrong
+                            }
+                        if (isAdded) showSnackbar(result)
                     }
                 }.show()
             true
@@ -332,34 +351,37 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             listOf(display, public, publicHint, hint).forEach { it.visibility = shown }
             submit.setText(if (creating) R.string.ankiquest_sign_in_submit_create else R.string.ankiquest_sign_in_submit)
         }
-        submit.setOnClickListener {
-            val credentials =
-                AnkiquestAccount.Credentials(
-                    url =
-                        server.text
-                            .toString()
-                            .trim()
-                            .trimEnd('/'),
-                    user =
-                        user.text
-                            .toString()
-                            .trim()
-                            .lowercase(),
-                    password = password.text.toString(),
-                    display = display.text.toString().trim(),
-                    create = create.isChecked,
-                    code = if (code.isShown) code.text.toString().trim() else "",
-                    profile = if (public.isChecked) AnkiquestAccount.Profile.PUBLIC else AnkiquestAccount.Profile.PRIVATE,
-                )
+
+        fun readForm() =
+            AnkiquestAccount.Credentials(
+                url =
+                    server.text
+                        .toString()
+                        .trim()
+                        .trimEnd('/'),
+                user =
+                    user.text
+                        .toString()
+                        .trim()
+                        .lowercase(),
+                password = password.text.toString(),
+                display = display.text.toString().trim(),
+                create = create.isChecked,
+                code = if (code.isShown) code.text.toString().trim() else "",
+                profile = if (public.isChecked) AnkiquestAccount.Profile.PUBLIC else AnkiquestAccount.Profile.PRIVATE,
+            )
+
+        fun submitForm(terms: Int? = null) {
+            val credentials = readForm()
             if (credentials.url.isEmpty() || credentials.user.isEmpty() || credentials.password.isEmpty()) {
                 status.setText(R.string.ankiquest_sign_in_missing)
-                return@setOnClickListener
+                return
             }
             submit.isEnabled = false
             status.setText(R.string.ankiquest_sign_in_connecting)
             lifecycleScope.launch {
                 try {
-                    val signed = AnkiquestAccount.submit(credentials)
+                    val signed = AnkiquestAccount.submit(credentials.copy(terms = terms))
                     if (!isAdded) return@launch
                     AnkiquestProfileChoice.signIn(signed)
                     dialog.dismiss()
@@ -370,7 +392,9 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                     }
                     AnkiquestPoll.refreshNow(requireContext())
                     bindDonation()
-                    if (credentials.create) {
+                    if (AnkiquestDonation.movable()) {
+                        askToMove()
+                    } else if (credentials.create) {
                         askForDonation(AnkiquestDonationRule.Moment.SIGN_UP)
                     }
                 } catch (e: CancellationException) {
@@ -385,9 +409,24 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                         code.text.clear()
                         code.requestFocus()
                     }
+                    if (e is AnkiquestAccount.TermsNeeded) {
+                        // A reply and its confirmation belong to the same server and signup form.
+                        fun unchanged() = isAdded && dialog.isShowing && readForm() == credentials
+
+                        if (!unchanged()) {
+                            return@launch
+                        }
+                        AnkiquestTermsPrompt.show(requireActivity() as AnkiActivity, AnkiquestTerms.page(credentials.url)) {
+                            if (unchanged()) {
+                                submitForm(e.version)
+                            }
+                        }
+                    }
                 }
             }
         }
+
+        submit.setOnClickListener { submitForm() }
     }
 
     private fun askProfileRetry(account: HomeAccount) {
@@ -701,12 +740,19 @@ class AnkiquestSettingsFragment : SettingsFragment() {
             val publication = decision?.let { AnkiquestDonation.publication(it) }
             val id = AnkiquestDonation.campaignId()
             val earlier = AnkiquestDonation.earlierIds()
+            val code = AnkiquestDonation.code()
+            val movable = AnkiquestDonation.movable()
+            val lost = AnkiquestDonation.lost()
+            val elsewhere = decision == null && AnkiquestDonation.elsewhere()
+            val unverified = if (decision == null && !elsewhere) AnkiquestDonation.unverified() else null
             val offered = decision != null || AnkiquestDonation.offered()
             if (isAdded) {
-                showDonation(decision, offered)
+                showDonation(decision, offered, elsewhere)
                 showPublication(decision, publication)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_id_key, id)
                 bindCampaignId(AnkiDroidR.string.ankiquest_donation_earlier_key, earlier.joinToString("\n").ifEmpty { null })
+                bindDonationCode(code?.id, movable, offered)
+                bindLostDonation(unverified ?: lost.firstOrNull(), unverified != null)
 
                 // Keep withdrawal and ID rows reachable even when enrollment is unavailable.
                 val group = requirePreference<PreferenceCategory>(AnkiDroidR.string.ankiquest_donation_group_key)
@@ -732,9 +778,136 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
     }
 
+    /** What a donation without an account needs: its code, or a field for a code saved elsewhere. */
+    private fun bindDonationCode(
+        id: String?,
+        movable: Boolean,
+        offered: Boolean,
+    ) {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_code_key).apply {
+            isVisible = id != null
+            setOnPreferenceClickListener {
+                id?.let { AnkiquestDonationCodeDialog.show(requireActivity(), it) }
+                true
+            }
+        }
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_move_key).apply {
+            isVisible = movable
+            setOnPreferenceClickListener {
+                askToMove()
+                true
+            }
+        }
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_saved_code_key).apply {
+            isVisible = offered
+            setOnPreferenceClickListener {
+                askForSavedCode()
+                true
+            }
+        }
+    }
+
+    /**
+     * A donation the switches cannot stop: a sync removed its ID, or the server doesn't answer
+     * ([unverified]). Only this row leads to it.
+     */
+    private fun bindLostDonation(
+        id: String?,
+        unverified: Boolean,
+    ) {
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_lost_key).apply {
+            isVisible = id != null
+            setTitle(if (unverified) AnkiDroidR.string.aq_donation_withdraw else AnkiDroidR.string.aq_donation_lost)
+            setSummary(if (unverified) AnkiDroidR.string.aq_donation_setting_unverified else AnkiDroidR.string.aq_donation_lost_summary)
+            setOnPreferenceClickListener {
+                id?.let { askAboutLost(it, unverified) }
+                true
+            }
+        }
+    }
+
+    private fun askAboutLost(
+        id: String,
+        unverified: Boolean,
+    ) {
+        val body = if (unverified) AnkiDroidR.string.aq_donation_unverified_body else AnkiDroidR.string.aq_donation_lost_body
+        val dialog =
+            AlertDialog
+                .Builder(requireContext())
+                .setTitle(if (unverified) AnkiDroidR.string.aq_donation_withdraw else AnkiDroidR.string.aq_donation_lost)
+                .setMessage(getString(body, id))
+                .setPositiveButton(AnkiDroidR.string.aq_donation_withdraw) { _, _ ->
+                    launchCatchingTask {
+                        val done = AnkiquestDonation.withdrawLost(requireContext().applicationContext, id)
+                        if (isAdded) {
+                            val result = if (done) AnkiDroidR.string.aq_donation_withdrawn else AnkiDroidR.string.aq_donation_withdraw_later
+                            showSnackbar(result)
+                            bindDonation()
+                        }
+                    }
+                }.setNegativeButton(android.R.string.cancel, null)
+        if (AnkiquestDonationCodes.find(id) != null) {
+            dialog.setNeutralButton(AnkiDroidR.string.aq_donation_code) { _, _ -> AnkiquestDonationCodeDialog.show(requireActivity(), id) }
+        }
+        dialog.show()
+    }
+
+    /** Signing in never moves a donation by itself. */
+    private fun askToMove() {
+        AlertDialog
+            .Builder(requireContext())
+            .setTitle(AnkiDroidR.string.aq_donation_move)
+            .setMessage(AnkiDroidR.string.aq_donation_move_body)
+            .setPositiveButton(AnkiDroidR.string.aq_donation_move_yes) { _, _ ->
+                launchCatchingTask {
+                    val moved = AnkiquestDonation.move()
+                    if (isAdded) {
+                        showSnackbar(if (moved == null) AnkiDroidR.string.aq_donation_move_failed else AnkiDroidR.string.aq_donation_moved)
+                        bindDonation()
+                    }
+                }
+            }.setNegativeButton(AnkiDroidR.string.aq_donation_move_no, null)
+            .show()
+    }
+
+    /** Withdraws, with a saved ID and code, a donation this device does not know. */
+    private fun askForSavedCode() {
+        val field =
+            EditText(requireContext()).apply {
+                setHint(AnkiDroidR.string.aq_donation_saved_code_hint)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                minLines = 2
+            }
+        val recipients = Recipient.entries.toMutableSet()
+        val names = arrayOf(getString(AnkiDroidR.string.aq_donation_code_server), getString(AnkiDroidR.string.aq_donation_code_campaign))
+        AlertDialog
+            .Builder(requireContext())
+            .setTitle(AnkiDroidR.string.aq_donation_saved_code)
+            .setMultiChoiceItems(names, booleanArrayOf(true, true)) { _, which, checked ->
+                val recipient = listOf(Recipient.SERVER, Recipient.CAMPAIGN)[which]
+                if (checked) recipients += recipient else recipients -= recipient
+            }.setView(field)
+            .setPositiveButton(AnkiDroidR.string.aq_donation_withdraw) { _, _ ->
+                val saved = AnkiquestDonationCodes.parse(field.text.toString())
+                if (saved == null || recipients.isEmpty()) {
+                    showSnackbar(AnkiDroidR.string.aq_donation_withdraw_failed)
+                    return@setPositiveButton
+                }
+                launchCatchingTask {
+                    val done = AnkiquestDonation.withdrawSaved(saved.first, saved.second, recipients)
+                    if (isAdded) {
+                        showSnackbar(if (done) AnkiDroidR.string.aq_donation_withdrawn else AnkiDroidR.string.aq_donation_withdraw_failed)
+                        bindDonation()
+                    }
+                }
+            }.setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private fun showDonation(
         decision: AnkiquestDonationPrompt.Decision?,
         offered: Boolean = true,
+        elsewhere: Boolean = false,
     ) {
         val consent = decision?.current()
         val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
@@ -748,17 +921,16 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 donation.isChecked = false
                 donation.onPreferenceChangeListener = null
                 donation.setSummary(
-                    if (available) {
-                        AnkiDroidR.string.aq_donation_setting_unverified
-                    } else {
-                        AnkiDroidR.string.aq_donation_setting_unavailable
+                    when {
+                        !available -> AnkiDroidR.string.aq_donation_setting_unavailable
+                        elsewhere -> AnkiDroidR.string.aq_donation_setting_elsewhere
+                        else -> AnkiDroidR.string.aq_donation_setting_unverified
                     },
                 )
                 continue
             }
-            val choices = mapOf(Recipient.SERVER to consent.server, Recipient.CAMPAIGN to consent.campaign)
-            // A withdrawal the server has not confirmed yet already counts here.
-            val donating = { of: Recipient -> choices[of] is RecipientConsent.Enrolled && !AnkiquestDonation.stopped(decision, of) }
+            // A withdrawal the server has not confirmed yet already counts here, and so does a yes that waits for reviews.
+            val donating = { of: Recipient -> AnkiquestDonation.donating(decision, of) }
             donation.isChecked = donating(recipient)
             // Another device can have enrolled the campaign too: then it can be withdrawn here.
             donation.isVisible = donation.isVisible || donating(recipient)
@@ -839,9 +1011,10 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                 if (isAdded) {
                     showDonation(null)
                 }
-                AnkiquestDonation.accept(context, decision, AnkiquestDonationRule.Event.TURN_ON, publish) {
+                AnkiquestDonation.accept(context, decision, AnkiquestDonationRule.Event.TURN_ON, publish) { confirmed ->
                     if (isAdded) {
                         bindDonation()
+                        AnkiquestDonationCodeDialog.offer(requireActivity(), confirmed)
                     }
                 }
             }.showNow(parentFragmentManager, "AnkiquestDonationSettings")
@@ -1237,7 +1410,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         if (key != null && AnkiquestSettingsSync.Setting.entries.any { it.pref == key }) {
             findPreference<SwitchPreferenceCompat>(key)?.let { it.isChecked = sharedPreferences.getBoolean(key, it.isChecked) }
         }
-        if (key in setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)) {
+        if (key in AnkiquestPreferences.IDENTITY) {
             pictureAccount = null
             pictureEditor?.dismiss()
             pictureEditor = null
