@@ -17,7 +17,7 @@
     <string name="ankiquest_reply">Reply</string>
     <string name="ankiquest_reply_context">%1$s\n\nIn reply to: %2$s</string>
     <string name="ankiquest_nudges_title" maxLength="41">Nudges</string>
-    <string name="ankiquest_nudges_unavailable">Set the server, player and token first</string>
+    <string name="ankiquest_nudges_unavailable">Sign in first</string>
     <string name="ankiquest_message_alerts_title" maxLength="41">Message and study alerts</string>
     <string name="ankiquest_nudge_alerts_title" maxLength="41">Nudge alerts</string>
     <string name="ankiquest_deck_collapse">Collapse subdecks</string>
@@ -44,16 +44,14 @@
     <string name="ankiquest_menu_title" translatable="false" maxLength="28">ankiquest</string>
     <string name="ankiquest_url_key" translatable="false">ankiquestUrl</string>
     <string name="ankiquest_user_key" translatable="false">ankiquestUser</string>
-    <string name="ankiquest_token_key" translatable="false">ankiquestToken</string>
     <string name="ankiquest_url_title" maxLength="41">ankiquest server URL</string>
     <string name="ankiquest_user_title" maxLength="41">ankiquest player</string>
-    <string name="ankiquest_token_title" maxLength="41">ankiquest token</string>
     <string name="ankiquest_test_key" translatable="false">ankiquestTest</string>
     <string name="ankiquest_test_title" maxLength="41">Test connection</string>
-    <string name="ankiquest_test_summary">Check the URL, player and token</string>
+    <string name="ankiquest_test_summary">Check the server and your sign-in</string>
     <string name="ankiquest_sign_in_key" translatable="false">ankiquestSignIn</string>
     <string name="ankiquest_sign_in_title" maxLength="41">Sign in or create account</string>
-    <string name="ankiquest_sign_in_summary">Use a username and password instead of copying a token</string>
+    <string name="ankiquest_sign_in_summary">With a username and password, or with a sign-in provider</string>
     <string name="ankiquest_sign_in_server">Server</string>
     <string name="ankiquest_sign_in_user">Username</string>
     <string name="ankiquest_sign_in_display">Display name (optional)</string>
@@ -64,7 +62,7 @@
     <string name="ankiquest_sign_in_submit_create">Create account</string>
     <string name="ankiquest_sign_in_missing">Fill in the server, username and password.</string>
     <string name="ankiquest_sign_in_wrong">Username or password not recognized.</string>
-    <string name="ankiquest_sign_in_closed">This server does not take new accounts. Ask whoever runs it for a token.</string>
+    <string name="ankiquest_sign_in_closed">This server does not take new accounts. Ask whoever runs it for one.</string>
     <string name="ankiquest_sign_in_taken">That username is taken. Pick another one.</string>
     <string name="ankiquest_sign_in_limited">Too many attempts. Try again later.</string>
     <string name="ankiquest_sign_in_invalid">Check the username (3 to 32 lowercase letters, numbers, - or _) and use a password of at least 10 characters.</string>
@@ -75,10 +73,10 @@
     <string name="ankiquest_sign_in_provider_failed">Sign-in failed. Start it again in the app.</string>
     <string name="ankiquest_check_running">Contacting the server…</string>
     <string name="ankiquest_check_ok">Connected as %1$s: level %2$d, %3$d XP, %4$d reviews on the server.</string>
-    <string name="ankiquest_check_no_token">No token is set, so reviews are only previewed and not stored. Private servers require your member token.</string>
+    <string name="ankiquest_check_no_token">You are not signed in, so reviews are only previewed and not stored. Private servers need you to sign in.</string>
     <string name="ankiquest_check_unconfigured">Set the server URL and player first.</string>
-    <string name="ankiquest_check_unauthorized">The server rejected the player or token. Check both for typos.</string>
-    <string name="ankiquest_check_unknown_player">The server does not know this player yet. Set the token so your reviews can be uploaded.</string>
+    <string name="ankiquest_check_unauthorized">The server did not accept this sign-in. Sign in again.</string>
+    <string name="ankiquest_check_unknown_player">The server does not know this player yet. Sign in so your reviews can be uploaded.</string>
     <string name="ankiquest_check_http">The server answered with HTTP %1$d.</string>
     <string name="ankiquest_check_unreachable">Could not find %1$s. Check the URL and your internet connection.</string>
     <string name="ankiquest_check_bad_url">%1$s is not a valid URL. It should look like https://anki.example.com</string>

@@ -47,6 +47,17 @@ class AnkiquestSessionMigrationTest {
 
     private fun account(profile: String) = HomeAccount(SERVER, "player-$profile", "legacy-$profile")
 
+    /** Signs in again with [token], as a password or provider sign-in does: it picks up what an ended sign-in left. */
+    private fun signIn(
+        prefs: SharedPreferences,
+        token: String,
+    ) {
+        val session = AnkiquestSession.of(prefs.text(AnkiquestPreferences.PREF_URL), prefs.text(AnkiquestPreferences.PREF_USER), token)
+        AnkiquestSessions.replace(prefs, session) {
+            HomeAccount.current(prefs)?.let { AnkiquestEndedSession.resume(this, prefs, it) }
+        }
+    }
+
     /** As version 26 left the preferences, on the same phone or restored from its backup. */
     private fun seed() {
         for (profile in profiles) {
@@ -109,7 +120,7 @@ class AnkiquestSessionMigrationTest {
 
         // The player signs in to Default before the next start.
         val prefs = open("default")
-        AnkiquestSessions.enter(prefs, "new")
+        signIn(prefs, "new")
         migrate()
 
         assertEquals("new", HomeAccount.current(open("default"))?.token)
@@ -142,7 +153,7 @@ class AnkiquestSessionMigrationTest {
         migrate()
         for (profile in profiles) {
             val prefs = open(profile)
-            AnkiquestSessions.enter(prefs, "new-$profile")
+            signIn(prefs, "new-$profile")
             prefs.edit(commit = true) { putString(PREF_OWNER, account(profile).notificationAccount) }
             assertFalse(prefs.all.values.any { it.toString().contains("new-") })
         }
@@ -173,7 +184,7 @@ class AnkiquestSessionMigrationTest {
         seed()
         migrate()
         val prefs = open("default")
-        AnkiquestSessions.enter(prefs, "new")
+        signIn(prefs, "new")
 
         prefs.edit { putString(AnkiquestPreferences.PREF_URL, "https://other.example") }
         assertEquals("", HomeAccount.current(prefs)?.token)
@@ -257,7 +268,7 @@ class AnkiquestSessionMigrationTest {
         assertNull(AnkiquestSessions.read(restored))
         assertNull(AnkiquestSessions.read(restored.all))
         assertEquals("", HomeAccount.current(restored)?.token)
-        assertFailsWith<IOException> { AnkiquestSessions.enter(restored, "new") }
+        assertFailsWith<IOException> { signIn(restored, "new") }
         assertFalse(restored.all.values.contains("new"))
         assertFalse(File(directory, invalid).exists())
         assertEquals("previous", sessions("default").read()?.token)
@@ -269,7 +280,7 @@ class AnkiquestSessionMigrationTest {
         migrate()
         val underlying = open("default")
         val failing = Unsaved(underlying)
-        assertFailsWith<IOException> { AnkiquestSessions.enter(failing, "replacement") }
+        assertFailsWith<IOException> { signIn(failing, "replacement") }
         assertNull(sessions("default").read())
         assertNull(AnkiquestSessions.read(underlying))
         assertEquals("", HomeAccount.current(underlying)?.token)
@@ -280,7 +291,7 @@ class AnkiquestSessionMigrationTest {
         seed()
         migrate()
         val prefs = open("default")
-        AnkiquestSessions.enter(prefs, "original")
+        signIn(prefs, "original")
 
         // The folder turns read-only while the preferences are saved, so the new file stays.
         val readOnly = directory.setWritable(false) && !Files.isWritable(directory.toPath())
@@ -299,7 +310,7 @@ class AnkiquestSessionMigrationTest {
             directory.setWritable(true)
         }
 
-        AnkiquestSessions.enter(prefs, "retry")
+        signIn(prefs, "retry")
         assertEquals("retry", HomeAccount.current(open("default"))?.token)
     }
 
@@ -311,7 +322,7 @@ class AnkiquestSessionMigrationTest {
             putString(AnkiquestPreferences.PREF_USER, "player-default")
         }
         migrate()
-        AnkiquestSessions.enter(prefs, "new")
+        signIn(prefs, "new")
         assertEquals("new", HomeAccount.current(prefs)?.token)
         assertFalse(prefs.contains(PREF_OWNER))
         assertFalse(prefs.all.values.any { it.toString().contains("new") })
@@ -328,8 +339,8 @@ class AnkiquestSessionMigrationTest {
             putString(AnkiquestPreferences.PREF_USER, "player-default")
             putString(PREF_OWNER, account("default").notificationAccount)
         }
-        AnkiquestSessions.enter(prefs, "new")
-        AnkiquestSessions.enter(prefs, "")
+        signIn(prefs, "new")
+        signIn(prefs, "")
         directory.deleteRecursively()
         migrate()
         assertNull(AnkiquestEndedSession.waiting(open("default")))
@@ -342,7 +353,7 @@ class AnkiquestSessionMigrationTest {
             putString(AnkiquestPreferences.PREF_URL, SERVER)
             putString(AnkiquestPreferences.PREF_USER, "player-default")
         }
-        AnkiquestSessions.enter(prefs, "new")
+        signIn(prefs, "new")
         prefs.edit(commit = true) { putString(AnkiquestPreferences.PREF_USER, "another") }
         directory.deleteRecursively()
         migrate()
@@ -357,7 +368,7 @@ class AnkiquestSessionMigrationTest {
             putString("username", "player-default")
         }
         migrate()
-        AnkiquestSessions.enter(prefs, "new")
+        signIn(prefs, "new")
         assertEquals("new", HomeAccount.current(prefs)?.token)
         directory.deleteRecursively()
         migrate()
@@ -369,7 +380,7 @@ class AnkiquestSessionMigrationTest {
         seed()
         migrate()
         val prefs = open("default")
-        AnkiquestSessions.enter(prefs, "original")
+        signIn(prefs, "original")
         var observed: String? = null
         assertFailsWith<IOException> {
             AnkiquestSessions.replace(prefs, AnkiquestSession.of(SERVER, "player-default", "new")) {
@@ -387,8 +398,8 @@ class AnkiquestSessionMigrationTest {
         seed()
         migrate()
         val prefs = open("default")
-        AnkiquestSessions.enter(prefs, "original")
-        assertFailsWith<IOException> { AnkiquestSessions.enter(Unsaved(prefs), "new") }
+        signIn(prefs, "original")
+        assertFailsWith<IOException> { signIn(Unsaved(prefs), "new") }
         assertEquals("original", HomeAccount.current(prefs)?.token)
         assertEquals("original", HomeAccount.current(open("default"))?.token)
     }

@@ -16,7 +16,7 @@
     <string name="ankiquest_reply">Antwort</string>
     <string name="ankiquest_reply_context">%1$s\n\nAls Antwort auf: %2$s</string>
     <string name="ankiquest_nudges_title">Anstupser</string>
-    <string name="ankiquest_nudges_unavailable">Richte zuerst Server, Spieler und Token ein</string>
+    <string name="ankiquest_nudges_unavailable">Melde dich zuerst an</string>
     <string name="ankiquest_message_alerts_title">Nachrichten- und Lernbenachrichtigungen</string>
     <string name="ankiquest_nudge_alerts_title">Anstupser-Benachrichtigungen</string>
     <string name="ankiquest_deck_collapse">Unterstapel einklappen</string>
@@ -40,11 +40,10 @@
     </plurals>
     <string name="ankiquest_url_title">AnkiQuest-Server-URL</string>
     <string name="ankiquest_user_title">AnkiQuest-Spieler</string>
-    <string name="ankiquest_token_title">AnkiQuest-Token</string>
     <string name="ankiquest_test_title">Verbindung testen</string>
-    <string name="ankiquest_test_summary">Prüfe URL, Spieler und Token</string>
+    <string name="ankiquest_test_summary">Prüfe Server und Anmeldung</string>
     <string name="ankiquest_sign_in_title">Anmelden oder Konto erstellen</string>
-    <string name="ankiquest_sign_in_summary">Benutzername und Passwort statt eines kopierten Tokens verwenden</string>
+    <string name="ankiquest_sign_in_summary">Mit Benutzername und Passwort oder über einen Anmeldeanbieter</string>
     <string name="ankiquest_sign_in_server">Server</string>
     <string name="ankiquest_sign_in_user">Benutzername</string>
     <string name="ankiquest_sign_in_display">Anzeigename (optional)</string>
@@ -55,7 +54,7 @@
     <string name="ankiquest_sign_in_submit_create">Konto erstellen</string>
     <string name="ankiquest_sign_in_missing">Server, Benutzername und Passwort ausfüllen.</string>
     <string name="ankiquest_sign_in_wrong">Benutzername oder Passwort nicht erkannt.</string>
-    <string name="ankiquest_sign_in_closed">Dieser Server nimmt keine neuen Konten an. Bitte die Person, die ihn betreibt, um ein Token.</string>
+    <string name="ankiquest_sign_in_closed">Dieser Server nimmt keine neuen Konten an. Bitte die Person, die ihn betreibt, um eines.</string>
     <string name="ankiquest_sign_in_taken">Dieser Benutzername ist vergeben. Wähle einen anderen.</string>
     <string name="ankiquest_sign_in_limited">Zu viele Versuche. Versuch es später noch einmal.</string>
     <string name="ankiquest_sign_in_invalid">Prüfe den Benutzernamen (3 bis 32 Kleinbuchstaben, Ziffern, - oder _) und verwende ein Passwort mit mindestens 10 Zeichen.</string>
@@ -66,10 +65,10 @@
     <string name="ankiquest_sign_in_provider_failed">Die Anmeldung ist fehlgeschlagen. Starte sie in der App neu.</string>
     <string name="ankiquest_check_running">Verbindung zum Server wird hergestellt…</string>
     <string name="ankiquest_check_ok">Verbunden als %1$s: Stufe %2$d, %3$d XP, %4$d Wiederholungen auf dem Server.</string>
-    <string name="ankiquest_check_no_token">Ohne Token werden Wiederholungen nur als Vorschau angezeigt und nicht gespeichert. Private Server benötigen dein Mitgliedstoken.</string>
+    <string name="ankiquest_check_no_token">Du bist nicht angemeldet, daher werden Wiederholungen nur als Vorschau angezeigt und nicht gespeichert. Private Server verlangen eine Anmeldung.</string>
     <string name="ankiquest_check_unconfigured">Richte zuerst Server-URL und Spieler ein.</string>
-    <string name="ankiquest_check_unauthorized">Der Server hat Spieler oder Token abgelehnt. Prüfe beide auf Tippfehler.</string>
-    <string name="ankiquest_check_unknown_player">Der Server kennt diesen Spieler noch nicht. Setze den Token, damit deine Wiederholungen hochgeladen werden können.</string>
+    <string name="ankiquest_check_unauthorized">Der Server hat diese Anmeldung nicht angenommen. Melde dich erneut an.</string>
+    <string name="ankiquest_check_unknown_player">Der Server kennt diesen Spieler noch nicht. Melde dich an, damit deine Wiederholungen hochgeladen werden können.</string>
     <string name="ankiquest_check_http">Der Server antwortete mit HTTP %1$d.</string>
     <string name="ankiquest_check_unreachable">%1$s wurde nicht gefunden. Prüfe die URL und deine Internetverbindung.</string>
     <string name="ankiquest_check_bad_url">%1$s ist keine gültige URL. Beispiel: https://anki.example.com</string>

@@ -187,7 +187,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
         }
     }
 
-    /** The server, player and token behind the account, for servers set up by hand; signing in fills them in. */
+    /** The server and player behind the account; signing in fills them in. The token stays out of sight. */
     private fun bindConnection() {
         val url = requirePreference<VersatileTextPreference>(R.string.ankiquest_url_key)
         url.continuousValidator =
@@ -204,11 +204,6 @@ class AnkiquestSignInFragment : SettingsFragment() {
         url.setOnPreferenceChangeListener { _, value -> saveSignIn { AnkiquestSessions.rebind(it, url = value as String) } }
         requirePreference<Preference>(R.string.ankiquest_user_key).setOnPreferenceChangeListener { _, value ->
             saveSignIn { AnkiquestSessions.rebind(it, player = value as String) }
-        }
-        // The token is never shown again or kept with the other settings, so an empty field means no change.
-        requirePreference<Preference>(R.string.ankiquest_token_key).setOnPreferenceChangeListener { _, value ->
-            (value as String).takeIf { it.isNotBlank() }?.let { token -> saveSignIn { AnkiquestSessions.enter(it, token) } }
-            false
         }
         requirePreference<Preference>(AnkiDroidR.string.ankiquest_debug_info_key).setOnPreferenceClickListener {
             launchCatchingTask { DebugInfoService.copyReport(requireContext()) }

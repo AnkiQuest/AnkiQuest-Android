@@ -119,7 +119,6 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
             keys(
                 R.string.ankiquest_url_key,
                 R.string.ankiquest_user_key,
-                R.string.ankiquest_token_key,
                 R.string.ankiquest_test_key,
                 AnkiDroidR.string.ankiquest_debug_info_key,
             ),

@@ -57,15 +57,9 @@ object AnkiquestProviderSignIn {
     class Refused : IOException("The provider sign-in did not finish")
 
     /**
-     * The application ids the server sends the browser back to: the release and debug builds.
-     * Builds with another id, such as a custom suffix, have no provider sign-in.
+     * The address the browser comes back to: this app's own scheme, its application id. Every
+     * build has one, forks included, and the server shows it to the person before the code goes.
      */
-    private val APPLICATION_IDS = setOf("org.ankiquest.ankidroid", "org.ankiquest.ankidroid.debug")
-
-    /** Whether the build with [applicationId] can sign in with a provider. */
-    fun supported(applicationId: String): Boolean = applicationId in APPLICATION_IDS
-
-    /** The address the browser comes back to: this app's own scheme, one per application id. */
     fun redirect(applicationId: String): String = "$applicationId:$REDIRECT_PATH"
 
     /** The providers [server] signs this app in with; none when it can't or cannot be reached. */

@@ -479,8 +479,7 @@ class AnkiquestSettingsFragment : SettingsFragment() {
                     .toString()
                     .trim()
                     .trimEnd('/')
-            val supported = AnkiquestProviderSignIn.supported(requireContext().packageName)
-            if (!supported || address.isEmpty() || AnkiquestHosts.insecure(address)) return
+            if (address.isEmpty() || AnkiquestHosts.insecure(address)) return
             loading =
                 lifecycleScope.launch {
                     delay(PROVIDER_LOOKUP_DELAY_MS)

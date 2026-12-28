@@ -149,17 +149,17 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
     }
 
     @Test
-    fun `a token typed by hand signs in without staying in the field`() {
+    fun `no field takes or shows a token`() {
         val fragment = open().second
-        val token = fragment.findPreference<EditTextPreference>(targetContext.getString(R.string.ankiquest_token_key))!!
+        val connection = fragment.findPreference<PreferenceCategory>(targetContext.getString(R.string.ankiquest_connection_key))!!
+        val fields =
+            (0 until connection.preferenceCount)
+                .map { connection.getPreference(it) }
+                .filterIsInstance<EditTextPreference>()
 
-        assertFalse(token.callChangeListener(" typed-token "))
-        assertEquals("typed-token", HomeAccount.current()?.token)
-        assertTrue(token.text.isNullOrEmpty())
-
-        // Saving the field without typing keeps the sign-in.
-        assertFalse(token.callChangeListener(""))
-        assertEquals("typed-token", HomeAccount.current()?.token)
+        val expected = listOf(R.string.ankiquest_url_key, R.string.ankiquest_user_key).map(targetContext::getString)
+        assertEquals(expected, fields.map { it.key })
+        assertTrue(fields.none { "test-token" in it.text.orEmpty() || "test-token" in it.summary.toString() })
     }
 
     @Test

@@ -21,7 +21,6 @@ import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -131,10 +130,10 @@ class AnkiquestProviderSignInTest {
     }
 
     @Test
-    fun `only the released and debug builds sign in with a provider`() {
-        assertTrue(AnkiquestProviderSignIn.supported("org.ankiquest.ankidroid"))
-        assertTrue(AnkiquestProviderSignIn.supported("org.ankiquest.ankidroid.debug"))
-        assertFalse(AnkiquestProviderSignIn.supported("org.ankiquest.ankidroid.custom"))
+    fun `every build comes back on its own application id, forks included`() {
+        for (id in listOf("org.ankiquest.ankidroid", "org.ankiquest.ankidroid.debug", "com.example.fork")) {
+            assertTrue(AnkiquestProviderSignIn.redirect(id).startsWith("$id:/"), id)
+        }
     }
 
     private companion object {

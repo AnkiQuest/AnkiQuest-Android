@@ -23,7 +23,7 @@
     <string name="ankiquest_reply">Responder</string>
     <string name="ankiquest_reply_context">%1$s\n\nEn respuesta a: %2$s</string>
     <string name="ankiquest_nudges_title">Toques</string>
-    <string name="ankiquest_nudges_unavailable">Configura primero el servidor, el jugador y el token</string>
+    <string name="ankiquest_nudges_unavailable">Inicia sesión primero</string>
     <string name="ankiquest_message_alerts_title">Avisos de mensajes y estudio</string>
     <string name="ankiquest_reply_cheer">¡Buen trabajo!</string>
     <string name="ankiquest_reply_thanks">¡Gracias!</string>
@@ -52,11 +52,10 @@
     </plurals>
     <string name="ankiquest_url_title">URL del servidor de ankiquest</string>
     <string name="ankiquest_user_title">Jugador de ankiquest</string>
-    <string name="ankiquest_token_title">Token de ankiquest</string>
     <string name="ankiquest_test_title">Probar conexión</string>
-    <string name="ankiquest_test_summary">Comprueba la URL, el jugador y el token</string>
+    <string name="ankiquest_test_summary">Comprueba el servidor y tu inicio de sesión</string>
     <string name="ankiquest_sign_in_title">Iniciar sesión o crear cuenta</string>
-    <string name="ankiquest_sign_in_summary">Usa un nombre de usuario y una contraseña en lugar de copiar un token</string>
+    <string name="ankiquest_sign_in_summary">Con nombre de usuario y contraseña, o con un proveedor de inicio de sesión</string>
     <string name="ankiquest_sign_in_server">Servidor</string>
     <string name="ankiquest_sign_in_user">Nombre de usuario</string>
     <string name="ankiquest_sign_in_display">Nombre visible (opcional)</string>
@@ -67,7 +66,7 @@
     <string name="ankiquest_sign_in_submit_create">Crear cuenta</string>
     <string name="ankiquest_sign_in_missing">Rellena el servidor, el nombre de usuario y la contraseña.</string>
     <string name="ankiquest_sign_in_wrong">Nombre de usuario o contraseña no reconocidos.</string>
-    <string name="ankiquest_sign_in_closed">Este servidor no admite cuentas nuevas. Pide un token a quien lo administra.</string>
+    <string name="ankiquest_sign_in_closed">Este servidor no admite cuentas nuevas. Pide una a quien lo administra.</string>
     <string name="ankiquest_sign_in_taken">Ese nombre de usuario ya existe. Elige otro.</string>
     <string name="ankiquest_sign_in_limited">Demasiados intentos. Vuelve a intentarlo más tarde.</string>
     <string name="ankiquest_sign_in_invalid">Revisa el nombre de usuario (de 3 a 32 minúsculas, números, - o _) y usa una contraseña de al menos 10 caracteres.</string>
@@ -78,10 +77,10 @@
     <string name="ankiquest_sign_in_provider_failed">No se pudo iniciar sesión. Vuelve a empezar en la app.</string>
     <string name="ankiquest_check_running">Contactando con el servidor…</string>
     <string name="ankiquest_check_ok">Conectado como %1$s: nivel %2$d, %3$d XP, %4$d repasos en el servidor.</string>
-    <string name="ankiquest_check_no_token">No hay token configurado, así que los repasos solo se previsualizan y no se guardan. Los servidores privados requieren tu token de miembro.</string>
+    <string name="ankiquest_check_no_token">No has iniciado sesión, así que los repasos solo se previsualizan y no se guardan. Los servidores privados requieren iniciar sesión.</string>
     <string name="ankiquest_check_unconfigured">Configura primero la URL del servidor y el jugador.</string>
-    <string name="ankiquest_check_unauthorized">El servidor rechazó el jugador o el token. Comprueba que estén bien escritos.</string>
-    <string name="ankiquest_check_unknown_player">El servidor aún no conoce a este jugador. Configura el token para subir tus repasos.</string>
+    <string name="ankiquest_check_unauthorized">El servidor no aceptó este inicio de sesión. Vuelve a iniciar sesión.</string>
+    <string name="ankiquest_check_unknown_player">El servidor aún no conoce a este jugador. Inicia sesión para subir tus repasos.</string>
     <string name="ankiquest_check_http">El servidor respondió con HTTP %1$d.</string>
     <string name="ankiquest_check_unreachable">No se pudo encontrar %1$s. Comprueba la URL y tu conexión a internet.</string>
     <string name="ankiquest_check_bad_url">%1$s no es una URL válida. Debe ser similar a https://anki.example.com</string>
