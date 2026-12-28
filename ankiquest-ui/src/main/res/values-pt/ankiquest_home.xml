@@ -20,7 +20,7 @@
     <string name="aq_home_connected">Liga-te uma vez para partilhares objetivos e progresso.</string>
     <string name="aq_home_connect">Ligar AnkiQuest</string>
     <string name="aq_home_offline">Não foi possível ligar. O estudo local continua a funcionar.</string>
-    <string name="aq_home_auth">O teu acesso de membro precisa de atenção. Verifica o servidor, o jogador e o token nas preferências.</string>
+    <string name="aq_home_auth">O teu acesso de membro precisa de atenção. Inicia sessão novamente nas preferências.</string>
     <string name="aq_home_server_error">Não foi possível carregar o progresso partilhado. Tenta atualizar.</string>
     <string name="aq_home_retry">Atualizar progresso partilhado</string>
     <string name="aq_home_account_route_changed">Esta notificação pertence a outra conta. A mostrar a atividade desta conta.</string>

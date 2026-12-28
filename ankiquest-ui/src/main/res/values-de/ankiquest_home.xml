@@ -20,7 +20,7 @@
     <string name="aq_home_connected">Verbinde dich einmal für gemeinsame Ziele und Fortschritte.</string>
     <string name="aq_home_connect">AnkiQuest verbinden</string>
     <string name="aq_home_offline">Verbindung fehlgeschlagen. Lokales Lernen funktioniert weiterhin.</string>
-    <string name="aq_home_auth">Dein Mitgliedszugang muss geprüft werden. Kontrolliere Server, Spieler und Token in den Einstellungen.</string>
+    <string name="aq_home_auth">Dein Mitgliedszugang muss geprüft werden. Melde dich in den Einstellungen erneut an.</string>
     <string name="aq_home_server_error">Der gemeinsame Fortschritt konnte nicht geladen werden. Bitte aktualisiere.</string>
     <string name="aq_home_retry">Gemeinsamen Fortschritt aktualisieren</string>
     <string name="aq_home_account_route_changed">Diese Benachrichtigung gehört zu einem anderen Konto. Die Aktivität dieses Kontos wird angezeigt.</string>

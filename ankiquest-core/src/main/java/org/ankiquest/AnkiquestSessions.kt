@@ -100,20 +100,6 @@ object AnkiquestSessions {
         }
     }
 
-    /** Signs in with a [token] typed by hand for the server and player in [prefs]; an empty one signs out. */
-    @Throws(IOException::class)
-    fun enter(
-        prefs: SharedPreferences,
-        token: String,
-    ) {
-        val session = AnkiquestSession.of(prefs.text(AnkiquestPreferences.PREF_URL), prefs.text(AnkiquestPreferences.PREF_USER), token)
-        replace(prefs, session) {
-            if (session != null) {
-                HomeAccount.current(prefs)?.let { AnkiquestEndedSession.resume(this, prefs, it) }
-            }
-        }
-    }
-
     /** Keeps the token when the player corrects the server address or the player by hand. */
     @Throws(IOException::class)
     fun rebind(
