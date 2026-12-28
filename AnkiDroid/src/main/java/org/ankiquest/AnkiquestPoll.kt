@@ -234,7 +234,7 @@ object AnkiquestPoll {
                 if (photoBoard != null && !photoOffline && cacheScope != null) {
                     prefs.edit { putLong(scopedKey(LAST_SUCCESS, cacheScope), TimeManager.time.intTimeMS()) }
                 }
-                val delivery = pollingAccount?.let { streakDelivery(it, profile) } ?: StreakDelivery.HOLD
+                val delivery = pollingAccount?.let { reminderDelivery(it, profile) } ?: ReminderDelivery.HOLD
                 // Reading reminders can outlive an account or credential change.
                 if (HomeAccount.current(prefs)?.scope == cacheScope) {
                     AnkiquestNotifier.onProfile(context, profile, delivery)
@@ -302,26 +302,28 @@ object AnkiquestPoll {
         return result
     }
 
-    private suspend fun streakDelivery(
+    private suspend fun reminderDelivery(
         account: HomeAccount,
         profile: JSONObject,
-    ): StreakDelivery {
-        if (profile.optJSONObject("streak_warning") == null || !AnkiquestNotifier.streakReminder()) {
-            return StreakDelivery.HOLD
+    ): ReminderDelivery {
+        // Quiet hours are read only when there is something to post: a streak warning or waiting reminders.
+        val warning = profile.optJSONObject("streak_warning") != null && AnkiquestNotifier.streakReminder()
+        if (!warning && !AnkiquestNotifier.remindersWaiting()) {
+            return ReminderDelivery.HOLD
         }
         return try {
             val reminders = AnkiquestCommunity.reminders(account)
             if (reminders.holds(profile.optInt("local_hour", UNKNOWN_HOUR))) {
-                StreakDelivery.HOLD
+                ReminderDelivery.HOLD
             } else {
-                StreakDelivery.ALLOW
+                ReminderDelivery.ALLOW
             }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             // A failed preference read must not bypass quiet hours or consume today's warning.
             Timber.w(error, "ankiquest could not read quiet hours")
-            StreakDelivery.HOLD
+            ReminderDelivery.HOLD
         }
     }
 }

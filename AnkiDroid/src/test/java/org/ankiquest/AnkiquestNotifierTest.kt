@@ -85,7 +85,7 @@ class AnkiquestNotifierTest : RobolectricTest() {
         val report = "340 reviews in 95 minutes over 5 study days, 500 XP.\nYou finished 2nd of 6.\nYour streak is 12 days."
         val recap = message(1, 30).put("kind", "reminder_weekly_recap").put("title", "Your week").put("body", report)
         AnkiquestNotifier.onDeckCompletions(targetContext, account.notificationAccount, JSONArray().put(recap), account.scope)
-        val posted = shadowOf(manager).getNotification(5_140_001)
+        val posted = shadowOf(manager).getNotification(REMINDER_ID)
         assertEquals(Notification.BigTextStyle::class.java.name, posted.extras.getString(Notification.EXTRA_TEMPLATE))
         assertEquals(report, posted.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
     }
@@ -576,7 +576,7 @@ class AnkiquestNotifierTest : RobolectricTest() {
         AnkiDroidApp.sharedPrefs().edit(commit = true) { putString(AnkiquestNotifier.PREF_STREAK_HOURS, "24") }
         val profile = atRisk(dayEndsIn = 3 * HOUR_MS)
         shadowOf(manager).setNotificationsEnabled(false)
-        AnkiquestNotifier.onProfile(targetContext, profile, StreakDelivery.ALLOW)
+        AnkiquestNotifier.onProfile(targetContext, profile, ReminderDelivery.ALLOW)
         assertTrue(
             AnkiDroidApp
                 .sharedPrefs()
@@ -584,10 +584,10 @@ class AnkiquestNotifierTest : RobolectricTest() {
                 .none { it.startsWith(AnkiquestNotifier.PREF_STREAK_DAY) },
         )
         shadowOf(manager).setNotificationsEnabled(true)
-        AnkiquestNotifier.onProfile(targetContext, profile, StreakDelivery.ALLOW)
+        AnkiquestNotifier.onProfile(targetContext, profile, ReminderDelivery.ALLOW)
         assertEquals(1, shadowOf(manager).size())
         manager.cancelAll()
-        AnkiquestNotifier.onProfile(targetContext, profile, StreakDelivery.ALLOW)
+        AnkiquestNotifier.onProfile(targetContext, profile, ReminderDelivery.ALLOW)
         assertEquals(0, shadowOf(manager).size())
     }
 
@@ -595,26 +595,28 @@ class AnkiquestNotifierTest : RobolectricTest() {
     fun `the streak reminder shows the server warning once per study day`() {
         val manager = targetContext.getSystemService<NotificationManager>()!!
         val today = atRisk(dayEndsIn = 90 * 60 * 1000L)
-        AnkiquestNotifier.onProfile(targetContext, today, StreakDelivery.ALLOW)
-        val posted = shadowOf(manager).getNotification(5_130_002)
+        AnkiquestNotifier.onProfile(targetContext, today, ReminderDelivery.ALLOW)
+        val posted = shadowOf(manager).getNotification(REMINDER_ID)
         assertEquals("🔥 Your 12 day streak ends in 2h", posted.extras.getString(Notification.EXTRA_TITLE))
         assertEquals("A freeze is available if you need a break.", posted.extras.getString(Notification.EXTRA_TEXT))
         manager.cancelAll()
 
-        AnkiquestNotifier.onProfile(targetContext, today, StreakDelivery.ALLOW)
+        AnkiquestNotifier.onProfile(targetContext, today, ReminderDelivery.ALLOW)
         assertEquals(0, shadowOf(manager).size())
-        AnkiquestNotifier.onProfile(targetContext, today.put("day_ends_at", today.getLong("day_ends_at") + 1), StreakDelivery.ALLOW)
+        collectionTime.addM(AnkiquestReminders.WINDOW_MS / MINUTE_MS)
+        AnkiquestNotifier.onProfile(targetContext, today.put("day_ends_at", today.getLong("day_ends_at") + 1), ReminderDelivery.ALLOW)
         assertEquals(1, shadowOf(manager).size(), "a new study day has a new end")
     }
 
     @Test
     fun `the streak reminder waits for the chosen hours and needs a server warning`() {
         val manager = targetContext.getSystemService<NotificationManager>()!!
-        AnkiquestNotifier.onProfile(targetContext, atRisk(dayEndsIn = 3 * HOUR_MS), StreakDelivery.ALLOW)
-        AnkiquestNotifier.onProfile(targetContext, atRisk(dayEndsIn = HOUR_MS).put("streak_warning", JSONObject.NULL), StreakDelivery.ALLOW)
-        AnkiquestNotifier.onProfile(targetContext, atRisk(dayEndsIn = -HOUR_MS), StreakDelivery.ALLOW)
+        AnkiquestNotifier.onProfile(targetContext, atRisk(dayEndsIn = 3 * HOUR_MS), ReminderDelivery.ALLOW)
+        val withoutWarning = atRisk(dayEndsIn = HOUR_MS).put("streak_warning", JSONObject.NULL)
+        AnkiquestNotifier.onProfile(targetContext, withoutWarning, ReminderDelivery.ALLOW)
+        AnkiquestNotifier.onProfile(targetContext, atRisk(dayEndsIn = -HOUR_MS), ReminderDelivery.ALLOW)
         AnkiDroidApp.sharedPrefs().edit(commit = true) { putString(AnkiquestNotifier.PREF_STREAK_HOURS, "0") }
-        AnkiquestNotifier.onProfile(targetContext, atRisk(dayEndsIn = HOUR_MS), StreakDelivery.ALLOW)
+        AnkiquestNotifier.onProfile(targetContext, atRisk(dayEndsIn = HOUR_MS), ReminderDelivery.ALLOW)
         assertEquals(0, shadowOf(manager).size())
     }
 
@@ -802,7 +804,102 @@ class AnkiquestNotifierTest : RobolectricTest() {
             .put("title", "Deck complete")
             .put("body", "Cerro has finished Spanish for today.")
 
+    @Test
+    fun `reminders of one poll become one notification, the study reminder first`() {
+        val manager = targetContext.getSystemService<NotificationManager>()!!
+        val account = replyAccount()
+        val inbox = JSONArray().put(freezeRefill(1)).put(dailyReminder(2))
+        AnkiquestNotifier.onDeckCompletions(targetContext, account.notificationAccount, inbox, account.scope)
+
+        assertEquals(1, shadowOf(manager).size(), "one notification for both")
+        val posted = shadowOf(manager).getNotification(REMINDER_ID)
+        assertEquals("Time for a few reviews?", posted.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(DAILY_BODY, posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertEquals("+1 more reminder", posted.extras.getCharSequence(Notification.EXTRA_SUB_TEXT).toString())
+        assertEquals(
+            "$DAILY_BODY\nEarn another streak freeze",
+            posted.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString(),
+        )
+        val open = shadowOf(posted.contentIntent).savedIntent
+        assertEquals(AnkiquestHomeActivity::class.java.name, open.component?.className)
+        assertFalse(open.hasExtra(AnkiquestHomeActivity.EXTRA_FOCUS), "the study reminder opens Today")
+        assertEquals(2L, AnkiDroidApp.sharedPrefs().getLong("ankiquestCompletionCursor:${account.notificationAccount}", 0))
+    }
+
+    @Test
+    fun `a reminder after the streak warning joins it without alerting again`() {
+        val manager = targetContext.getSystemService<NotificationManager>()!!
+        val account = replyAccount()
+        AnkiquestNotifier.onProfile(targetContext, atRisk(dayEndsIn = HOUR_MS), ReminderDelivery.ALLOW)
+        assertFalse(isSilent(shadowOf(manager).getNotification(REMINDER_ID)))
+
+        AnkiquestNotifier.onDeckCompletions(targetContext, account.notificationAccount, JSONArray().put(freezeRefill(1)), account.scope)
+        assertEquals(1, shadowOf(manager).size())
+        val merged = shadowOf(manager).getNotification(REMINDER_ID)
+        assertEquals("🔥 Your 12 day streak ends in 2h", merged.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("+1 more reminder", merged.extras.getCharSequence(Notification.EXTRA_SUB_TEXT).toString())
+        assertTrue(isSilent(merged), "the second reminder doesn't alert")
+    }
+
+    @Test
+    fun `a reminder after a dismissed one waits for the window to close`() {
+        val manager = targetContext.getSystemService<NotificationManager>()!!
+        val account = replyAccount()
+        AnkiquestNotifier.onDeckCompletions(targetContext, account.notificationAccount, JSONArray().put(dailyReminder(1)), account.scope)
+        manager.cancelAll()
+
+        // Within the window the next reminder is held, and nothing is posted.
+        collectionTime.addM(10)
+        AnkiquestNotifier.onDeckCompletions(targetContext, account.notificationAccount, JSONArray().put(freezeRefill(2)), account.scope)
+        assertEquals(0, shadowOf(manager).size())
+        assertTrue(AnkiquestNotifier.remindersWaiting())
+        AnkiquestNotifier.onProfile(targetContext, noWarning(), ReminderDelivery.ALLOW)
+        assertEquals(0, shadowOf(manager).size(), "the window is still open")
+
+        // Quiet hours hold it past the window; then it alerts on its own.
+        collectionTime.addM(AnkiquestReminders.WINDOW_MS / MINUTE_MS)
+        AnkiquestNotifier.onProfile(targetContext, noWarning(), ReminderDelivery.HOLD)
+        assertEquals(0, shadowOf(manager).size())
+        AnkiquestNotifier.onProfile(targetContext, noWarning(), ReminderDelivery.ALLOW)
+        val posted = shadowOf(manager).getNotification(REMINDER_ID)
+        assertEquals("Earn another streak freeze", posted.extras.getString(Notification.EXTRA_TITLE))
+        assertNull(posted.extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
+        assertFalse(isSilent(posted))
+        assertFalse(AnkiquestNotifier.remindersWaiting())
+    }
+
+    @Test
+    fun `reminders that can't be posted wait until notifications are allowed`() {
+        val manager = targetContext.getSystemService<NotificationManager>()!!
+        val account = replyAccount()
+        shadowOf(manager).setNotificationsEnabled(false)
+        AnkiquestNotifier.onDeckCompletions(targetContext, account.notificationAccount, JSONArray().put(dailyReminder(1)), account.scope)
+        assertTrue(AnkiquestNotifier.remindersWaiting())
+
+        shadowOf(manager).setNotificationsEnabled(true)
+        AnkiquestNotifier.onProfile(targetContext, noWarning(), ReminderDelivery.ALLOW)
+        assertEquals("Time for a few reviews?", shadowOf(manager).getNotification(REMINDER_ID).extras.getString(Notification.EXTRA_TITLE))
+        assertFalse(AnkiquestNotifier.remindersWaiting())
+    }
+
+    /** A profile with no streak warning, which only lets waiting reminders out. */
+    private fun noWarning(): JSONObject = atRisk(dayEndsIn = 12 * HOUR_MS).put("streak_warning", JSONObject.NULL)
+
+    private fun isSilent(notification: Notification) =
+        NotificationCompat.getGroupAlertBehavior(notification) == NotificationCompat.GROUP_ALERT_SUMMARY
+
+    private fun dailyReminder(id: Long): JSONObject =
+        message(id, 30).put("kind", "reminder_daily").put("title", "Time for a few reviews?").put("body", DAILY_BODY)
+
+    private fun freezeRefill(id: Long): JSONObject =
+        message(id, 30)
+            .put("kind", "reminder_freeze_refill")
+            .put("title", "Earn another streak freeze")
+            .put("body", "Finish your 3 remaining daily quests to earn another freeze. You have 0 of 3 stored.")
+
     private companion object {
         const val HOUR_MS = 60 * 60 * 1000L
+        const val REMINDER_ID = 5_130_002
+        const val DAILY_BODY = "0 of 5 minutes today. A little more can start your next streak."
     }
 }
