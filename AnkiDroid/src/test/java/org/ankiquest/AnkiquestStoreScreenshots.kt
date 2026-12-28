@@ -3,10 +3,11 @@
 package org.ankiquest
 
 import android.app.Activity
-import android.appwidget.AppWidgetHostView
 import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.RemoteViews
@@ -97,8 +98,8 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
             drawnWith(AnkiquestCompanion.Choice.AKI) {
                 AnkiquestStreakWidget.views(targetContext, JSONArray().put(streakRow(23, minutes = 6)), SAMPLE)
             }
-        val screen = homeScreen(big to HUGE_DP, small to MEDIUM_DP)
-        check(screen.text(R.id.ankiquest_streak_number) == "72")
+        val (drawnBig) = homeScreen(big to HUGE_DP, small to MEDIUM_DP)
+        check(drawnBig.findViewById<TextView>(R.id.ankiquest_streak_number).text.toString() == "72")
         captureScreen("3_streak_widget")
     }
 
@@ -132,8 +133,8 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
                     )
                 clear to list
             }
-        val screen = homeScreen(streak to LARGE_DP, friends to FRIENDS_DP)
-        check(screen.findViewById<ListView>(R.id.ankiquest_widget_list).count == board.length())
+        val (_, drawnFriends) = homeScreen(streak to LARGE_DP, friends to FRIENDS_DP)
+        check(drawnFriends.findViewById<ListView>(R.id.ankiquest_widget_list).count == board.length())
         captureScreen("4_friends_widget")
     }
 
@@ -150,7 +151,7 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
      * [widgets] with their heights in dp on a dark wallpaper, as a launcher places them: as wide as
      * on the phone, stacked, or side by side in landscape.
      */
-    private fun homeScreen(vararg widgets: Pair<RemoteViews, Int>): LinearLayout {
+    private fun homeScreen(vararg widgets: Pair<RemoteViews, Int>): List<View> {
         val controller = Robolectric.buildActivity(Activity::class.java).create()
         saveControllerForCleanup(controller)
         val activity = controller.get()
@@ -168,7 +169,7 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
                 background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(WALLPAPER_TOP, WALLPAPER_BOTTOM))
             }
         widgets.forEachIndexed { i, (views, height) ->
-            val host = AppWidgetHostView(activity)
+            val host = FrameLayout(activity)
             host.addView(views.apply(activity, host))
             val params =
                 LinearLayout.LayoutParams(px(WIDGET_DP), px(height)).apply {
@@ -183,10 +184,8 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
         activity.setContentView(screen)
         controller.start().resume().visible()
         advanceRobolectricLooper()
-        return screen
+        return widgets.indices.map { (screen.getChildAt(it) as FrameLayout).getChildAt(0) }
     }
-
-    private fun LinearLayout.text(id: Int) = findViewById<TextView>(id).text.toString()
 
     /** A widget player's row: [streak] days, with [minutes] of today's ten studied. */
     private fun streakRow(
