@@ -226,7 +226,9 @@ jobs:
           jarsigner -verify -certs -verbose AnkiQuest.aab | grep "CN=AnkiQuest" > /dev/null
 
       # Each ABI APK adds its upstream ABI number times 10^8 to the universal version code
-      # (build.gradle.kts), so updates stay within one ABI and never downgrade.
+      # (build.gradle.kts), so updates stay within one ABI and never downgrade. The Play bundle
+      # adds 9 * 10^8, above every APK, so Play updates phones that installed one of them.
+      # aapt2 reads the bundle's manifest once it is the only entry of a zip.
       - name: Version code
         id: version
         env:
@@ -249,6 +251,15 @@ jobs:
               exit 1
             fi
           done
+          manifest=$(mktemp -d)
+          unzip -q -j -d "$manifest" AnkiQuest.aab base/manifest/AndroidManifest.xml
+          (cd "$manifest" && zip -q manifest.zip AndroidManifest.xml)
+          bundle_code=$("$aapt2" dump xmltree --file AndroidManifest.xml "$manifest/manifest.zip" \
+            | sed -n 's/.*:versionCode([^)]*)=\([0-9]*\).*/\1/p')
+          if [ "$bundle_code" != $((900000000 + version_code)) ]; then
+            echo "::error::AnkiQuest.aab has versionCode $bundle_code, expected 9 * 10^8 + $version_code"
+            exit 1
+          fi
           echo "code=$version_code" >> "$GITHUB_OUTPUT"
 
       # The download list for the release notes and nightly.json, most common first.

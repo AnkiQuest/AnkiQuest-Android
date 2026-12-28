@@ -485,7 +485,19 @@ useRulesHostLibrary()
 androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
     // We want the same version stream for all ABIs in debug but for release we can split them
     val versionCodes = mapOf("armeabi-v7a" to 1, "x86" to 2, "arm64-v8a" to 3, "x86_64" to 4)
+    // AnkiQuest: Google Play gets the play flavor as an app bundle. The bundle takes the version
+    // code of the variant's main output, which without a universal APK is the first ABI split,
+    // armeabi-v7a (1 * 10^8 + base). Play builds each device's APK from the bundle with that code.
+    // Every play output gets digit 9 instead, above the ABI digits 0 to 4 of the APKs on GitHub
+    // and F-Droid, so a phone that installed one of those gets the Play build as an update.
+    // The largest code, 9 * 10^8 + 99999999, stays under Play's maximum of 2100000000.
+    val playDigit = 9
     variant.outputs.forEach { output ->
+        if (variant.flavorName == "play") {
+            output.versionCode.set(playDigit * 100000000 + output.versionCode.get())
+            return@forEach
+        }
+
         // Universal APKs keep their base version code; return early
         val abi = output.filters.find { it.filterType == FilterType.ABI }?.identifier ?: return@forEach
 
