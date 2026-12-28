@@ -411,7 +411,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             dialog.findViewById<View>(R.id.ankiquest_donation_details)!!.performClick()
             val details = ShadowDialog.getLatestDialog() as AlertDialog
             assertNotSame(dialog, details)
-            assertEquals(AnkiquestDonation.disclosure(targetContext).toString(), details.text(R.id.ankiquest_donation_message))
+            assertEquals(AnkiquestDonation.disclosure(targetContext, null).toString(), details.text(R.id.ankiquest_donation_message))
             val message = assertNotNull(details.findViewById<TextView>(R.id.ankiquest_donation_message))
             assertTrue(message.movementMethod is LinkMovementMethod, "the link opens")
             val links = (message.text as Spanned).getSpans(0, Int.MAX_VALUE, URLSpan::class.java)
@@ -538,7 +538,7 @@ class AnkiquestDonationPromptTest : RobolectricTest() {
             assertEquals(targetContext.getString(R.string.aq_donation_short_server), question.text(R.id.ankiquest_donation_message))
             question.findViewById<View>(R.id.ankiquest_donation_details)!!.performClick()
             val details = ShadowDialog.getLatestDialog() as AlertDialog
-            assertEquals(AnkiquestDonation.disclosure(targetContext).toString(), details.text(R.id.ankiquest_donation_message))
+            assertEquals(AnkiquestDonation.disclosure(targetContext, null).toString(), details.text(R.id.ankiquest_donation_message))
             details.cancel()
             question.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             advanceRobolectricLooper()

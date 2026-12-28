@@ -392,6 +392,8 @@ android {
                         test.systemProperty("screenshot.accessibilityScan", project.hasProperty("accessibilityScan"))
                         // Screens for the README banner: see docs/graphics/banner.toml
                         test.systemProperty("screenshot.banner", project.hasProperty("readmeBanner"))
+                        // Store listing screenshots: see AnkiquestStoreScreenshots
+                        test.systemProperty("screenshot.store", project.hasProperty("storeListing"))
                     }
                     // Ensures that no EmptyApplication test relies on AnkiDroidApp
                     //  by only running EmptyApplication tests

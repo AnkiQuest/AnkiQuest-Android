@@ -60,6 +60,7 @@ import org.ankiquest.AnkiquestFriendsActivity
 import org.ankiquest.AnkiquestGalleryActivity
 import org.ankiquest.AnkiquestHomeActivity
 import org.ankiquest.AnkiquestProfileActivity
+import org.ankiquest.AnkiquestProviderReturnActivity
 import org.ankiquest.AnkiquestShare
 import org.ankiquest.AnkiquestShareActivity
 import org.ankiquest.AnkiquestWidgetConfig
@@ -156,6 +157,7 @@ object ActivityList {
             get(AnkiquestCountdownsActivity::class.java),
             get(AnkiquestEcosystemActivity::class.java),
             get(AnkiquestApkHandoffActivity::class.java),
+            get(AnkiquestProviderReturnActivity::class.java),
         )
 
     private fun intentForCardTemplateBrowserAppearanceEditor(): Intent {

@@ -22,6 +22,7 @@ import com.ichi2.widget.cardanalysis.CardAnalysisWidgetConfig
 import com.ichi2.widget.deckpicker.DeckPickerWidgetConfig
 import org.ankiquest.AnkiquestApkHandoffActivity
 import org.ankiquest.AnkiquestGalleryActivity
+import org.ankiquest.AnkiquestProviderReturnActivity
 import org.ankiquest.AnkiquestShareActivity
 import org.ankiquest.AnkiquestWidgetConfig
 import org.hamcrest.MatcherAssert.assertThat
@@ -164,6 +165,8 @@ class AllActivitiesRecreationTest : RobolectricTest() {
             listOf(
                 // Notification handoff is a no-display trampoline and always finishes in onCreate.
                 AnkiquestApkHandoffActivity::class.java,
+                // A provider sign-in return without a pending sign-in opens settings and finishes.
+                AnkiquestProviderReturnActivity::class.java,
                 AnkiquestShareActivity::class.java,
                 AnkiquestGalleryActivity::class.java,
                 AnkiquestWidgetConfig::class.java,

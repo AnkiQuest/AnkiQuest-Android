@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The store listing's screenshots (fastlane/metadata/android/en-US/images/), recorded by
+# AnkiquestStoreScreenshots in dark mode for phones, 7-inch and 10-inch tablets and foldables.
+#
+# Records them and uploads them as the `store-screenshots` artifact, one folder per screen, as
+# 24-bit PNGs. Fails when a recorded or committed screenshot has the wrong size or an alpha
+# channel, or when the recorded and committed files differ in name. To update the listing, copy
+# the artifact's phoneScreenshots/, sevenInchScreenshots/ and tenInchScreenshots/ into the folder
+# above. fastlane has no folder for foldables: upload foldable/ in the Play Console.
+name: ankiquest store screenshots
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/ankiquest_store_screenshots.yml'
+      - 'AnkiDroid/src/test/java/org/ankiquest/AnkiquestBannerScreenshots.kt'
+      - 'AnkiDroid/src/test/java/org/ankiquest/AnkiquestStoreScreenshots.kt'
+      - 'fastlane/metadata/android/en-US/images/phoneScreenshots/**'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_TOOL_OPTIONS: -Dkotlin.daemon.options=autoshutdownIdleSeconds=10
+  # Gradle retries HTTP 429 and 5xx, by default 3 tries 1s and 2s apart. Maven Central's rate
+  # limit lasts longer than that, so try 7 times with doubling waits from 2s (about 2 minutes).
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.tentatives=7 -Dorg.gradle.internal.repository.initial.backoff=2000
+  SCREENS: AnkiDroid/build/outputs/roborazzi/AnkiquestStoreScreenshots
+  LISTING: fastlane/metadata/android/en-US/images
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # Work around Ubuntu 26.04's RAM-backed /tmp until the image fix rolls out.
+      # https://github.com/actions/runner-images/pull/14814
+      - name: Keep /tmp on disk
+        run: |
+          if [ "$(findmnt -n -o FSTYPE --target /tmp)" = "tmpfs" ]; then
+            sudo systemctl mask tmp.mount
+            sudo umount -l /tmp
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The screens read AnkiQuest-Server master's API examples (docs/ankiquest-server-data.md).
+      - name: Install ankiquest-ci
+        working-directory: ${{ runner.temp }}
+        run: cargo install --locked --debug --git https://github.com/AnkiQuest/Infra --branch master --root . ankiquest-ci
+      - name: Fetch AnkiQuest-Server data
+        run: '"$RUNNER_TEMP/bin/ankiquest-ci" server-data'
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: "jetbrains"
+          java-version: "21"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+          gradle-version: wrapper
+
+      - name: Robolectric SDK cache
+        uses: ./.github/actions/robolectric-sdk-cache
+
+      - name: Download Robolectric and compile
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        with:
+          timeout_minutes: 15
+          retry_wait_seconds: 60
+          max_attempts: 3
+          command: ./gradlew robolectricSdkDownload compileScreenshotTests -Pscreenshot --daemon
+
+      - name: Record the screenshots
+        run: ./gradlew :AnkiDroid:recordRoborazziPlayDebug -Pscreenshot -PstoreListing -Ptheme=dark --tests '*AnkiquestStoreScreenshots*'
+
+      # One folder per screen, named as fastlane names it, with the form's prefix taken off.
+      - name: Sort by screen
+        # Also after a failed recording, to show what was drawn.
+        if: ${{ !cancelled() }}
+        run: |
+          if command -v magick > /dev/null; then magick=magick; else
+            command -v convert > /dev/null || { sudo apt-get update -q && sudo apt-get install -yq imagemagick; }
+            magick=$(command -v magick || command -v convert)
+          fi
+          mkdir -p "$RUNNER_TEMP/store"
+          for png in "$SCREENS"/*.png; do
+            name=$(basename "$png")
+            case "$name" in
+              sevenInch_*) folder=sevenInchScreenshots ;;
+              tenInch_*) folder=tenInchScreenshots ;;
+              fold*) folder=foldable ;;
+              *) folder=phoneScreenshots ;;
+            esac
+            if [ "$folder" != foldable ]; then name=${name#*Inch_}; fi
+            mkdir -p "$RUNNER_TEMP/store/$folder"
+            # Play takes 24-bit PNGs only, without an alpha channel.
+            "$magick" "$png" -background black -alpha remove -alpha off "PNG24:$RUNNER_TEMP/store/$folder/$name"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: store-screenshots
+          path: ${{ runner.temp }}/store
+          if-no-files-found: error
+
+      # Play takes 9:16 or 16:9 for phones and tablets and refuses a phone screenshot whose long
+      # side is more than twice its short side. Foldables: 1:1 and 4:3 inner, 10:16 outer screens.
+      - name: Check the sizes and names
+        run: |
+          status=0
+          size() {
+            case "$(basename "$1")" in
+              foldSquare_*) echo "1392 x 1392" ;;
+              foldWide_*) echo "1856 x 1392" ;;
+              foldOuter_*) echo "1200 x 1920" ;;
+              *) case "$(basename "$(dirname "$1")")" in
+                   sevenInchScreenshots) echo "1260 x 2240" ;;
+                   tenInchScreenshots) echo "2560 x 1440" ;;
+                   *) echo "1080 x 1920" ;;
+                 esac ;;
+            esac
+          }
+          for png in "$RUNNER_TEMP"/store/*/*.png "$LISTING"/{phone,sevenInch,tenInch}Screenshots/*.png; do
+            expected=$(size "$png")
+            if ! file "$png" | grep -q "PNG image data, $expected, 8-bit/color RGB,"; then
+              echo "::error file=$png::expected a $expected RGB PNG: $(file -b "$png")"
+              status=1
+            fi
+          done
+          for folder in phoneScreenshots sevenInchScreenshots tenInchScreenshots; do
+            if ! diff <(cd "$RUNNER_TEMP/store/$folder" && ls -1 *.png) <(cd "$LISTING/$folder" && ls -1 *.png); then
+              echo "::error::The recorded and committed $folder differ in name"
+              status=1
+            fi
+          done
+          exit "$status"

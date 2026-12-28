@@ -61,6 +61,9 @@
     <string name="ankiquest_sign_in_invalid">Verifica o nome de utilizador (3 a 32 minúsculas, números, - ou _) e usa uma palavra-passe com pelo menos 10 caracteres.</string>
     <string name="ankiquest_sign_in_connecting">A ligar…</string>
     <string name="ankiquest_sign_in_done">Sessão iniciada como %1$s.</string>
+    <string name="ankiquest_sign_in_with">Iniciar sessão com %1$s</string>
+    <string name="ankiquest_sign_in_browser">Termina o início de sessão no navegador.</string>
+    <string name="ankiquest_sign_in_provider_failed">Não foi possível iniciar sessão. Começa de novo na app.</string>
     <string name="ankiquest_check_running">A ligar ao servidor…</string>
     <string name="ankiquest_check_ok">Ligado como %1$s: nível %2$d, %3$d XP e %4$d revisões no servidor.</string>
     <string name="ankiquest_check_no_token">Sem token, as revisões são apenas pré-visualizadas e não são guardadas. Os servidores privados exigem o teu token de membro.</string>
