@@ -4,9 +4,9 @@ package org.ankiquest
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
+import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.preferences.AnkiquestSettingsFragment
 import com.ichi2.anki.preferences.PreferencesActivity
 import kotlinx.coroutines.CancellationException
@@ -49,7 +49,7 @@ class AnkiquestProviderReturnActivity : ComponentActivity() {
                         AnkiquestAccount.message(this@AnkiquestProviderReturnActivity, e, "")
                     }
                 }
-            Toast.makeText(this@AnkiquestProviderReturnActivity, text, Toast.LENGTH_LONG).show()
+            showThemedToast(this@AnkiquestProviderReturnActivity, text, shortLength = false)
             startActivity(
                 PreferencesActivity
                     .getIntent(this@AnkiquestProviderReturnActivity, AnkiquestSettingsFragment::class)
