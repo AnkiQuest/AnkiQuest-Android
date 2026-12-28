@@ -6,6 +6,8 @@ import android.app.Activity
 import android.appwidget.AppWidgetHostView
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.RemoteViews
@@ -65,9 +67,9 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
             drawnWith(AnkiquestCompanion.Choice.AKI) {
                 AnkiquestStreakWidget.views(targetContext, JSONArray().put(streakRow(23, minutes = 6)), SAMPLE)
             }
-        val screen = homeScreen(big to HUGE_DP, small to MEDIUM_DP)
-        check(screen.text(R.id.ankiquest_streak_number) == "72")
+        val (drawnBig) = homeScreen(big to HUGE_DP, small to MEDIUM_DP)
         captureScreen("3_streak_widget")
+        check(drawnBig.findViewById<TextView>(R.id.ankiquest_streak_number).text.toString() == "72")
     }
 
     /** Lucía's transparent streak widget with Ankilope above the Friends widget's week board. */
@@ -100,9 +102,11 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
                     )
                 clear to list
             }
-        val screen = homeScreen(streak to LARGE_DP, friends to FRIENDS_DP)
-        check(screen.findViewById<ListView>(R.id.ankiquest_widget_list).count == board.length())
+        val (_, drawnFriends) = homeScreen(streak to LARGE_DP, friends to FRIENDS_DP)
         captureScreen("4_friends_widget")
+        // Every player, and the line saying why others are missing, which the list keeps a slot for.
+        val rows = drawnFriends.findViewById<ListView>(R.id.ankiquest_widget_list).count
+        check(rows >= board.length()) { "$rows rows for ${board.length()} players" }
     }
 
     /** Draws [views] with [companion] as the player's companion. */
@@ -115,7 +119,7 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
     }
 
     /** [widgets] with their heights in dp, stacked on a dark wallpaper as a launcher places them. */
-    private fun homeScreen(vararg widgets: Pair<RemoteViews, Int>): LinearLayout {
+    private fun homeScreen(vararg widgets: Pair<RemoteViews, Int>): List<View> {
         val controller = Robolectric.buildActivity(Activity::class.java).create()
         saveControllerForCleanup(controller)
         val activity = controller.get()
@@ -132,8 +136,9 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
                 background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(WALLPAPER_TOP, WALLPAPER_BOTTOM))
             }
         widgets.forEachIndexed { i, (views, height) ->
-            val host = AppWidgetHostView(activity)
-            host.addView(views.apply(activity, host))
+            // A launcher's host view as parent, so the Friends widget's list gets its rows.
+            val host = FrameLayout(activity)
+            host.addView(views.apply(activity, AppWidgetHostView(activity)))
             val params =
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(height)).apply {
                     marginStart = px(SIDE_DP)
@@ -147,10 +152,8 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
         activity.setContentView(screen)
         controller.start().resume().visible()
         advanceRobolectricLooper()
-        return screen
+        return widgets.indices.map { (screen.getChildAt(it) as FrameLayout).getChildAt(0) }
     }
-
-    private fun LinearLayout.text(id: Int) = findViewById<TextView>(id).text.toString()
 
     /** A widget player's row: [streak] days, with [minutes] of today's ten studied. */
     private fun streakRow(
