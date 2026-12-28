@@ -21,6 +21,7 @@ import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -114,6 +115,26 @@ class AnkiquestProviderSignInTest {
         }
         assertTrue(traded.isEmpty())
         assertFailsWith<AnkiquestProviderSignIn.Refused> { runBlocking { AnkiquestProviderSignIn.finish("c", "s") } }
+    }
+
+    @Test
+    fun `an address with another state, which any link can open, leaves the sign-in waiting`() {
+        val state = AnkiquestProviderSignIn.start(base, "github", redirect).toHttpUrl().queryParameter("state")
+        assertFailsWith<AnkiquestProviderSignIn.Refused> {
+            runBlocking { AnkiquestProviderSignIn.finish("forged", "someone-else") }
+        }
+
+        val signed = runBlocking { AnkiquestProviderSignIn.finish("one-time", state) }
+
+        assertEquals("device-token", signed.token)
+        assertEquals(listOf("one-time"), traded.map { it.getString("code") })
+    }
+
+    @Test
+    fun `only the released and debug builds sign in with a provider`() {
+        assertTrue(AnkiquestProviderSignIn.supported("org.ankiquest.ankidroid"))
+        assertTrue(AnkiquestProviderSignIn.supported("org.ankiquest.ankidroid.debug"))
+        assertFalse(AnkiquestProviderSignIn.supported("org.ankiquest.ankidroid.custom"))
     }
 
     private companion object {

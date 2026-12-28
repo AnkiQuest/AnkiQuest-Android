@@ -56,6 +56,15 @@ object AnkiquestProviderSignIn {
     /** The browser came back without a code, with another sign-in's state, or too late. */
     class Refused : IOException("The provider sign-in did not finish")
 
+    /**
+     * The application ids the server sends the browser back to: the release and debug builds.
+     * Builds with another id, such as a custom suffix, have no provider sign-in.
+     */
+    private val APPLICATION_IDS = setOf("org.ankiquest.ankidroid", "org.ankiquest.ankidroid.debug")
+
+    /** Whether the build with [applicationId] can sign in with a provider. */
+    fun supported(applicationId: String): Boolean = applicationId in APPLICATION_IDS
+
     /** The address the browser comes back to: this app's own scheme, one per application id. */
     fun redirect(applicationId: String): String = "$applicationId:$REDIRECT_PATH"
 
@@ -131,9 +140,11 @@ object AnkiquestProviderSignIn {
 
     /**
      * The browser came back with [code] and [state]: trades the code for a device token. The
-     * pending sign-in is used up either way.
+     * pending sign-in is used up once the state is its own, or once it is too old; an address
+     * with another state, which any link or app can open, leaves it waiting.
      *
-     * @throws Refused when nothing is pending, the state is another sign-in's, or it is too old
+     * @throws Refused when nothing is pending, the state is another sign-in's, it is too old, or
+     * the code is missing
      * @throws AnkiquestHttpException when the server refuses the code
      */
     suspend fun finish(
@@ -141,9 +152,15 @@ object AnkiquestProviderSignIn {
         state: String?,
     ): AnkiquestAccount.Signed =
         withContext(Dispatchers.IO) {
-            val pending = take() ?: throw Refused()
+            val pending = peek() ?: throw Refused()
             val age = TimeManager.time.intTimeMS() - pending.startedAt
-            if (code.isNullOrEmpty() || state != pending.state || age !in 0..PENDING_MS) throw Refused()
+            if (age !in 0..PENDING_MS) {
+                forget()
+                throw Refused()
+            }
+            if (state != pending.state) throw Refused()
+            forget()
+            if (code.isNullOrEmpty()) throw Refused()
             if (AnkiquestHosts.insecure(pending.server)) throw AnkiquestAccount.InsecureServer()
             val body =
                 JSONObject()
@@ -176,12 +193,15 @@ object AnkiquestProviderSignIn {
         }
     }
 
-    /** The pending sign-in, forgotten as it is read so a code is tried once. */
+    /** The pending sign-in, forgotten as it is read. */
     @VisibleForTesting
-    fun take(): Pending? {
-        val prefs = AnkiquestStore.preferences()
-        val saved = prefs.getString(PREF_PENDING, null) ?: return null
-        prefs.edit { remove(PREF_PENDING) }
+    fun take(): Pending? = peek().also { forget() }
+
+    private fun forget() = AnkiquestStore.preferences().edit { remove(PREF_PENDING) }
+
+    /** The pending sign-in, left in place. */
+    private fun peek(): Pending? {
+        val saved = AnkiquestStore.preferences().getString(PREF_PENDING, null) ?: return null
         return try {
             val value = JSONObject(saved)
             Pending(
