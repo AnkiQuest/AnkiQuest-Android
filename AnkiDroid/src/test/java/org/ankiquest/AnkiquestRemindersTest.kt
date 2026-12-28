@@ -117,7 +117,12 @@ class AnkiquestRemindersTest {
         kind: String,
     ): Reminder =
         AnkiquestReminders.fromNotice(
-            JSONObject().put("id", id).put("kind", kind).put("title", kind).put("body", "").put("created_at", NOW / 1000),
+            JSONObject()
+                .put("id", id)
+                .put("kind", kind)
+                .put("title", kind)
+                .put("body", "")
+                .put("created_at", NOW / 1000),
             ACCOUNT,
             NOW,
         )
