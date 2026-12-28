@@ -62,6 +62,8 @@ class ActivitySavedStateTest(
                 .filterNot { it.activity == InstantNoteEditorActivity::class.java }
                 // Finishes on the way up without an account, see AllActivitiesRecreationTest.finishesDuringStartup.
                 .filterNot { it.activity == AnkiquestShareActivity::class.java || it.activity == AnkiquestGalleryActivity::class.java }
+                // Has no screen: it finishes once the browser's answer is handled.
+                .filterNot { it.activity == AnkiquestProviderReturnActivity::class.java }
                 .map { arrayOf(it.simpleName, it) }
     }
 }

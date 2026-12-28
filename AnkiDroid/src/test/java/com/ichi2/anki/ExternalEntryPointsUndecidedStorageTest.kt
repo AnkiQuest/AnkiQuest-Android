@@ -92,6 +92,9 @@ class ExternalEntryPointsUndecidedStorageTest : RobolectricTest() {
                 } else {
                     TODO("VERSION.SDK_INT < Q")
                 }
+            // the browser returns from a provider sign-in; with nothing pending it is refused
+            "org.ankiquest.AnkiquestProviderReturnActivity" ->
+                Intent(Intent.ACTION_VIEW, "org.ankiquest.ankidroid.debug:/oauth?code=c&state=s".toUri())
             // the widget host configures a newly added widget
             "com.ichi2.widget.deckpicker.DeckPickerWidgetConfig",
             "com.ichi2.widget.cardanalysis.CardAnalysisWidgetConfig",
