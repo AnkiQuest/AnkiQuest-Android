@@ -134,7 +134,9 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
                 clear to list
             }
         val (_, drawnFriends) = homeScreen(streak to LARGE_DP, friends to FRIENDS_DP)
-        check(drawnFriends.findViewById<ListView>(R.id.ankiquest_widget_list).count == board.length())
+        // Every player, and the line saying why others are missing, which the list keeps a slot for.
+        val rows = drawnFriends.findViewById<ListView>(R.id.ankiquest_widget_list).count
+        check(rows >= board.length()) { "$rows rows for ${board.length()} players" }
         captureScreen("4_friends_widget")
     }
 

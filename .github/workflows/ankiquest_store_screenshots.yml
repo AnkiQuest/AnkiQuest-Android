@@ -87,6 +87,8 @@ jobs:
 
       # One folder per screen, named as fastlane names it, with the form's prefix taken off.
       - name: Sort by screen
+        # Also after a failed recording, to show what was drawn.
+        if: ${{ !cancelled() }}
         run: |
           mkdir -p "$RUNNER_TEMP/store"
           for png in "$SCREENS"/*.png; do
@@ -103,6 +105,7 @@ jobs:
           done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: store-screenshots
           path: ${{ runner.temp }}/store
