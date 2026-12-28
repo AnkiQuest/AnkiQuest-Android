@@ -4,6 +4,7 @@ package org.ankiquest
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -91,7 +92,9 @@ object AnkiquestNotifier {
     @VisibleForTesting
     const val PREF_STREAK_DAY = "ankiquestStreakNotifiedDay"
     private const val RANK_ID = 5_130_001
-    private const val STREAK_ID = 5_130_002
+
+    /** The one notification all study reminders share ([AnkiquestReminders]). */
+    private const val REMINDER_ID = 5_130_002
 
     /**
      * Posts new inbox messages for [account]. Only the first contact discards an old backlog; unseen
@@ -125,6 +128,7 @@ object AnkiquestNotifier {
         // The server leaves out unlocks of companions missing from the art header. Once an update adds
         // their art, those come back with ids below the cursor: consider them once.
         val revealed = revealed(prefs.getString(artKey, null), drawn)
+        val reminders = mutableListOf<AnkiquestReminders.Reminder>()
         var queued = false
         var stopped = false
         for (entry in entries) {
@@ -160,6 +164,17 @@ object AnkiquestNotifier {
                 prefs.edit { putLong(key, previous) }
                 continue
             }
+            val kind = entry.optString("kind", "completion")
+
+            // Reminders go out after the loop, so those of one poll become one notification.
+            if (AnkiquestReminders.isReminder(kind)) {
+                if (fresh) {
+                    reminders += AnkiquestReminders.fromNotice(entry, account, TimeManager.time.intTimeMS())
+                }
+                previous = maxOf(previous, id)
+                prefs.edit { putLong(key, previous) }
+                continue
+            }
             val tag = 5_140_000 + (id % 1_000_000).toInt()
             val title = entry.getString("title")
             val body = entry.getString("body")
@@ -168,7 +183,6 @@ object AnkiquestNotifier {
                     language.getString(R.string.ankiquest_reply_context, body, original)
                 } ?: body
             val answerable = entry.optString("sender").isNotEmpty() && !entry.optBoolean("replied")
-            val kind = entry.optString("kind", "completion")
             val win = entry.optLong("win").takeIf { it > 0 }
             val friendsWin = kind == "share" && win != null
             val cheerable = friendsWin && !entry.optBoolean("reacted")
@@ -201,24 +215,8 @@ object AnkiquestNotifier {
                             reply = answerable,
                             sender = entry.optString("sender"),
                         )
-                    } else if (AnkiquestShare.shareable(kind)) {
-                        val (shareTitle, shareBody) = shareText(entry)
-                        listOfNotNull(
-                            AnkiquestShare.action(
-                                context,
-                                tag,
-                                shareTitle,
-                                shareBody,
-                                win,
-                                id,
-                                null,
-                                scope,
-                                if (entry.isNull("topic")) null else entry.optString("topic"),
-                                kind,
-                            ),
-                        )
                     } else {
-                        emptyList()
+                        shareActions(context, tag, entry, scope)
                     },
                     kind == "nudge",
                     picture = picture,
@@ -231,6 +229,11 @@ object AnkiquestNotifier {
             if (fresh) AnkiquestMoments.fromNotice(entry)?.let { AnkiquestMoments.markShown(prefs, account, listOf(it.key)) }
             previous = maxOf(previous, id)
             prefs.edit { putLong(key, previous) }
+        }
+
+        // A sign-out during the loop leaves the reminders unsent: they belong to the old account.
+        if (reminders.isNotEmpty() && (scope == null || HomeAccount.current()?.scope == scope)) {
+            remind(context, reminders)
         }
 
         // Rows left for later may still hold revealed unlocks, so keep the old art until all were seen.
@@ -270,6 +273,34 @@ object AnkiquestNotifier {
         }
         val moment = AnkiquestMoments.fromNotice(entry) ?: return false
         return AnkiquestMoments.companion(moment) in companions
+    }
+
+    /** The Share button for [entry] when its kind can be shared, posted as notification [tag]. */
+    private fun shareActions(
+        context: Context,
+        tag: Int,
+        entry: JSONObject,
+        scope: String?,
+    ): List<NotificationCompat.Action> {
+        val kind = entry.optString("kind", "completion")
+        if (!AnkiquestShare.shareable(kind)) {
+            return emptyList()
+        }
+        val (shareTitle, shareBody) = shareText(entry)
+        return listOfNotNull(
+            AnkiquestShare.action(
+                context,
+                tag,
+                shareTitle,
+                shareBody,
+                entry.optLong("win").takeIf { it > 0 },
+                entry.getLong("id"),
+                null,
+                scope,
+                if (entry.isNull("topic")) null else entry.optString("topic"),
+                kind,
+            ),
+        )
     }
 
     /** Reserve the daily moment through delivery so a local crossing cannot also queue it. */
@@ -383,31 +414,112 @@ object AnkiquestNotifier {
         return if (now >= 0 && before > now) now + 1 else null
     }
 
-    /** Posts the server's streak warning once per study day, within the chosen hours before it ends. */
+    /**
+     * Posts the server's streak warning once per study day, within the chosen hours before it ends,
+     * and the reminders that waited for their window to close.
+     */
     fun onProfile(
         context: Context,
         profile: JSONObject,
-        streakDelivery: StreakDelivery,
+        delivery: ReminderDelivery,
     ) {
         val prefs = AnkiquestStore.preferences()
         AnkiquestDailyGoal.remember(profile, prefs)
         AnkiquestIcon.update(context, profile, TimeManager.time.intTimeMS(), prefs)
-        if (streakDelivery == StreakDelivery.HOLD) {
+        if (delivery == ReminderDelivery.HOLD) {
             return
         }
+
+        // The warning is due within the chosen hours before the day ends, once per study day.
+        val account = HomeAccount.current(prefs)
         val hours = prefs.getString(PREF_STREAK_HOURS, DEFAULT_STREAK_HOURS)?.toIntOrNull() ?: 0
         val warning = profile.optJSONObject("streak_warning")
-        if (hours <= 0 || warning == null) return
         val dayEndsAt = profile.optLong("day_ends_at")
         val remaining = dayEndsAt - TimeManager.time.intTimeMS()
-        if (remaining <= 0 || remaining > hours * HOUR_MS) return
-        val dayKey = scopedKey(PREF_STREAK_DAY, HomeAccount.current(prefs)?.scope)
-        if (prefs.getLong(dayKey, Long.MIN_VALUE) == dayEndsAt) return
-        val open = AnkiquestHost.current.intent(context, AnkiquestScreen.Today()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (notify(context, STREAK_ID, warning.getString("title"), warning.getString("body"), open) != Delivery.DISABLED) {
+        val dayKey = scopedKey(PREF_STREAK_DAY, account?.scope)
+        val streak =
+            warning
+                ?.takeIf { hours > 0 && remaining > 0 && remaining <= hours * HOUR_MS }
+                ?.takeIf { prefs.getLong(dayKey, Long.MIN_VALUE) != dayEndsAt }
+                ?.let { AnkiquestReminders.streak(it, dayEndsAt, account?.notificationAccount.orEmpty()) }
+        if (remind(context, listOfNotNull(streak)) != Delivery.DISABLED && streak != null) {
             prefs.edit { putLong(dayKey, dayEndsAt) }
         }
     }
+
+    /** Whether reminders wait for their window to close or for alerts to be allowed. */
+    fun remindersWaiting(prefs: SharedPreferences = AnkiquestStore.preferences()): Boolean =
+        AnkiquestReminders.load(prefs, HomeAccount.current(prefs)?.scope).held.isNotEmpty()
+
+    /**
+     * Offers the [incoming] reminders together with those waiting: one alert per window, the rest
+     * merged into it or held ([AnkiquestReminders.plan]). Reminders that can't reach the player keep
+     * waiting until they go out of date.
+     */
+    private fun remind(
+        context: Context,
+        incoming: List<AnkiquestReminders.Reminder>,
+    ): Delivery {
+        val prefs = AnkiquestStore.preferences()
+        val scope = HomeAccount.current(prefs)?.scope
+        val state = AnkiquestReminders.load(prefs, scope)
+        val plan = AnkiquestReminders.plan(state, incoming, TimeManager.time.intTimeMS(), showing(context, REMINDER_ID))
+        val delivery =
+            when (val step = plan.step) {
+                AnkiquestReminders.Step.None -> Delivery.HELD
+                is AnkiquestReminders.Step.Alert -> postReminders(context, step.reminders, Alert.SOUND)
+                is AnkiquestReminders.Step.Merge -> postReminders(context, step.reminders, Alert.SILENT)
+            }
+        val next = if (delivery == Delivery.DISABLED) AnkiquestReminders.hold(state, incoming) else plan.state
+        if (next !== state) {
+            AnkiquestReminders.save(prefs, scope, next)
+        }
+        return delivery
+    }
+
+    /** Whether to sound a reminder notification or only update it. */
+    private enum class Alert { SOUND, SILENT }
+
+    /**
+     * One notification for [reminders], most important first. Its title, text, picture and tap are
+     * the first one's. With more, the header counts them and the expanded text names each.
+     */
+    private fun postReminders(
+        context: Context,
+        reminders: List<AnkiquestReminders.Reminder>,
+        alert: Alert,
+    ): Delivery {
+        val top = reminders.first()
+        val rest = reminders.drop(1)
+        val more =
+            rest.takeIf { it.isNotEmpty() }?.let {
+                AnkiquestLanguage.context(context).resources.getQuantityString(R.plurals.aq_reminders_more, it.size, it.size)
+            }
+        val expanded = (listOf(top.body) + rest.map { it.title }).joinToString("\n")
+        val topic = if (top.entry.isNull("topic")) null else top.entry.optString("topic").ifEmpty { null }
+        return notify(
+            context,
+            REMINDER_ID,
+            top.title,
+            top.body,
+            notificationIntent(context, top.entry, top.account),
+            if (top.entry.has("id")) shareActions(context, REMINDER_ID, top.entry, null) else emptyList(),
+            silent = alert == Alert.SILENT,
+            art = AnkiquestArt.forNotice(top.kind, topic),
+            expanded = expanded,
+            subText = more,
+        )
+    }
+
+    /** Whether notification [id] is still in the shade. */
+    private fun showing(
+        context: Context,
+        id: Int,
+    ): Boolean =
+        context
+            .getSystemService(NotificationManager::class.java)
+            ?.activeNotifications
+            ?.any { it.id == id } == true
 
     /** Replaces the answered notification with what was said, so the reply is visibly gone. */
     fun onReplySent(
@@ -615,13 +727,17 @@ object AnkiquestNotifier {
         POSTED,
         CHANNEL_BLOCKED,
         DISABLED,
+
+        /** A reminder waits for the reminder window to close ([AnkiquestReminders]). */
+        HELD,
     }
 
     /**
      * Before channels, Android reads alert behaviour from the notification itself; the phone's ringer
      * and Do Not Disturb still apply. A permission revoked after the check reports [Delivery.DISABLED],
      * which keeps the inbox pending. A [picture], such as a friend's win card, is shown expanded with
-     * the text beneath it.
+     * the text beneath it. Otherwise the expanded notification shows [expanded]; [subText] goes in
+     * the header.
      */
     @SuppressLint("MissingPermission")
     private fun notify(
@@ -635,6 +751,8 @@ object AnkiquestNotifier {
         silent: Boolean = false,
         picture: Bitmap? = null,
         art: AnkiquestPose = AnkiquestPose.FACE,
+        expanded: String = body,
+        subText: String? = null,
     ): Delivery {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -649,7 +767,7 @@ object AnkiquestNotifier {
         }
         val style =
             picture?.let { NotificationCompat.BigPictureStyle().bigPicture(it).setSummaryText(body) }
-                ?: NotificationCompat.BigTextStyle().bigText(body)
+                ?: NotificationCompat.BigTextStyle().bigText(expanded)
         val notification =
             NotificationCompat
                 .Builder(context, channel)
@@ -657,6 +775,7 @@ object AnkiquestNotifier {
                 .setLargeIcon(AnkiquestAki.notificationIcon(context, art))
                 .setContentTitle(title)
                 .setContentText(body)
+                .setSubText(subText)
                 .setStyle(style)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -681,5 +800,5 @@ object AnkiquestNotifier {
     }
 }
 
-/** Whether a profile may post the streak warning now, or must hold it, as during quiet hours. */
-enum class StreakDelivery { ALLOW, HOLD }
+/** Whether a profile may post reminders now, or must hold them, as during quiet hours. */
+enum class ReminderDelivery { ALLOW, HOLD }
