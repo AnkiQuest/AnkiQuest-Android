@@ -3,6 +3,7 @@
 package org.ankiquest
 
 import android.app.Activity
+import android.appwidget.AppWidgetHostView
 import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -83,6 +84,14 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
     }
 
     override fun capture(scene: Scene) = captureScreen(scene.store)
+
+    override val selectsDeck = true
+
+    // Once Today scrolls, it scrolls past the companion and streak line, which would show cut off.
+    override fun todayScroll(
+        needed: Int,
+        header: Int,
+    ) = if (needed > 0) maxOf(needed, header) else 0
 
     /** A big streak with Anki-tan above a smaller one with Aki, still short of today's minutes. */
     @Test
@@ -171,8 +180,9 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
                 background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(WALLPAPER_TOP, WALLPAPER_BOTTOM))
             }
         widgets.forEachIndexed { i, (views, height) ->
+            // A launcher's host view as parent, so the Friends widget's list gets its rows.
             val host = FrameLayout(activity)
-            host.addView(views.apply(activity, host))
+            host.addView(views.apply(activity, AppWidgetHostView(activity)))
             val params =
                 LinearLayout.LayoutParams(px(WIDGET_DP), px(height)).apply {
                     if (i > 0 && landscape) {

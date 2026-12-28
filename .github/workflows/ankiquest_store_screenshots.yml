@@ -2,11 +2,11 @@
 # The store listing's screenshots (fastlane/metadata/android/en-US/images/), recorded by
 # AnkiquestStoreScreenshots in dark mode for phones, 7-inch and 10-inch tablets and foldables.
 #
-# Records them and uploads them as the `store-screenshots` artifact, one folder per screen. Fails
-# when a recorded or committed screenshot has the wrong size, or when the recorded and committed
-# files differ in name. To update the listing, copy the artifact's phoneScreenshots/,
-# sevenInchScreenshots/ and tenInchScreenshots/ into the folder above. fastlane has no folder
-# for foldables: upload foldable/ in the Play Console.
+# Records them and uploads them as the `store-screenshots` artifact, one folder per screen, as
+# 24-bit PNGs. Fails when a recorded or committed screenshot has the wrong size or an alpha
+# channel, or when the recorded and committed files differ in name. To update the listing, copy
+# the artifact's phoneScreenshots/, sevenInchScreenshots/ and tenInchScreenshots/ into the folder
+# above. fastlane has no folder for foldables: upload foldable/ in the Play Console.
 name: ankiquest store screenshots
 
 on:
@@ -90,6 +90,10 @@ jobs:
         # Also after a failed recording, to show what was drawn.
         if: ${{ !cancelled() }}
         run: |
+          if command -v magick > /dev/null; then magick=magick; else
+            command -v convert > /dev/null || { sudo apt-get update -q && sudo apt-get install -yq imagemagick; }
+            magick=$(command -v magick || command -v convert)
+          fi
           mkdir -p "$RUNNER_TEMP/store"
           for png in "$SCREENS"/*.png; do
             name=$(basename "$png")
@@ -101,7 +105,8 @@ jobs:
             esac
             if [ "$folder" != foldable ]; then name=${name#*Inch_}; fi
             mkdir -p "$RUNNER_TEMP/store/$folder"
-            cp "$png" "$RUNNER_TEMP/store/$folder/$name"
+            # Play takes 24-bit PNGs only, without an alpha channel.
+            "$magick" "$png" -background black -alpha remove -alpha off "PNG24:$RUNNER_TEMP/store/$folder/$name"
           done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -130,8 +135,8 @@ jobs:
           }
           for png in "$RUNNER_TEMP"/store/*/*.png "$LISTING"/{phone,sevenInch,tenInch}Screenshots/*.png; do
             expected=$(size "$png")
-            if ! file "$png" | grep -q "PNG image data, $expected,"; then
-              echo "::error file=$png::expected a $expected PNG: $(file -b "$png")"
+            if ! file "$png" | grep -q "PNG image data, $expected, 8-bit/color RGB,"; then
+              echo "::error file=$png::expected a $expected RGB PNG: $(file -b "$png")"
               status=1
             fi
           done
