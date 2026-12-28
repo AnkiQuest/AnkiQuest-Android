@@ -70,6 +70,9 @@
     <string name="ankiquest_sign_in_invalid">Check the username (3 to 32 lowercase letters, numbers, - or _) and use a password of at least 10 characters.</string>
     <string name="ankiquest_sign_in_connecting">Connecting…</string>
     <string name="ankiquest_sign_in_done">Signed in as %1$s.</string>
+    <string name="ankiquest_sign_in_with" maxLength="41">Sign in with %1$s</string>
+    <string name="ankiquest_sign_in_browser">Finish signing in in your browser.</string>
+    <string name="ankiquest_sign_in_provider_failed">Sign-in failed. Start it again in the app.</string>
     <string name="ankiquest_check_running">Contacting the server…</string>
     <string name="ankiquest_check_ok">Connected as %1$s: level %2$d, %3$d XP, %4$d reviews on the server.</string>
     <string name="ankiquest_check_no_token">No token is set, so reviews are only previewed and not stored. Private servers require your member token.</string>

@@ -42,6 +42,8 @@ class ExternalEntryPointsTest : RobolectricTest() {
                 EntryPoint.Activity("com.ichi2.anki.instantnoteeditor.InstantNoteEditorActivity"),
                 EntryPoint.Activity("com.ichi2.anki.ui.windows.managespace.ManageSpaceActivity"),
                 EntryPoint.Activity("com.ichi2.anki.ui.windows.permissions.AllPermissionsExplanationActivity"),
+                // the browser coming back from a Google, GitHub or GitLab sign-in
+                EntryPoint.Activity("org.ankiquest.AnkiquestProviderReturnActivity"),
                 EntryPoint.WidgetConfig("com.ichi2.widget.deckpicker.DeckPickerWidgetConfig"),
                 EntryPoint.WidgetConfig("com.ichi2.widget.cardanalysis.CardAnalysisWidgetConfig"),
                 EntryPoint.WidgetConfig("org.ankiquest.AnkiquestWidgetConfig"),

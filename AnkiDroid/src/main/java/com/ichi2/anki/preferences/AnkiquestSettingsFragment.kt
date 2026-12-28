@@ -27,6 +27,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
+import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
@@ -35,6 +36,7 @@ import androidx.preference.PreferenceCategory
 import androidx.preference.SwitchPreferenceCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
 import com.ichi2.anki.AnkiActivity
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CommonString
@@ -49,7 +51,9 @@ import com.ichi2.utils.Permissions.openAppSettingsScreen
 import com.ichi2.utils.openInputStreamSafe
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -80,6 +84,7 @@ import org.ankiquest.AnkiquestDonationRule
 import org.ankiquest.AnkiquestDonationRule.Recipient
 import org.ankiquest.AnkiquestEcosystemActivity
 import org.ankiquest.AnkiquestEndedSession
+import org.ankiquest.AnkiquestHosts
 import org.ankiquest.AnkiquestIcon
 import org.ankiquest.AnkiquestNotificationHealth
 import org.ankiquest.AnkiquestNotifier
@@ -88,6 +93,7 @@ import org.ankiquest.AnkiquestOptimizeRule
 import org.ankiquest.AnkiquestPoll
 import org.ankiquest.AnkiquestPreferences
 import org.ankiquest.AnkiquestProfileChoice
+import org.ankiquest.AnkiquestProviderSignIn
 import org.ankiquest.AnkiquestRwkv
 import org.ankiquest.AnkiquestSettingsSync
 import org.ankiquest.AnkiquestSharing
@@ -427,6 +433,64 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         }
 
         submit.setOnClickListener { submitForm() }
+        bindProviders(view.findViewById(R.id.ankiquest_sign_in_providers), server, dialog)
+    }
+
+    /**
+     * Shows a button per provider the server in [server] signs the app in with, and opens the
+     * sign-in in the browser from it. The answer comes back to AnkiquestProviderReturnActivity.
+     */
+    private fun bindProviders(
+        buttons: LinearLayout,
+        server: EditText,
+        dialog: AlertDialog,
+    ) {
+        var loading: Job? = null
+
+        fun show(
+            address: String,
+            offered: List<String>,
+        ) {
+            buttons.removeAllViews()
+            for (key in offered) {
+                buttons.addView(
+                    MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                        text = getString(R.string.ankiquest_sign_in_with, AnkiquestProviderSignIn.NAMES.getValue(key))
+                        tag = key
+                        setOnClickListener {
+                            val redirect = AnkiquestProviderSignIn.redirect(requireContext().packageName)
+                            val url = AnkiquestProviderSignIn.start(address, key, redirect)
+                            dialog.dismiss()
+                            (requireActivity() as? AnkiActivity)?.openUrl(url.toUri()) ?: openUrl(url.toUri())
+                            showSnackbar(R.string.ankiquest_sign_in_browser)
+                        }
+                    },
+                )
+            }
+            buttons.isVisible = offered.isNotEmpty()
+        }
+
+        // Asked again once the address has stopped changing for a moment.
+        fun load() {
+            loading?.cancel()
+            buttons.isVisible = false
+            val address =
+                server.text
+                    .toString()
+                    .trim()
+                    .trimEnd('/')
+            val supported = AnkiquestProviderSignIn.supported(requireContext().packageName)
+            if (!supported || address.isEmpty() || AnkiquestHosts.insecure(address)) return
+            loading =
+                lifecycleScope.launch {
+                    delay(PROVIDER_LOOKUP_DELAY_MS)
+                    val offered = AnkiquestProviderSignIn.providers(address)
+                    if (isAdded && dialog.isShowing) show(address, offered)
+                }
+        }
+        server.doAfterTextChanged { load() }
+        dialog.setOnDismissListener { loading?.cancel() }
+        load()
     }
 
     private fun askProfileRetry(account: HomeAccount) {
@@ -1660,6 +1724,9 @@ class AnkiquestSettingsFragment : SettingsFragment() {
 
     companion object {
         private const val EXTRA_SIGN_IN = "ankiquest.sign_in"
+
+        /** How long the server address must stay the same before its providers are asked for. */
+        private const val PROVIDER_LOOKUP_DELAY_MS = 500L
 
         private val DONATION_SWITCHES =
             mapOf(
