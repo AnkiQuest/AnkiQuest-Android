@@ -89,19 +89,25 @@ class PreferencesNavigationTest {
         closeGetStartedScreenIfExists()
         openSettings()
         onView(withId(com.bytehamster.lib.preferencesearch.R.id.search)).perform(click())
-        onView(allOf(withId(com.bytehamster.lib.preferencesearch.R.id.search), hasFocus())).perform(typeText("Card"), closeSoftKeyboard())
+        val search = onView(allOf(withId(com.bytehamster.lib.preferencesearch.R.id.search), hasFocus()))
+        search.perform(typeText("Card")).check(matches(withText("Card")))
         val results = onView(withId(com.bytehamster.lib.preferencesearch.R.id.list))
-        // Search can finish after the keyboard closes on a tablet.
-        waitUntil(message = { "Card search did not display any settings" }) {
+        // Distinguish an empty search from results lost when the tablet keyboard closes.
+        var state = "waiting for the search list"
+        waitUntil(message = { "Card search did not display any settings ($state)" }) {
             var ready = false
             results.check { view, missing ->
                 if (missing != null) {
                     throw missing
                 }
-                ready = view is RecyclerView && isDisplayed().matches(view) && view.childCount > 0
+                check(view is RecyclerView)
+                state = "visibility=${view.visibility}, rows=${view.adapter?.itemCount}, children=${view.childCount}"
+                ready = isDisplayed().matches(view) && view.childCount > 0
             }
             ready
         }
+        search.perform(closeSoftKeyboard())
+        results.check(matches(isDisplayed()))
         results.perform(actionOnItem<RecyclerView.ViewHolder>(hasDescendant(withText(CommonString.card_zoom)), click()))
         onView(withId(R.id.settings_container)).check(matches(isDisplayed()))
         onView(withText(CommonString.notification_pref)).perform(click())
