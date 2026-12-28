@@ -3,6 +3,7 @@
 
 import com.android.build.api.variant.FilterConfiguration.FilterType
 import com.ichi2.anki.gradle.AnkiquestBrandingTask
+import com.ichi2.anki.gradle.AnkiquestLocales
 import com.ichi2.anki.gradle.UpstreamCommit
 import com.ichi2.anki.gradle.VersionCodeTasks
 import com.ichi2.anki.gradle.WriteReleaseMetadata
@@ -467,6 +468,14 @@ val ankiquestBranding =
     }
 androidComponents.onVariants { variant ->
     variant.sources.res?.addGeneratedSourceDirectory(ankiquestBranding, AnkiquestBrandingTask::output)
+}
+
+// AnkiQuest: Google Play rejects an app bundle with upstream's values-heb, values-ind and values-tgl.
+// Release builds keep every locale the modules translate, with those under the codes Android and
+// Play use, which common/android copies them to (buildSrc AnkiquestLocales.kt).
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    val resourceDirectories = rootProject.subprojects.map { it.file("src/main/res") }
+    variant.androidResources.localeFilters.addAll(AnkiquestLocales.filters(resourceDirectories))
 }
 
 // AnkiQuest: the shared rules come from :ankiquest-rules; the unit tests load this machine's desktop

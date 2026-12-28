@@ -375,6 +375,16 @@ class PreferenceUpgradeServiceAndroidTest : AndroidTest {
     }
 
     @Test
+    fun `three-letter language codes become the ones the app offers`() {
+        for ((legacy, current) in mapOf("heb" to "he", "ind" to "id", "tgl" to "tl", "fil" to "fil", "" to "")) {
+            prefs.edit { putString("language", legacy) }
+            PreferenceUpgrade.UpgradeLanguageCodes().performUpgrade(prefs)
+            assertThat(prefs.getString("language", null), equalTo(current))
+            assertTrue(current in LanguageUtil.APP_LANGUAGES.values + LanguageUtil.SYSTEM_LANGUAGE_TAG, current)
+        }
+    }
+
+    @Test
     fun `theme constants match Android preference values`() {
         // Constants should have the correct values
         assertEquals(UpgradeThemes.THEME_FOLLOW_SYSTEM, targetContext.getString(CommonR.string.theme_follow_system_value))

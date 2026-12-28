@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import com.android.build.api.dsl.LibraryExtension
+import com.android.build.api.variant.LibraryAndroidComponentsExtension
+import com.ichi2.anki.gradle.AnkiquestLocalesTask
 
 plugins {
     id("ankidroid.android.library")
@@ -13,6 +15,19 @@ configure<LibraryExtension> {
     buildFeatures.buildConfig = true
     buildFeatures.viewBinding = true
     testFixtures.enable = true
+}
+
+// AnkiQuest: Hebrew, Indonesian and Tagalog under the codes Android and Google Play use
+// (buildSrc AnkiquestLocales.kt). AnkiDroid's release builds leave upstream's directories out.
+val ankiquestLocales =
+    tasks.register<AnkiquestLocalesTask>("ankiquestLocales") {
+        upstreamRes.set(layout.projectDirectory.dir("src/main/res"))
+        output.set(layout.buildDirectory.dir("generated/ankiquest/locales"))
+    }
+configure<LibraryAndroidComponentsExtension> {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(ankiquestLocales, AnkiquestLocalesTask::output)
+    }
 }
 
 dependencies {
