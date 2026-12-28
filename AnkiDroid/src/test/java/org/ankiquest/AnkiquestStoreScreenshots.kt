@@ -108,8 +108,8 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
                 AnkiquestStreakWidget.views(targetContext, JSONArray().put(streakRow(23, minutes = 6)), SAMPLE)
             }
         val (drawnBig) = homeScreen(big to HUGE_DP, small to MEDIUM_DP)
-        check(drawnBig.findViewById<TextView>(R.id.ankiquest_streak_number).text.toString() == "72")
         captureScreen("3_streak_widget")
+        check(drawnBig.findViewById<TextView>(R.id.ankiquest_streak_number).text.toString() == "72")
     }
 
     /** Lucía's transparent streak widget with Ankilope above the Friends widget's week board. */
@@ -143,10 +143,10 @@ class AnkiquestStoreScreenshots : AnkiquestBannerScreenshots() {
                 clear to list
             }
         val (_, drawnFriends) = homeScreen(streak to LARGE_DP, friends to FRIENDS_DP)
+        captureScreen("4_friends_widget")
         // Every player, and the line saying why others are missing, which the list keeps a slot for.
         val rows = drawnFriends.findViewById<ListView>(R.id.ankiquest_widget_list).count
         check(rows >= board.length()) { "$rows rows for ${board.length()} players" }
-        captureScreen("4_friends_widget")
     }
 
     /** Draws [views] with [companion] as the player's companion. */
