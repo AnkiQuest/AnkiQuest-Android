@@ -21,8 +21,8 @@ import com.ichi2.testutils.skipTest
 import com.ichi2.widget.cardanalysis.CardAnalysisWidgetConfig
 import com.ichi2.widget.deckpicker.DeckPickerWidgetConfig
 import org.ankiquest.AnkiquestApkHandoffActivity
-import org.ankiquest.AnkiquestProviderReturnActivity
 import org.ankiquest.AnkiquestGalleryActivity
+import org.ankiquest.AnkiquestProviderReturnActivity
 import org.ankiquest.AnkiquestShareActivity
 import org.ankiquest.AnkiquestWidgetConfig
 import org.hamcrest.MatcherAssert.assertThat
