@@ -20,6 +20,7 @@ import com.ichi2.anki.deckpicker.DisplayDeckNode
 import com.ichi2.anki.deckpicker.filterAndFlattenDisplay
 import com.ichi2.anki.widgets.DeckAdapter
 import com.ichi2.anki.withDeckPicker
+import org.ankiquest.shige.ShigeFooter
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
@@ -40,9 +41,12 @@ class AnkiquestHeatmapDeckListTest : RobolectricTest() {
             val adapter = deckPickerBinding.decks.adapter as ConcatAdapter
             val deckAdapter = adapter.adapters.filterIsInstance<DeckAdapter>().single()
             val heatmapAdapter = adapter.adapters.filterIsInstance<ReviewHeatmapAdapter>().single()
+            val shigeFooter = adapter.adapters.filterIsInstance<ShigeFooter>().single()
 
             advanceRobolectricLooperUntil { deckAdapter.itemCount > 0 && heatmapAdapter.itemCount == 1 }
-            assertEquals(listOf(deckAdapter, heatmapAdapter), adapter.adapters)
+            // Shige's Leaderboard follows the heatmap and stays empty while it is off
+            assertEquals(listOf(deckAdapter, heatmapAdapter, shigeFooter), adapter.adapters)
+            assertEquals(0, shigeFooter.itemCount)
             assertEquals(1, heatmapAdapter.itemCount)
             assertEquals(deckAdapter.itemCount + 1, adapter.itemCount)
         }

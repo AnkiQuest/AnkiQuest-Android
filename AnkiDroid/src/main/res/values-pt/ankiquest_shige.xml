@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="aq_shige_on">ativado</string>
+    <string name="aq_shige_off">desativado</string>
+    <string name="aq_shige_rank">Posição</string>
+    <string name="aq_shige_minutes_today">Minutos de hoje</string>
+    <string name="aq_shige_time">Tempo</string>
+    <string name="aq_shige_streak">Sequência</string>
+    <string name="aq_shige_past_31_days">Últimos 31 dias</string>
+    <string name="aq_shige_retention">Retenção (%)</string>
+    <string name="aq_shige_retention_short">Ret. (%)</string>
+    <string name="aq_shige_country">País</string>
+    <string name="aq_shige_loading">Carregando a classificação…</string>
+    <string name="aq_shige_username_hint">Nome de usuário do Leaderboard</string>
+    <string name="aq_shige_sign_in_message">Entre com sua conta do Anki Leaderboard. O número de revisões é enviado ao servidor após cada sincronização e ao sair da tela de revisão.</string>
+    <string name="aq_shige_signing_in">Entrando…</string>
+    <string name="aq_shige_group_to_show">Grupo a exibir</string>
+    <string name="aq_shige_options">Opções</string>
+    <string name="aq_shige_change_group">Trocar de grupo</string>
+    <string name="aq_shige_users_home">Usuários na tela inicial: %d</string>
+    <string name="aq_shige_focus">Destacar meu nome: %s</string>
+    <string name="aq_shige_medals">Medalhas da liga ao lado dos nomes: %s</string>
+    <string name="aq_shige_upload">Enviar ao sair das revisões: %s</string>
+    <string name="aq_shige_signed_in_as">Conectado como %s</string>
+    <string name="aq_shige_users_home_title">Usuários na tela inicial</string>
+    <string name="aq_shige_users_home_message">Número de linhas da classificação abaixo dos baralhos (de 1 a %d).</string>
+    <string name="aq_shige_setting_summary">Exibe a classificação do complemento Anki Leaderboard abaixo dos baralhos e envia o número de revisões ao servidor. Este cliente é não oficial. Entre pelo menu da lista de baralhos.</string>
+</resources>

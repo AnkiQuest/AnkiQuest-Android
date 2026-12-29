@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="aq_shige_on">an</string>
+    <string name="aq_shige_off">aus</string>
+    <string name="aq_shige_rank">Rang</string>
+    <string name="aq_shige_minutes_today">Minuten heute</string>
+    <string name="aq_shige_time">Zeit</string>
+    <string name="aq_shige_streak">Serie</string>
+    <string name="aq_shige_past_31_days">Letzte 31 Tage</string>
+    <string name="aq_shige_retention">Erinnerungsquote (%)</string>
+    <string name="aq_shige_retention_short">Quote (%)</string>
+    <string name="aq_shige_country">Land</string>
+    <string name="aq_shige_loading">Bestenliste wird geladen…</string>
+    <string name="aq_shige_username_hint">Leaderboard-Benutzername</string>
+    <string name="aq_shige_sign_in_message">Melde dich mit deinem Anki-Leaderboard-Konto an. Nach jeder Synchronisierung und beim Verlassen des Lernbildschirms werden deine Wiederholungszahlen an den Server des Dienstes übertragen.</string>
+    <string name="aq_shige_signing_in">Anmeldung läuft…</string>
+    <string name="aq_shige_group_to_show">Angezeigte Gruppe</string>
+    <string name="aq_shige_options">Optionen</string>
+    <string name="aq_shige_change_group">Gruppe wechseln</string>
+    <string name="aq_shige_users_home">Personen auf der Startseite: %d</string>
+    <string name="aq_shige_focus">Mich hervorheben: %s</string>
+    <string name="aq_shige_medals">Ligamedaillen neben Namen: %s</string>
+    <string name="aq_shige_upload">Beim Verlassen des Lernens hochladen: %s</string>
+    <string name="aq_shige_signed_in_as">Angemeldet als %s</string>
+    <string name="aq_shige_users_home_title">Personen auf der Startseite</string>
+    <string name="aq_shige_users_home_message">Anzahl der Zeilen in der Bestenliste unter den Stapeln (1 bis %d).</string>
+    <string name="aq_shige_setting_summary">Zeigt die Bestenliste der Erweiterung Anki Leaderboard unter den Stapeln und lädt deine Wiederholungszahlen auf ihren Server hoch. Melde dich über das Menü der Stapelliste beim inoffiziellen Client an.</string>
+</resources>

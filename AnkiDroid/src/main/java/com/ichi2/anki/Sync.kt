@@ -44,6 +44,7 @@ import org.ankiquest.Ankiquest
 import org.ankiquest.BackgroundWork
 import org.ankiquest.BackgroundWork.Notice
 import org.ankiquest.BackgroundWork.Work
+import org.ankiquest.shige.ShigeLeaderboard
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -147,6 +148,7 @@ fun DeckPicker.handleNewSync(
             refreshState()
             // Reviews synced in from elsewhere can have ids below AnkiQuest's upload mark.
             Ankiquest.onCollectionSynced()
+            ShigeLeaderboard.uploadAfterSync(deckPicker)
         } finally {
             setLastSyncTimeToNow()
         }
