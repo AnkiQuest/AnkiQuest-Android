@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_reports_title">Denunciar</string>
+    <string name="aq_reports_spam">Spam</string>
+    <string name="aq_reports_harassment">Assédio</string>
+    <string name="aq_reports_other">Outro</string>
+    <string name="aq_reports_send">Enviar denúncia</string>
+    <string name="aq_reports_sent">Denúncia enviada</string>
+    <string name="aq_reports_withdraw">Retirar denúncia</string>
+    <string name="aq_reports_withdrawn">Denúncia retirada</string>
+    <string name="aq_reports_notice">O servidor guarda o teu nome de utilizador. Os operadores veem o conteúdo selecionado, o autor e o teu motivo. Denunciar não silencia ninguém. A denúncia é eliminada 30 dias após a resolução ou 90 dias após o envio, consoante o que ocorrer primeiro.</string>
+    <string name="aq_reports_error">Não foi possível concluir a ação da denúncia. Tenta novamente.</string>
+    <string name="aq_reports_history">As tuas denúncias</string>
+    <string name="aq_reports_empty">Não há denúncias para retirar.</string>
+    <string name="aq_reports_confirm">Retirar esta denúncia?</string>
+    <string name="aq_reports_loading">A carregar…</string>
+</resources>

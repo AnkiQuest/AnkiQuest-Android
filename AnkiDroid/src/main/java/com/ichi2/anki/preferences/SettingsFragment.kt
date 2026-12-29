@@ -19,7 +19,7 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import androidx.preference.PreferenceManager.OnPreferenceTreeClickListener
-import com.ichi2.anki.analytics.AnkiDroidUsageAnalytics
+import com.ichi2.anki.analytics.AnalyticsConstants
 import com.ichi2.anki.common.analytics.Analytics
 import com.ichi2.anki.common.analytics.AnalyticsEvent
 import com.ichi2.anki.common.analytics.getPreferenceReportableValue
@@ -51,7 +51,9 @@ abstract class SettingsFragment :
         sharedPreferences: SharedPreferences,
         key: String?,
     ) {
-        if (key !in AnkiDroidUsageAnalytics.reportablePreferences) {
+        // A change can arrive after the screen closed; it has no resources then.
+        val context = context ?: return
+        if (AnalyticsConstants.reportablePrefKeys.none { context.getString(it) == key }) {
             return
         }
         if (key != null) {

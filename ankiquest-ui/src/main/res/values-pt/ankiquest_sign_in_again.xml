@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_sign_in_again">Inicia sessão no AnkiQuest novamente</string>
+    <string name="aq_sign_in_again_body">A tua sessão fica agora neste telemóvel e nunca faz parte de uma cópia de segurança. Por isso, tens de iniciar sessão uma vez depois desta atualização ou num telemóvel novo. As tuas definições continuam aqui e as revisões que fizeres entretanto são enviadas assim que iniciares sessão.</string>
+</resources>

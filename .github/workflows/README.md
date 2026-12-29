@@ -16,7 +16,7 @@ Alternately, you may run the actions on your fork of `Anki-Android`.
 | [Lint (Kotlin)](lint.yml)            | `./gradlew lintAll ktLintCheck lint-rules:test --daemon`             | Android lint rules, formatting and tests for lint rules                                                                                                  |
 | [Lint (JavaScript)](lint.yml)        | See script                                                           | Prettier, lint & code formatting                                                                                                                         |
 | [Build Logic](lint.yml)              | `./gradlew -p buildSrc test` and `tools/validate-version-code.sh`    | Version-code bump checks                                                                                                                                 |
-| [Unit Tests](tests_unit.yml)         | `./gradlew :AnkiDroid:jacocoCiUnitTestReports --daemon`<br/>PRs also run `./gradlew :AnkiDroid:testPlayDebugUnitTest -PankiquestUpdates=github --tests 'com.ichi2.anki.ankiquest.AnkiquestUpdaterTest' --daemon` on Ubuntu | Unit tests for the Android Project                                                                                                                       |
+| [Unit Tests](tests_unit.yml)         | `./gradlew :AnkiDroid:jacocoCiUnitTestReports --daemon`<br/>PRs also run `./gradlew :AnkiDroid:testPlayDebugUnitTest -PankiquestUpdates=github --tests 'org.ankiquest.AnkiquestUpdaterTest' --daemon` on Ubuntu | Unit tests for the Android Project                                                                                                                       |
 | [Emulator Tests](tests_emulator.yml) | `TEST_RELEASE_BUILD=true ./gradlew jacocoAndroidTestReport --daemon` | Emulator tests for the Android Project.<br/>CI runs `bash .github/disable_art_metrics.sh` and `adb shell settings put global hide_error_dialogs 1` first.<br/>Then runs `ReleaseSmokeTest` from `:baselineprofile` with `TEST_RELEASE_BUILD=false` |
 | [CodeQL](codeql.yml)                 | N/A                                                                  | GitHub-only check.<br/>[Docs](https://codeql.github.com/)                                                                                                |
 
@@ -38,6 +38,11 @@ runs the API contract test against them.
 
 `ankiquest_labels.yml` runs AnkiQuest/Infra's shared labelling workflows; the
 label set is `labels.json` there.
+
+`ankiquest_store_screenshots.yml` records the store listing's screenshots
+(`AnkiquestStoreScreenshots`, dark) for phones, 7-inch and 10-inch tablets and
+foldables, and uploads them as the `store-screenshots` artifact, one folder per
+screen. It fails when a screenshot has the wrong size or an alpha channel.
 
 ### Merge queue cancellation
 

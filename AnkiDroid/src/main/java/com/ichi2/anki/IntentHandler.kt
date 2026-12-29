@@ -13,6 +13,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.app.TaskStackBuilder
 import androidx.core.content.FileProvider
 import androidx.work.WorkManager
+import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.common.analytics.reportPotentiallyDeadCode
 import com.ichi2.anki.common.annotations.NeedsTest
 import com.ichi2.anki.common.coroutines.applicationScope
@@ -110,7 +111,7 @@ class IntentHandler : AbstractIntentHandler() {
                     finish()
                 }
             LaunchType.SYNC -> runIfStoragePermissions { handleSyncIntent(reloadIntent, action) }
-            LaunchType.REVIEW -> runIfStoragePermissions { handleReviewIntent(reloadIntent, intent) }
+            LaunchType.REVIEW -> runIfStoragePermissions { handleReviewIntent(reloadIntent) }
             LaunchType.OPEN_BROWSER -> runIfStoragePermissions { handleBrowserIntent(intent) }
             LaunchType.DEFAULT_START_APP_IF_NEW -> {
                 Timber.d("onCreate() performing default action")
@@ -190,10 +191,7 @@ class IntentHandler : AbstractIntentHandler() {
         finish()
     }
 
-    private fun handleReviewIntent(
-        reloadIntent: Intent,
-        reviewerIntent: Intent,
-    ) {
+    private fun handleReviewIntent(reloadIntent: Intent) {
         val deckId = intent.getLongExtra(EXTRA_DECK_ID, 0)
         Timber.i("Handling intent to review deck '%d'", deckId)
 
@@ -205,15 +203,18 @@ class IntentHandler : AbstractIntentHandler() {
                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 }
             }
-        CollectionManager.getColUnsafe().decks.select(deckId)
-        // Clean the stack out under the reviewer to avoid any incorrect activities / dialogs /
-        // data state from prior app usage showing after reviewer exits if going to reviewer directly
-        TaskStackBuilder
-            .create(applicationContext)
-            .addNextIntent(reloadIntent)
-            .addNextIntent(reviewIntent)
-            .startActivities()
-        finish()
+        reviewIntent.putExtra(NavigationDrawerActivity.EXTRA_STARTED_WITH_SHORTCUT, true)
+        launchCatchingTask {
+            withCol { decks.select(deckId) }
+            // Clean the stack out under the reviewer to avoid any incorrect activities / dialogs /
+            // data state from prior app usage showing after reviewer exits if going to reviewer directly
+            TaskStackBuilder
+                .create(applicationContext)
+                .addNextIntent(reloadIntent)
+                .addNextIntent(reviewIntent)
+                .startActivities()
+            finish()
+        }
     }
 
     private fun handleSyncIntent(

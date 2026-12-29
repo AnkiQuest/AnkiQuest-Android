@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ankiquest_rwkv_spacing_title">Révisions en attente (%1$d)</string>
+    <string name="ankiquest_rwkv_spacing_explanation">RWKV espace ces révisions. Aucune carte n’est disponible pour le moment. Réessayez plus tard.</string>
+    <string name="ankiquest_rwkv_spacing_options">Autres options</string>
+</resources>

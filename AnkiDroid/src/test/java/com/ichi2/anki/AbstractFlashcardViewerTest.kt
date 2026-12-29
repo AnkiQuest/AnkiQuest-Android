@@ -31,6 +31,8 @@ import com.ichi2.anki.reviewer.AutomaticAnswer
 import com.ichi2.anki.reviewer.AutomaticAnswerAction
 import com.ichi2.anki.reviewer.AutomaticAnswerSettings
 import com.ichi2.anki.servicelayer.LanguageHintService
+import com.ichi2.anki.study.StudyCompletionUi
+import com.ichi2.anki.study.currentDeckStudyState
 import com.ichi2.testutils.assertNoActivityStarted
 import com.ichi2.testutils.common.Flaky
 import com.ichi2.testutils.common.OS
@@ -55,6 +57,7 @@ import org.mockito.Mockito.mock
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
+import org.robolectric.shadows.ShadowToast
 import timber.log.Timber
 import java.util.Locale
 import java.util.stream.Stream
@@ -134,6 +137,19 @@ class AbstractFlashcardViewerTest : RobolectricTest() {
                 require(mediaGroupCompleted) { "mediaGroupCompleted never occurred" }
             }
         }
+    }
+
+    @Test
+    fun `a shortcut can explain spaced reviews after the viewer finishes`() {
+        editPreferences { putBoolean("new_congrats_screen", false) }
+        val waiting = col.currentDeckStudyState().copy(rwkvWaitingReviewCount = 3)
+        val viewer = getViewer(addCard = true, startedWithShortcut = true)
+        val expected = viewer.getString(R.string.ankiquest_rwkv_spacing_explanation)
+        StudyCompletionUi.displayFromShortcut(viewer, waiting)
+        viewer.finish()
+        advanceRobolectricLooper()
+        assertTrue(viewer.isFinishing)
+        assertEquals(expected, ShadowToast.getTextOfLatestToast())
     }
 
     @Test

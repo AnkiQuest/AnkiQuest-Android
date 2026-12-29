@@ -9,8 +9,16 @@ plugins {
 // AnkiQuest's server client and the rules every AnkiQuest client shares. It knows nothing of
 // AnkiDroid: study data comes in through StudySource.
 configure<LibraryExtension> {
-    namespace = "com.ichi2.anki.ankiquest.core"
+    namespace = "org.ankiquest.core"
     testFixtures.enable = true
+
+    // Both store artifacts disable the GitHub updater. Local builds without
+    // AnkiQuest branding retain the development server policy.
+    val storeTransport =
+        providers.gradleProperty("ankiquest").isPresent &&
+            providers.gradleProperty("ankiquestUpdates").getOrElse("none") == "none"
+    buildFeatures.buildConfig = true
+    defaultConfig.buildConfigField("boolean", "STORE_TRANSPORT", storeTransport.toString())
 
     // java.time below API 26 comes from desugaring, as in the app.
     compileOptions.isCoreLibraryDesugaringEnabled = true

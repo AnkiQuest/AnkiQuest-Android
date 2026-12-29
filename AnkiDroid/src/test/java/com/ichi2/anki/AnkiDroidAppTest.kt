@@ -11,7 +11,6 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.ichi2.anki.analytics.AnalyticsExceptionHandler
 import com.ichi2.anki.browser.IdsFile
 import com.ichi2.anki.common.crashreporting.CrashReportService
 import com.ichi2.anki.common.crashreporting.CrashReportService.sendExceptionReport
@@ -42,7 +41,6 @@ import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
@@ -112,11 +110,11 @@ class AnkiDroidAppTest {
     }
 
     @Test
-    fun `startup installs the exception filter before analytics handles crashes`() {
+    fun `startup installs the exception filter once`() {
         ApplicationProvider.getApplicationContext<AnkiDroidApp>()
 
         assertSame(ThrowableFilterService.uncaughtExceptionHandler, Thread.getDefaultUncaughtExceptionHandler())
-        assertIs<AnalyticsExceptionHandler>(ThrowableFilterService.originalUncaughtExceptionHandler)
+        assertNotSame(ThrowableFilterService.uncaughtExceptionHandler, ThrowableFilterService.originalUncaughtExceptionHandler)
     }
 
     @Test
@@ -131,7 +129,7 @@ class AnkiDroidAppTest {
         )
         assertSame(app, AnkiDroidApp.instance)
         assertSame(ThrowableFilterService.uncaughtExceptionHandler, Thread.getDefaultUncaughtExceptionHandler())
-        assertIs<AnalyticsExceptionHandler>(ThrowableFilterService.originalUncaughtExceptionHandler)
+        assertNotSame(ThrowableFilterService.uncaughtExceptionHandler, ThrowableFilterService.originalUncaughtExceptionHandler)
         assertNull(app.profileManager)
         assertFailsWith<UninitializedPropertyAccessException> { app.activityAgnosticDialogs }
     }

@@ -17,10 +17,10 @@
     <string name="aq_home_quests">Missions quotidiennes</string>
     <string name="aq_home_progress_fraction">%1$d / %2$d</string>
     <string name="aq_home_quest_done">Terminé · %1$d XP</string>
-    <string name="aq_home_connected">Connecte-toi une fois pour partager tes objectifs et ta progression. Tes paquets locaux sont prêts.</string>
+    <string name="aq_home_connected">Connecte-toi une fois pour partager tes objectifs et ta progression.</string>
     <string name="aq_home_connect">Connecter AnkiQuest</string>
     <string name="aq_home_offline">Connexion impossible. L’étude locale fonctionne toujours.</string>
-    <string name="aq_home_auth">Ton accès de membre doit être vérifié. Contrôle le serveur, le joueur et le jeton dans les préférences.</string>
+    <string name="aq_home_auth">Ton accès de membre doit être vérifié. Reconnecte-toi dans les préférences.</string>
     <string name="aq_home_server_error">La progression partagée n’a pas pu être chargée. Essaie d’actualiser.</string>
     <string name="aq_home_retry">Actualiser la progression partagée</string>
     <string name="aq_home_account_route_changed">Cette notification concerne un autre compte. Voici l’activité de ce compte.</string>

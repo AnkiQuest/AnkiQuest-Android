@@ -17,31 +17,15 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
+import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.CommonString
-import com.ichi2.anki.ankiquest.Ankiquest
-import com.ichi2.anki.ankiquest.AnkiquestAccount
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Device
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Methods
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Purpose
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.SignIn
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Summary
-import com.ichi2.anki.ankiquest.AnkiquestCapabilities
-import com.ichi2.anki.ankiquest.AnkiquestHosts
-import com.ichi2.anki.ankiquest.AnkiquestHttpException
-import com.ichi2.anki.ankiquest.AnkiquestPasswordPrompt
-import com.ichi2.anki.ankiquest.AnkiquestPoll
-import com.ichi2.anki.ankiquest.AnkiquestPreferences
-import com.ichi2.anki.ankiquest.AnkiquestServerUpdate
-import com.ichi2.anki.ankiquest.HomeAccount
-import com.ichi2.anki.ankiquest.HomeAccountChanged
-import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.launchCatchingTask
@@ -54,6 +38,27 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.ankiquest.Ankiquest
+import org.ankiquest.AnkiquestAccount
+import org.ankiquest.AnkiquestAccountSettings
+import org.ankiquest.AnkiquestAccountSettings.Device
+import org.ankiquest.AnkiquestAccountSettings.Methods
+import org.ankiquest.AnkiquestAccountSettings.Purpose
+import org.ankiquest.AnkiquestAccountSettings.SignIn
+import org.ankiquest.AnkiquestAccountSettings.Summary
+import org.ankiquest.AnkiquestCapabilities
+import org.ankiquest.AnkiquestHosts
+import org.ankiquest.AnkiquestHttpException
+import org.ankiquest.AnkiquestPasswordPrompt
+import org.ankiquest.AnkiquestPoll
+import org.ankiquest.AnkiquestPreferences
+import org.ankiquest.AnkiquestReportDialog
+import org.ankiquest.AnkiquestReports
+import org.ankiquest.AnkiquestServerUpdate
+import org.ankiquest.AnkiquestSessions
+import org.ankiquest.HomeAccount
+import org.ankiquest.HomeAccountChanged
+import org.ankiquest.ui.R
 import java.io.IOException
 import java.util.Date
 import com.ichi2.anki.R as AnkiDroidR
@@ -73,6 +78,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
     private var canRename = false
     private var displayName: String? = null
     private var nameEditor: AlertDialog? = null
+    private var reports: AnkiquestReportDialog? = null
     private var status: String? = null
     private var generation = 0
     private var busy = false
@@ -92,6 +98,13 @@ class AnkiquestSignInFragment : SettingsFragment() {
     override fun initSubscreen() {
         requirePreference<Preference>(R.string.ankiquest_account_status_key).setOnPreferenceClickListener {
             refresh()
+            true
+        }
+        requirePreference<Preference>(R.string.aq_reports_key).setOnPreferenceClickListener {
+            val account = current() ?: return@setOnPreferenceClickListener true
+            val host = activity as? AppCompatActivity ?: return@setOnPreferenceClickListener true
+            reports?.close()
+            reports = AnkiquestReportDialog(host, account).also { it.show() }
             true
         }
         requirePreference<Preference>(R.string.ankiquest_change_username_key).setOnPreferenceClickListener {
@@ -174,7 +187,7 @@ class AnkiquestSignInFragment : SettingsFragment() {
         }
     }
 
-    /** The server, player and token behind the account, for servers set up by hand; signing in fills them in. */
+    /** The server and player behind the account; signing in fills them in. The token stays out of sight. */
     private fun bindConnection() {
         val url = requirePreference<VersatileTextPreference>(R.string.ankiquest_url_key)
         url.continuousValidator =
@@ -188,6 +201,10 @@ class AnkiquestSignInFragment : SettingsFragment() {
                 val typed = preference.text.orEmpty()
                 if (AnkiquestHosts.insecure(typed)) "$summary\n${getString(R.string.ankiquest_check_insecure, typed.trim())}" else summary
             }
+        url.setOnPreferenceChangeListener { _, value -> saveSignIn { AnkiquestSessions.rebind(it, url = value as String) } }
+        requirePreference<Preference>(R.string.ankiquest_user_key).setOnPreferenceChangeListener { _, value ->
+            saveSignIn { AnkiquestSessions.rebind(it, player = value as String) }
+        }
         requirePreference<Preference>(AnkiDroidR.string.ankiquest_debug_info_key).setOnPreferenceClickListener {
             launchCatchingTask { DebugInfoService.copyReport(requireContext()) }
             true
@@ -213,7 +230,19 @@ class AnkiquestSignInFragment : SettingsFragment() {
         }
     }
 
+    /** Runs [save]; answers whether it worked and says so when it did not. */
+    private fun saveSignIn(save: (SharedPreferences) -> Unit): Boolean =
+        try {
+            save(AnkiDroidApp.sharedPrefs())
+            true
+        } catch (e: IOException) {
+            alert(failure(e))
+            false
+        }
+
     override fun onDestroyView() {
+        reports?.close()
+        reports = null
         nameEditor?.dismiss()
         nameEditor = null
         super.onDestroyView()
@@ -246,8 +275,10 @@ class AnkiquestSignInFragment : SettingsFragment() {
         key: String?,
     ) {
         super.onSharedPreferenceChanged(sharedPreferences, key)
-        if (key in setOf(AnkiquestPreferences.PREF_URL, AnkiquestPreferences.PREF_USER, AnkiquestPreferences.PREF_TOKEN)) {
+        if (key in AnkiquestPreferences.IDENTITY) {
             afterReauth = null
+            reports?.close()
+            reports = null
             nameEditor?.dismiss()
             refresh()
         }
@@ -417,6 +448,10 @@ class AnkiquestSignInFragment : SettingsFragment() {
             others.order = devices.orEmpty().size
             others.isEnabled = !busy && devices.orEmpty().any { !it.current }
             isVisible = devices != null
+        }
+        requirePreference<Preference>(R.string.aq_reports_key).apply {
+            isVisible = current()?.let(AnkiquestReports::available) == true
+            isEnabled = !busy
         }
         requirePreference<Preference>(R.string.ankiquest_export_key).isEnabled = !busy
         requirePreference<Preference>(R.string.ankiquest_delete_account_key).apply {

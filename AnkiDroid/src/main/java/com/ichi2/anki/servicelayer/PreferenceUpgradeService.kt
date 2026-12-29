@@ -9,7 +9,6 @@ import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
 import androidx.core.os.LocaleListCompat
-import com.ichi2.anki.analytics.AnkiDroidUsageAnalytics
 import com.ichi2.anki.browser.BrowserColumnCollection
 import com.ichi2.anki.browser.CardBrowserColumn.ANSWER
 import com.ichi2.anki.browser.CardBrowserColumn.CARD
@@ -125,6 +124,7 @@ object PreferenceUpgradeService {
                     yield(RemoveDeveloperFindReplace())
                     yield(ResetAnalyticsOptIn2())
                     yield(RemoveFixedReviewerPort())
+                    yield(UpgradeLanguageCodes())
                 }
 
             /** Returns a list of preference upgrade classes which have not been applied */
@@ -900,9 +900,8 @@ object PreferenceUpgradeService {
         }
 
         /**
-         * Removes the legacy "analytics_opt_in" key so all users are re-prompted
-         * to opt in under the new GA4-backed analytics implementation, which
-         * stores the opt-in under [AnkiDroidUsageAnalytics.PREF_ANALYTICS_OPTIN].
+         * Removes the legacy "analytics_opt_in" key: consent given for an old
+         * analytics backend must not be reused for another one.
          */
         internal class ResetAnalyticsOptIn2 : PreferenceUpgrade(29) {
             override fun upgrade(preferences: SharedPreferences) = preferences.edit { remove("analytics_opt_in") }
@@ -915,6 +914,23 @@ object PreferenceUpgradeService {
                     remove("useFixedPort")
                     remove("reviewerPort")
                 }
+            }
+        }
+
+        /**
+         * Hebrew, Indonesian and Tagalog are chosen as `he`, `id` and `tl`, no longer as `heb`,
+         * `ind` and `tgl`: release builds leave those resource directories out, as Google Play
+         * rejects them.
+         */
+        internal class UpgradeLanguageCodes : PreferenceUpgrade(31) {
+            override fun upgrade(preferences: SharedPreferences) {
+                val languageTag = LEGACY_CODES[preferences.getString("language", "")] ?: return
+                preferences.edit { putString("language", languageTag) }
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(languageTag))
+            }
+
+            companion object {
+                private val LEGACY_CODES = mapOf("heb" to "he", "ind" to "id", "tgl" to "tl")
             }
         }
     }

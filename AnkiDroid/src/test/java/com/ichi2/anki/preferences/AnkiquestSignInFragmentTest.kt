@@ -12,31 +12,34 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.RobolectricTest
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Device
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Methods
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Provider
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Purpose
-import com.ichi2.anki.ankiquest.AnkiquestAccountSettings.Summary
-import com.ichi2.anki.ankiquest.AnkiquestCapabilities
-import com.ichi2.anki.ankiquest.AnkiquestHttpException
-import com.ichi2.anki.ankiquest.AnkiquestPoll
-import com.ichi2.anki.ankiquest.AnkiquestPreferences
-import com.ichi2.anki.ankiquest.HomeAccount
-import com.ichi2.anki.ankiquest.ui.R
 import com.ichi2.anki.common.time.MockTime
 import com.ichi2.anki.common.time.TimeManager
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import kotlinx.coroutines.CompletableDeferred
+import org.ankiquest.AnkiquestAccountSettings
+import org.ankiquest.AnkiquestAccountSettings.Device
+import org.ankiquest.AnkiquestAccountSettings.Methods
+import org.ankiquest.AnkiquestAccountSettings.Provider
+import org.ankiquest.AnkiquestAccountSettings.Purpose
+import org.ankiquest.AnkiquestAccountSettings.Summary
+import org.ankiquest.AnkiquestCapabilities
+import org.ankiquest.AnkiquestHttpException
+import org.ankiquest.AnkiquestPoll
+import org.ankiquest.AnkiquestPreferences
+import org.ankiquest.AnkiquestReports
+import org.ankiquest.HomeAccount
+import org.ankiquest.ui.R
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -146,6 +149,32 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
     }
 
     @Test
+    fun `no field takes or shows a token`() {
+        val fragment = open().second
+        val connection = fragment.findPreference<PreferenceCategory>(targetContext.getString(R.string.ankiquest_connection_key))!!
+        val fields =
+            (0 until connection.preferenceCount)
+                .map { connection.getPreference(it) }
+                .filterIsInstance<EditTextPreference>()
+
+        val expected = listOf(R.string.ankiquest_url_key, R.string.ankiquest_user_key).map(targetContext::getString)
+        assertEquals(expected, fields.map { it.key })
+        assertTrue(fields.none { "test-token" in it.text.orEmpty() || "test-token" in it.summary.toString() })
+    }
+
+    @Test
+    fun `correcting the player by hand keeps the token`() {
+        val fragment = open().second
+        val user = fragment.findPreference<EditTextPreference>(targetContext.getString(R.string.ankiquest_user_key))!!
+
+        assertTrue(user.callChangeListener("renamed"))
+        user.text = "renamed"
+
+        val account = assertNotNull(HomeAccount.current())
+        assertEquals("renamed" to "test-token", account.user to account.token)
+    }
+
+    @Test
     fun `unlinking a provider asks first and shows what the server answers`() {
         coEvery { AnkiquestAccountSettings.unlink(any(), "github") } returns
             withPassword.copy(providers = withPassword.providers.map { it.copy(linked = false) })
@@ -177,6 +206,54 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
         val opened = assertNotNull(shadowOf(controller.get()).nextStartedActivity)
         assertEquals(Intent.ACTION_VIEW, opened.action)
         assertEquals(ticket.toUri(), opened.data)
+    }
+
+    @Test
+    fun `reports stay hidden on a server without them`() {
+        coEvery { AnkiquestCapabilities.current(any()) } returns emptySet()
+        assertFalse(open().second.reports().isVisible)
+    }
+
+    @Test
+    fun `the selected time needs confirmation and a current account before withdrawal`() {
+        mockkObject(AnkiquestReports)
+        try {
+            val receipt = "b".repeat(64)
+            val row = AnkiquestReports.Report(receipt, NOW)
+            every { AnkiquestReports.available(any()) } returns true
+            coEvery { AnkiquestReports.history(any()) } returns listOf(row)
+            coEvery { AnkiquestReports.withdraw(any(), any()) } returns Unit
+            val fragment = open().second
+            val preference = fragment.reports()
+            assertTrue(preference.isVisible)
+            coVerify(exactly = 0) { AnkiquestReports.history(any()) }
+
+            fun select(): AlertDialog {
+                preference.performClick()
+                idle()
+                val list = latest().listView
+                assertFalse(list.getItemAtPosition(0).toString().contains(receipt))
+                list.performItemClick(null, 0, 0L)
+                idle()
+                return latest()
+            }
+
+            val confirmation = select()
+            assertEquals(targetContext.getString(R.string.aq_reports_confirm), message(confirmation))
+            coVerify(exactly = 0) { AnkiquestReports.withdraw(any(), any()) }
+            positive(confirmation)
+            coVerify(exactly = 1) { AnkiquestReports.withdraw(any(), receipt) }
+            assertEquals(targetContext.getString(R.string.aq_reports_withdrawn), message(latest()))
+            positive(latest())
+
+            val stale = select()
+            AnkiDroidApp.sharedPrefs().edit { putString(AnkiquestPreferences.PREF_TOKEN, "replacement") }
+            idle()
+            assertFalse(stale.isShowing)
+            coVerify(exactly = 1) { AnkiquestReports.withdraw(any(), any()) }
+        } finally {
+            unmockkObject(AnkiquestReports)
+        }
     }
 
     @Test
@@ -707,6 +784,8 @@ class AnkiquestSignInFragmentTest : RobolectricTest() {
     private fun AnkiquestSignInFragment.status() = findPreference<Preference>(getString(R.string.ankiquest_account_status_key))!!
 
     private fun AnkiquestSignInFragment.password() = findPreference<Preference>(getString(R.string.ankiquest_password_key))!!
+
+    private fun AnkiquestSignInFragment.reports() = findPreference<Preference>(getString(R.string.aq_reports_key))!!
 
     private fun AnkiquestSignInFragment.rename() = findPreference<Preference>(getString(R.string.ankiquest_change_username_key))!!
 

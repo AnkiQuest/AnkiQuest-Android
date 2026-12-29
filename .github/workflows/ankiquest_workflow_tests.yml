@@ -7,14 +7,24 @@ on:
     paths:
       - ".github/workflows/ankiquest_*.yml"
       - ".github/tests/*.test.ts"
+      - ".github/actions/gradle-cache/action.yml"
+      - ".github/workflows/codeql.yml"
       - ".github/workflows/lint.yml"
       - ".github/workflows/screenshot_*.yml"
       - ".github/workflows/tests_*.yml"
       - ".github/ankiquest-ci.yml"
       - ".github/ankiquest_api_released.sh"
+      - ".github/api_contract.py"
       - "ankiquest-core/src/test/resources/ankiquest-api/names.json"
       - "AnkiDroid/src/quest/AndroidManifest.xml"
       - "docs/fdroid/*.yml"
+      # ankiquest-names.test.ts checks the names the app publishes and AnkiQuest's packages.
+      - "**/*.kt"
+      - "**/*.java"
+      - "**/*.kts"
+      - "**/*.xml"
+      - "**/*.pro"
+      - "**/META-INF/services/**"
       # upstream-backend.test.ts: files that could name a backend artifact
       - "gradle/**"
       - "**/*.gradle.kts"
@@ -26,14 +36,24 @@ on:
     paths:
       - ".github/workflows/ankiquest_*.yml"
       - ".github/tests/*.test.ts"
+      - ".github/actions/gradle-cache/action.yml"
+      - ".github/workflows/codeql.yml"
       - ".github/workflows/lint.yml"
       - ".github/workflows/screenshot_*.yml"
       - ".github/workflows/tests_*.yml"
       - ".github/ankiquest-ci.yml"
       - ".github/ankiquest_api_released.sh"
+      - ".github/api_contract.py"
       - "ankiquest-core/src/test/resources/ankiquest-api/names.json"
       - "AnkiDroid/src/quest/AndroidManifest.xml"
       - "docs/fdroid/*.yml"
+      # ankiquest-names.test.ts checks the names the app publishes and AnkiQuest's packages.
+      - "**/*.kt"
+      - "**/*.java"
+      - "**/*.kts"
+      - "**/*.xml"
+      - "**/*.pro"
+      - "**/META-INF/services/**"
       # upstream-backend.test.ts: files that could name a backend artifact
       - "gradle/**"
       - "**/*.gradle.kts"
@@ -57,6 +77,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Fetch the releases whose component names must still resolve
+        run: git fetch --depth=1 --no-tags origin refs/tags/quest-25:refs/tags/quest-25 refs/tags/quest-26:refs/tags/quest-26
       - name: Test repository workflows
         run: node --experimental-strip-types --test .github/tests/*.test.ts
       - name: Install ankiquest-ci

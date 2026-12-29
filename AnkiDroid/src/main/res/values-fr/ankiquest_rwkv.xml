@@ -58,4 +58,5 @@
     </plurals>
     <string name="ankiquest_rwkv_rebuild_title">Préparation de RWKV : %1$d %%</string>
     <string name="ankiquest_rwkv_rebuild_text">%1$s révisions rejouées sur %2$s. L\'ordre standard s\'applique jusqu\'à la fin.</string>
+    <string name="ankiquest_rwkv_review_waiting">%1$d · %2$d en attente</string>
 </resources>

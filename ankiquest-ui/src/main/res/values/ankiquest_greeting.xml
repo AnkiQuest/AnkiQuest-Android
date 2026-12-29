@@ -4,6 +4,7 @@
     <string name="ankiquest_greeting_title">Hi, I’m Aki!</string>
     <string name="ankiquest_greeting_text">AnkiQuest adds streaks, friends and leaderboards to Anki. I’ll keep you company while you study.</string>
     <string name="ankiquest_greeting_image">Aki waving hello</string>
+    <string name="ankiquest_greeting_face">Aki smiling</string>
     <string name="ankiquest_greeting_later">Later</string>
     <string name="ankiquest_greeting_study">Let’s study</string>
 </resources>

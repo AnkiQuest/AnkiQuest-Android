@@ -81,6 +81,8 @@ data class CurrentQueueState(
     val timeboxReached: Collection.TimeboxReached?,
     val learnAheadSecs: Int,
     val customSchedulingJs: String,
+    /** Reviews held back by RWKV-Instant spacing, not part of [counts]. */
+    val rwkvWaitingReviewCount: Int = 0,
 ) {
     fun schedulingStatesWithContext(): SchedulingStatesWithContext =
         anki.frontend.schedulingStatesWithContext {
@@ -100,9 +102,10 @@ open class Scheduler(
                 Card(it).apply { startTimer() }
             }
 
-    fun currentQueueState(): CurrentQueueState? {
-        val queue = queuedCards
-        return queue.cardsList.firstOrNull()?.let {
+    fun currentQueueState(): CurrentQueueState? = currentQueueState(queuedCards)
+
+    internal fun currentQueueState(queue: QueuedCards): CurrentQueueState? =
+        queue.cardsList.firstOrNull()?.let {
             CurrentQueueState(
                 topCard = Card(it.card).apply { startTimer() },
                 countsIndex =
@@ -118,9 +121,9 @@ open class Scheduler(
                 timeboxReached = col.timeboxReached(),
                 learnAheadSecs = learnAheadSeconds(),
                 customSchedulingJs = col.config.get("cardStateCustomizer") ?: "",
+                rwkvWaitingReviewCount = queue.rwkvWaitingReviewCount,
             )
         }
-    }
 
     /** The time labels for the four answer buttons. */
     @LibAnkiAlias("describe_next_states")
@@ -183,10 +186,19 @@ open class Scheduler(
      */
     fun totalCount(): Int = counts().count()
 
-    fun counts(): Counts =
-        queuedCards.let {
-            Counts(it.newCount, it.learningCount, it.reviewCount)
-        }
+    fun counts(): Counts = readyCounts(queuedCards)
+
+    private fun readyCounts(queue: QueuedCards) = Counts(queue.newCount, queue.learningCount, queue.reviewCount)
+
+    /** One backend read, including spaced reviews even when there is no top card. */
+    data class StudyQueueCounts(
+        val ready: Counts,
+        val waiting: Int,
+    )
+
+    fun studyQueueCounts(): StudyQueueCounts = studyQueueCounts(queuedCards)
+
+    internal fun studyQueueCounts(queue: QueuedCards) = StudyQueueCounts(readyCounts(queue), queue.rwkvWaitingReviewCount)
 
     // only used by tests
     fun newCount(): Int = counts().new

@@ -4,7 +4,7 @@
 package com.ichi2.anki.common.analytics
 
 /**
- * Opt-in usage analytics, implemented in the app module by `AnkiDroidUsageAnalytics`.
+ * Usage analytics. AnkiQuest registers no implementation, so nothing is collected or sent.
  *
  * Takes no Android types, so it can live in `:common`. Setup that needs a `Context`
  * stays on the implementation.
@@ -30,11 +30,6 @@ interface UsageAnalytics {
         t: Throwable,
         fatal: Boolean,
     )
-
-    companion object {
-        /** Bumped to `_v2` for GA4 so consent given for the old backend isn't reused. */
-        const val PREF_ANALYTICS_OPTIN = "analytics_opt_in_v2"
-    }
 }
 
 /**

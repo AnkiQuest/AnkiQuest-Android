@@ -117,3 +117,46 @@ test("nightly publishes the new download names without the legacy alias", (t) =>
     assert.match(step, /files: \|\n {12}\$\{\{ steps\.assets\.outputs\.files \}\}\n {12}nightly\.json\n/);
     assert.doesNotMatch(step, new RegExp(legacyApk.replace(".", "\\.")));
 });
+
+// Runs the Version code step against APKs and a bundle whose manifests carry the given codes,
+// read by an aapt2 stand-in that prints them the way aapt2 does.
+function runVersionCode(t, bundleCode) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ankiquest-version-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const tools = path.join(dir, "sdk/build-tools/37.0.0");
+    fs.mkdirSync(tools, { recursive: true });
+    fs.writeFileSync(path.join(tools, "aapt2"), [
+        "#!/bin/sh",
+        'if [ "$2" = badging ]; then echo "package: name=\'org.ankiquest.ankidroid\' versionCode=\'$(cat "$3")\'"; exit; fi',
+        'code=$(unzip -p "$5" "$4")',
+        'echo "    A: http://schemas.android.com/apk/res/android:versionCode(0x0101021b)=$code (Raw: \\"$code\\")"',
+        "",
+    ].join("\n"), { mode: 0o755 });
+    const base = 50026114;
+    fs.writeFileSync(path.join(dir, "AnkiQuest.apk"), String(base));
+    const digits = { "armeabi-v7a": 1, "x86": 2, "arm64-v8a": 3, "x86_64": 4 };
+    for (const [abi, digit] of Object.entries(digits)) {
+        fs.writeFileSync(path.join(dir, "AnkiQuest-" + abi + ".apk"), String(digit * 100000000 + base));
+    }
+    const bundle = path.join(dir, "bundle");
+    fs.mkdirSync(path.join(bundle, "base/manifest"), { recursive: true });
+    fs.writeFileSync(path.join(bundle, "base/manifest/AndroidManifest.xml"), String(bundleCode));
+    execFileSync("zip", ["-qr", "../AnkiQuest.aab", "base"], { cwd: bundle });
+    const output = path.join(dir, "github-output");
+    fs.writeFileSync(output, "");
+    const env = { ...process.env, ANDROID_HOME: path.join(dir, "sdk"), GITHUB_OUTPUT: output, RELEASE: "26", NIGHTLY: "114", ABIS: Object.keys(digits).join(" ") };
+    const run = () => execFileSync("bash", ["-euo", "pipefail", "-c", stepScript("Version code")], { cwd: dir, env, encoding: "utf8" });
+    return { run, output };
+}
+
+test("the Play bundle's version code is above every APK's", (t) => {
+    const { run, output } = runVersionCode(t, 950026114);
+    run();
+    assert.match(fs.readFileSync(output, "utf8"), /^code=50026114$/m);
+});
+
+test("a Play bundle with an ABI APK's version code fails", (t) => {
+    // nightly 114's bundle: the armeabi-v7a code, which GitHub's armeabi-v7a APK also has.
+    const { run } = runVersionCode(t, 150026114);
+    assert.throws(run, (error) => /AnkiQuest\.aab has versionCode 150026114, expected 9 \* 10\^8 \+ 50026114/.test(error.stdout));
+});

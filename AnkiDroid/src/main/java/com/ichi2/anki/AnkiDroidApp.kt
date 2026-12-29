@@ -23,9 +23,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ProcessLifecycleOwner
 import anki.collection.OpChanges
-import com.ichi2.anki.analytics.initializeAnalytics
 import com.ichi2.anki.analytics.launchPreviousAnrReporting
-import com.ichi2.anki.ankiquest.Ankiquest
 import com.ichi2.anki.browser.IdsFile
 import com.ichi2.anki.browser.SharedPreferencesLastDeckIdRepository
 import com.ichi2.anki.common.android.AdaptionUtil
@@ -61,6 +59,7 @@ import com.ichi2.anki.logging.logActivityCreation
 import com.ichi2.anki.model.FieldFilters.NoSuggestFilter
 import com.ichi2.anki.multimedia.MultimediaArgsStorage
 import com.ichi2.anki.multiprofile.ProfileContextWrapper
+import com.ichi2.anki.multiprofile.ProfileId
 import com.ichi2.anki.multiprofile.ProfileManager
 import com.ichi2.anki.multiprofile.isPhoenixProcess
 import com.ichi2.anki.navigation.initializeNavigator
@@ -93,6 +92,8 @@ import com.ichi2.widget.deckpicker.DeckPickerWidget
 import com.ichi2.widget.restoreRecurringAlarms
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.ankiquest.Ankiquest
+import org.ankiquest.AnkiquestDeviceSessions
 import timber.log.Timber
 import timber.log.Timber.DebugTree
 import java.io.File
@@ -152,6 +153,7 @@ open class AnkiDroidApp :
         super.attachBaseContext(base)
         if (isAcraSenderProcess() || isPhoenixProcess()) return
         profileManager = ProfileManager.createOrNull(base)
+        AnkiquestDeviceSessions.start(base, profileContext?.profileId?.value ?: ProfileId.DEFAULT.value)
     }
 
     override fun getSharedPreferences(
@@ -211,11 +213,11 @@ open class AnkiDroidApp :
         setupApplicationDependencies()
         with(crashReporting) {
             setupLogging()
-            setupUsageAnalytics()
+            setupThrowableFilter()
             launchStartupLogging()
         }
 
-        // Stop after analytics and logging are initialised.
+        // Stop after crash reporting and logging are initialised.
         if (isAcraSenderProcess()) {
             Timber.d("Skipping AnkiDroidApp.onCreate from ACRA sender process")
             return
@@ -378,11 +380,9 @@ open class AnkiDroidApp :
     }
 
     context(_: CrashReportingContext)
-    private fun setupUsageAnalytics() {
-        setup("setupUsageAnalytics") {
-            // Analytics chains UncaughtExceptionHandlers, while ACRA does not, so initialize ACRA first.
-            initializeAnalytics()
-            // Install the filter last so it sanitizes exceptions before either reporting handler sees them.
+    private fun setupThrowableFilter() {
+        setup("setupThrowableFilter") {
+            // Install the filter after ACRA so it sanitizes exceptions before ACRA sees them.
             ThrowableFilterService.initialize()
         }
     }

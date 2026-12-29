@@ -47,6 +47,8 @@ jobs:
     name: 'Release App'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # Holds the Play upload key that signs AnkiQuest.aab, nightly and release.
+    environment: release
     permissions:
       contents: write # publishes the release and the nightly
     steps:
@@ -64,7 +66,7 @@ jobs:
 
       # No Gradle cache: the release and the nightly are built from a clean
       # cache, so nothing a cache entry holds can reach the published APK.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-disabled: true
 
@@ -102,6 +104,8 @@ jobs:
       # name released self-updaters download. The ABI APKs follow upstream's split config and
       # version codes. The play flavor goes to Google Play as an app bundle, without the
       # self-updater, since Play forbids apps updating themselves (#319).
+      # ankiquestDonationCampaign is the RWKV campaign's broker, without a path. It only lets the
+      # app offer the campaign: nothing is sent unless the server takes donations and the player agrees.
       - name: Assemble
         env:
           RELEASE: ${{ steps.release.outputs.number }}
@@ -111,10 +115,20 @@ jobs:
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
           echo "fatal_warnings=false" >> local.properties
           quest=(-Pankiquest -PcustomName="AnkiQuest" -PankiquestRelease="$RELEASE"
-            -PankiquestNightly="$NIGHTLY" -PupstreamCommit="$UPSTREAM_SHA")
+            -PankiquestNightly="$NIGHTLY" -PupstreamCommit="$UPSTREAM_SHA"
+            -PankiquestDonationCampaign=https://anki-rwkv-donations.jonathan-schoreels.workers.dev)
           ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true --stacktrace -PankiquestUpdates=github "${quest[@]}"
-          ./gradlew :AnkiDroid:bundlePlayRelease --stacktrace -PankiquestUpdates=none "${quest[@]}"
           cp AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-universal-release.apk AnkiQuest.apk
+          # Each Gradle invocation would otherwise fetch the newest rules release independently.
+          # Reuse the full APK's rules for the Play and F-Droid builds, even if a new tag appears.
+          rules=$(unzip -p AnkiQuest.apk assets/ankiquest/rules-release.json | jq -er '.tag | strings')
+          if [[ ! "$rules" =~ ^rules-[1-9][0-9]*$ ]]; then
+            echo "::error::Full APK has no published rules release"
+            exit 1
+          fi
+          export ANKIQUEST_RULES_TAG="$rules"
+          echo "ANKIQUEST_RULES_TAG=$rules" >> "$GITHUB_ENV"
+          ./gradlew :AnkiDroid:bundlePlayRelease --stacktrace -PankiquestUpdates=none "${quest[@]}"
           for abi in $ABIS; do
             cp "AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-$abi-release.apk" "AnkiQuest-$abi.apk"
           done
@@ -133,8 +147,28 @@ jobs:
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
           ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true --stacktrace \
             -Pankiquest=true -PcustomName=AnkiQuest -PankiquestUpdates=none \
-            -PankiquestRelease="$RELEASE" -PupstreamCommit="$UPSTREAM"
+            -PankiquestRelease="$RELEASE" -PupstreamCommit="$UPSTREAM" \
+            -PankiquestDonationCampaign=https://anki-rwkv-donations.jonathan-schoreels.workers.dev
           cp AnkiDroid/build/outputs/apk/full/release/AnkiDroid-full-universal-release.apk fdroid.apk
+
+      # Check the tag and all asset hashes, not just the tag. A published release's rules must
+      # agree across all APKs and the Play bundle; fail before signing any divergent artifacts.
+      - name: Check shared rules release
+        run: |
+          full_record=$(unzip -p AnkiQuest.apk assets/ankiquest/rules-release.json)
+          for apk in AnkiQuest-*.apk fdroid.apk; do
+            [ -f "$apk" ] || continue
+            record=$(unzip -p "$apk" assets/ankiquest/rules-release.json)
+            if [ "$record" != "$full_record" ]; then
+              echo "::error::$apk has different shared rules from AnkiQuest.apk"
+              exit 1
+            fi
+          done
+          bundle_record=$(unzip -p AnkiQuest.aab base/assets/ankiquest/rules-release.json)
+          if [ "$bundle_record" != "$full_record" ]; then
+            echo "::error::AnkiQuest.aab has different shared rules from AnkiQuest.apk"
+            exit 1
+          fi
 
       # Packaging failed now and then with no cause printed; free disk and memory rule those out.
       - name: Disk and memory
@@ -162,7 +196,8 @@ jobs:
 
       # Every published APK is signed with the AnkiQuest key alone, on every scheme, no test key and
       # no rotation lineage; the action checks it. apksigner replaces the fallback key's signature
-      # Gradle wrote. Without the key a tag fails and any other build keeps that signature.
+      # Gradle wrote. Without the key a tag fails and any other build keeps that signature. The
+      # bundle gets the Play upload key instead, in the next step.
       - name: Sign with the AnkiQuest release key
         id: sign
         uses: AnkiQuest/Infra/.github/actions/sign-apks@master
@@ -175,24 +210,42 @@ jobs:
           key-alias: ankiquest
           certificate: b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d
 
-      # The bundle is jar-signed with the AnkiQuest key as its upload key until Play has an upload
-      # key of its own (#319), in place of the fallback key's jar signature.
-      - name: Sign the app bundle
+      # Play takes only bundles signed with its upload key (Play App Signing signs the APKs it
+      # delivers with the AnkiQuest key). So the published AnkiQuest.aab, nightly and release, is
+      # jar-signed with the upload key alone, in place of the fallback key's signature. A build
+      # signed with the AnkiQuest key fails here without the upload key rather than publish a bundle
+      # Play refuses. Only the zip root's signature files go: base/root/META-INF/ is the app's.
+      - name: Sign the app bundle with the Play upload key
         if: steps.sign.outputs.signed == 'true'
         env:
-          ANKIQUEST_KEYSTORE: ${{ secrets.ANKIQUEST_KEYSTORE }}
-          ANKIQUEST_KEY_PASSWORD: ${{ secrets.ANKIQUEST_KEY_PASSWORD }}
+          PLAY_UPLOAD_KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
+          PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+          # SHA-1, as the Play Console shows the upload key certificate (CN=AnkiQuest Upload).
+          UPLOAD_CERTIFICATE_SHA1: EF:30:74:B5:B7:2C:D3:CD:A1:98:7F:8C:D9:E1:5B:6A:30:B1:83:9F
         run: |
-          keystore=$(mktemp "$RUNNER_TEMP/ankiquest.XXXXXX.jks")
+          if [ -z "$PLAY_UPLOAD_KEYSTORE" ] || [ -z "$PLAY_UPLOAD_KEY_PASSWORD" ]; then
+            echo "::error::PLAY_UPLOAD_KEYSTORE and PLAY_UPLOAD_KEY_PASSWORD must be set in the release environment to sign AnkiQuest.aab"
+            exit 1
+          fi
+          keystore=$(mktemp "$RUNNER_TEMP/upload.XXXXXX.jks")
           trap 'rm -f "$keystore"' EXIT
-          printf '%s' "$ANKIQUEST_KEYSTORE" | base64 -d > "$keystore"
+          printf '%s' "$PLAY_UPLOAD_KEYSTORE" | base64 -d > "$keystore"
           zip -q -d AnkiQuest.aab 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
-          jarsigner -keystore "$keystore" -storepass:env ANKIQUEST_KEY_PASSWORD \
-            -keypass:env ANKIQUEST_KEY_PASSWORD AnkiQuest.aab ankiquest
-          jarsigner -verify -certs -verbose AnkiQuest.aab | grep "CN=AnkiQuest" > /dev/null
+          jarsigner -keystore "$keystore" -storepass:env PLAY_UPLOAD_KEY_PASSWORD \
+            -keypass:env PLAY_UPLOAD_KEY_PASSWORD -sigalg SHA256withRSA -digestalg SHA-256 \
+            AnkiQuest.aab upload > /dev/null
+          jarsigner -verify AnkiQuest.aab > /dev/null
+          digests=$(keytool -printcert -jarfile AnkiQuest.aab | sed -n 's/^[[:space:]]*SHA1: //p')
+          if [ "$digests" != "$UPLOAD_CERTIFICATE_SHA1" ]; then
+            echo "::error::AnkiQuest.aab must carry the upload key's signature alone (SHA-1 $UPLOAD_CERTIFICATE_SHA1), not:"
+            printf '%s\n' "$digests"
+            exit 1
+          fi
 
       # Each ABI APK adds its upstream ABI number times 10^8 to the universal version code
-      # (build.gradle.kts), so updates stay within one ABI and never downgrade.
+      # (build.gradle.kts), so updates stay within one ABI and never downgrade. The Play bundle
+      # adds 9 * 10^8, above every APK, so Play updates phones that installed one of them.
+      # aapt2 reads the bundle's manifest once it is the only entry of a zip.
       - name: Version code
         id: version
         env:
@@ -215,6 +268,15 @@ jobs:
               exit 1
             fi
           done
+          manifest=$(mktemp -d)
+          unzip -q -j -d "$manifest" AnkiQuest.aab base/manifest/AndroidManifest.xml
+          (cd "$manifest" && zip -q manifest.zip AndroidManifest.xml)
+          bundle_code=$("$aapt2" dump xmltree --file AndroidManifest.xml "$manifest/manifest.zip" \
+            | sed -n 's/.*:versionCode([^)]*)=\([0-9]*\).*/\1/p')
+          if [ "$bundle_code" != $((900000000 + version_code)) ]; then
+            echo "::error::AnkiQuest.aab has versionCode $bundle_code, expected 9 * 10^8 + $version_code"
+            exit 1
+          fi
           echo "code=$version_code" >> "$GITHUB_OUTPUT"
 
       # The download list for the release notes and nightly.json, most common first.
@@ -241,7 +303,7 @@ jobs:
             echo "- \`AnkiQuest.apk\`: every device. Pick this if unsure."
             echo "- \`AnkiQuest-armeabi-v7a.apk\`: older 32-bit phones."
             echo "- \`AnkiQuest-x86_64.apk\`, \`AnkiQuest-x86.apk\`: emulators and Chromebooks."
-            echo "- \`AnkiQuest.aab\`: app bundle for Google Play, not for installing."
+            echo "- \`AnkiQuest.aab\`: app bundle for Google Play, signed with the Play upload key. Not for installing."
           } > downloads.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -261,7 +323,7 @@ jobs:
           # Pull requests squash-merge, so check the tag's files, not its ancestry. Only the final
           # old-package source has all three: the export provider, the updater's move notice and
           # the current-signer check.
-          bridge=refs/tags/quest-24:AnkiDroid/src/main/java/com/ichi2/anki/ankiquest
+          bridge=refs/tags/quest-24:AnkiDroid/src/main/java/com/ichi2/anki/ankiquest # ankiquest-packages: keep
           signer=b397a61ecfaf0fe354da611772515e683ccb6fd0e952d477b8b3bca49e6c490d
           if ! git cat-file -e "$bridge/AnkiquestMoveProvider.kt" \
             || ! git grep -q -F 'Download.MOVED' "$bridge/AnkiquestUpdater.kt" \
@@ -339,3 +401,73 @@ jobs:
           files: |
             ${{ steps.assets.outputs.files }}
             nightly.json
+
+  # Google Play (#319, #554): each quest-* release goes to the closed testing track. That track
+  # also holds the closed test a new personal developer account runs before production access.
+  # Moving a release to production stays a manual step in the Play Console.
+  #
+  # Play signs the APKs it delivers with the AnkiQuest key (Play App Signing, enrolled by hand
+  # at the first upload), so Play, GitHub and F-Droid installs update each other.
+  # release_app signs the bundle with a separate upload key instead, which Play can replace if it
+  # leaks; the AnkiQuest key itself never goes to Play from here.
+  #
+  # The first upload is manual: the Play Developer API can't create the app or enroll the
+  # signing key. Until the release environment holds PLAY_SERVICE_ACCOUNT_JSON, this job only
+  # says so. Separate from release_app, so a failed upload can be re-run alone and can't touch the
+  # GitHub release.
+  play:
+    needs: release_app
+    if: startsWith(github.ref, 'refs/tags/quest-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: read
+    env:
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - name: Skip without Play secrets
+        if: env.HAS_PLAY != 'true'
+        run: echo "::notice::No Play service account in the release environment; upload AnkiQuest.aab from the release by hand"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAS_PLAY == 'true'
+        with:
+          persist-credentials: false
+          sparse-checkout: AnkiDroid/src/main/assets/ankiquest/release-notes.md
+          sparse-checkout-cone-mode: false
+
+      # AnkiQuest.aab, signed with the upload key by release_app.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.HAS_PLAY == 'true'
+        with:
+          name: ankiquest
+          path: dist
+
+      # Play shows at most 500 characters: the release's headings and a link to the full notes.
+      - name: What's new
+        if: env.HAS_PLAY == 'true'
+        run: |
+          mkdir whatsnew
+          link="All changes: https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+          headings=$(sed -n 's/^\*\*\([^*]*\)\*\*.*/\1/p' AnkiDroid/src/main/assets/ankiquest/release-notes.md \
+            | sed 's/\.$//' | paste -sd, - | sed 's/,/, /g')
+          text="AnkiQuest ${GITHUB_REF_NAME#quest-}: $headings."$'\n'"$link"
+          if [ -z "$headings" ] || [ "${#text}" -gt 500 ]; then
+            text=$link
+          fi
+          printf '%s\n' "$text" > whatsnew/whatsnew-en-US
+          cat whatsnew/whatsnew-en-US
+
+      # status completed: closed testers get the release once Play's review passes.
+      - name: Upload to the closed testing track
+        if: env.HAS_PLAY == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: org.ankiquest.ankidroid
+          releaseFiles: dist/AnkiQuest.aab
+          releaseName: ${{ github.ref_name }}
+          track: alpha
+          status: completed
+          whatsNewDirectory: whatsnew

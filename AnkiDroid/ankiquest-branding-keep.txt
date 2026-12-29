@@ -21,12 +21,10 @@ help_item_ankidroid_privacy_policy
 help_title_support_ankidroid
 export_email_text               # links AnkiDroid's manual as the app that sent it
 
-# Upstream's contributors, donations and usage analytics.
+# Upstream's contributors and donations.
 about_contributors_description
 about_contributors_description_no_donate
 donate_description
-analytics_dialog_title
-analytics_summ
 
 # Another app on the same collection, usually AnkiDroid itself.
 database_locked_summary_new

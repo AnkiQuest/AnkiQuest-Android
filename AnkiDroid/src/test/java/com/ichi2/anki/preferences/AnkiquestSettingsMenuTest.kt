@@ -4,7 +4,7 @@ package com.ichi2.anki.preferences
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.RobolectricTest
-import com.ichi2.anki.ankiquest.ui.R
+import org.ankiquest.ui.R
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
@@ -40,7 +40,7 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
     private fun keys(vararg ids: Int) = ids.map(targetContext::getString)
 
     @Test
-    fun `one screen with four short groups`() {
+    fun `one screen with a separate group for donations`() {
         assertEquals(
             listOf(
                 targetContext.getString(R.string.ankiquest_health_key) to emptyList(),
@@ -78,13 +78,25 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
                         AnkiDroidR.string.ankiquest_rwkv_models_key,
                         AnkiDroidR.string.ankiquest_rwkv_guide_key,
                         AnkiDroidR.string.ankiquest_optimize_reminder_key,
-                        AnkiDroidR.string.ankiquest_donation_key,
                         AnkiDroidR.string.aq_shige_key,
                         R.string.ankiquest_update_channel_key,
                         R.string.ankiquest_check_updates_key,
                         AnkiDroidR.string.ankiquest_ecosystem_key,
                         AnkiDroidR.string.ankiquest_debug_info_key,
                         R.string.aq_privacy_key,
+                    ),
+                targetContext.getString(AnkiDroidR.string.ankiquest_donation_group_key) to
+                    keys(
+                        AnkiDroidR.string.ankiquest_donation_key,
+                        AnkiDroidR.string.ankiquest_donation_campaign_key,
+                        AnkiDroidR.string.ankiquest_donation_public_key,
+                        AnkiDroidR.string.ankiquest_donation_id_key,
+                        AnkiDroidR.string.ankiquest_donation_earlier_key,
+                        AnkiDroidR.string.ankiquest_donation_page_key,
+                        AnkiDroidR.string.ankiquest_donation_lost_key,
+                        AnkiDroidR.string.ankiquest_donation_code_key,
+                        AnkiDroidR.string.ankiquest_donation_move_key,
+                        AnkiDroidR.string.ankiquest_donation_saved_code_key,
                     ),
             ),
             layout(AnkiDroidR.xml.preferences_ankiquest),
@@ -108,7 +120,6 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
             keys(
                 R.string.ankiquest_url_key,
                 R.string.ankiquest_user_key,
-                R.string.ankiquest_token_key,
                 R.string.ankiquest_test_key,
                 AnkiDroidR.string.ankiquest_debug_info_key,
             ),
@@ -116,7 +127,12 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
         )
         assertEquals(keys(R.string.ankiquest_sign_out_others_key), groups[targetContext.getString(R.string.ankiquest_devices_key)])
         assertEquals(
-            keys(R.string.ankiquest_upload_all_key, R.string.ankiquest_export_key, R.string.ankiquest_delete_account_key),
+            keys(
+                R.string.ankiquest_upload_all_key,
+                R.string.ankiquest_export_key,
+                R.string.aq_reports_key,
+                R.string.ankiquest_delete_account_key,
+            ),
             groups[""],
         )
     }

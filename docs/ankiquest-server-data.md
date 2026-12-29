@@ -27,7 +27,7 @@ To test against a server change before it reaches `master`:
 ```sh
 ankiquest-ci server-data --ref <branch, tag or full commit SHA>
 ankiquest-ci server-data --from ../AnkiQuest-Server   # a local checkout
-./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'com.ichi2.anki.ankiquest.AnkiquestApiContractTest'
+./gradlew :AnkiDroid:testFullDebugUnitTest --tests 'org.ankiquest.AnkiquestApiContractTest'
 ```
 
 The API contract workflow takes the same ref as its optional `server_ref`
@@ -52,6 +52,20 @@ of those examples, a key path in it or a JSON type at that path.
 
 ## When the server changes
 
+The required unit test job runs `AnkiquestApiContractTest` with the other
+tests. It then runs `.github/api_contract.py check`, which fails unless the
+report is complete and every test in the class ran and passed.
+
+The API contract check, which isn't required to merge, runs the class again.
+On a pull request or in the merge queue it repeats a failed run on the base
+commit with the same server data and names the tests that fail there too.
+Those are probably server changes, but the comparison never lets a failure
+pass: the same test can hide a regression.
+
+Values the server may change on its own, such as the default reminder limit,
+are not pinned in the contract test. `AnkiquestServerDefaultsTest` compares
+them with the app's fallbacks, only in the API contract check.
+
 A server change that breaks these tests is fixed in the same change, or
 Android is updated right after. CI on every pull request and on `master`
 fetches `master` again, so a breaking server merge turns them red until
@@ -66,7 +80,7 @@ Run the workflow helper tests with `node --experimental-strip-types --test .gith
 Rules both clients compute move into AnkiQuest-Server's `crates/rules`, one
 at a time (AnkiQuest/AnkiQuest-Server#83, `docs/shared-rules.md` there).
 The app calls them through UniFFI's Kotlin bindings and JNA, in the
-`:ankiquest-rules` module: `com.ichi2.anki.ankiquest.AnkiquestSharedRules`
+`:ankiquest-rules` module: `org.ankiquest.AnkiquestSharedRules`
 there is the only code that imports the bindings (`org.ankiquest.rules`),
 and no other module sees them; the rest of the app uses the module's own
 types (`AnkiquestOptimizeRule`, `AnkiquestGoalCardsRule`). Nothing is

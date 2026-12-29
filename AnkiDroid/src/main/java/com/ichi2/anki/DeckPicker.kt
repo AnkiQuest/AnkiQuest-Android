@@ -96,15 +96,10 @@ import com.ichi2.anki.InitialActivity.StartupFailure.StorageUndecided
 import com.ichi2.anki.StudyOptionsFragment.Companion.registerStudyOptionsAddEditReminderHandler
 import com.ichi2.anki.StudyOptionsFragment.Companion.registerStudyOptionsStudyHandler
 import com.ichi2.anki.account.AccountActivity
-import com.ichi2.anki.analytics.AnkiDroidUsageAnalytics
 import com.ichi2.anki.android.back.exitViaDoubleTapBackCallback
 import com.ichi2.anki.android.input.ShortcutGroup
 import com.ichi2.anki.android.input.shortcut
 import com.ichi2.anki.android.view.locationInWindow
-import com.ichi2.anki.ankiquest.AnkiquestDeckPickerHooks
-import com.ichi2.anki.ankiquest.AnkiquestDeckShare
-import com.ichi2.anki.ankiquest.AnkiquestNavigation
-import com.ichi2.anki.ankiquest.AnkiquestStudySession
 import com.ichi2.anki.common.android.AdaptionUtil
 import com.ichi2.anki.common.android.animationDisabled
 import com.ichi2.anki.common.android.appContext
@@ -145,7 +140,6 @@ import com.ichi2.anki.dialogs.BackupPromptDialog
 import com.ichi2.anki.dialogs.CreateDeckDialog
 import com.ichi2.anki.dialogs.DatabaseErrorDialog.CustomExceptionData
 import com.ichi2.anki.dialogs.DatabaseErrorDialog.DatabaseErrorDialogType
-import com.ichi2.anki.dialogs.DeckPickerAnalyticsOptInDialog
 import com.ichi2.anki.dialogs.DeckPickerBackupNoSpaceLeftDialog
 import com.ichi2.anki.dialogs.DeckPickerConfirmDeleteDeckDialog
 import com.ichi2.anki.dialogs.DeckPickerContextMenu
@@ -243,6 +237,10 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import net.ankiweb.rsdroid.Translations
+import org.ankiquest.AnkiquestDeckPickerHooks
+import org.ankiquest.AnkiquestDeckShare
+import org.ankiquest.AnkiquestNavigation
+import org.ankiquest.AnkiquestStudySession
 import timber.log.Timber
 import java.io.File
 import com.ichi2.anki.common.android.R as CommonR
@@ -2001,11 +1999,6 @@ open class DeckPicker :
             onFinishedStartup()
         } else if (skip < 2 && !InitialActivity.isLatestVersion(preferences)) {
             Timber.i("AnkiDroid is being updated and a collection already exists.")
-            // The user might appreciate us now, see if they will help us get better?
-            if (!preferences.contains(AnkiDroidUsageAnalytics.PREF_ANALYTICS_OPTIN)) {
-                displayAnalyticsOptInDialog()
-            }
-
             // For upgrades, we check if we are upgrading
             // to a version that contains additions to the database integrity check routine that we would
             // like to run on all collections. A missing version number is assumed to be a fresh
@@ -2058,11 +2051,6 @@ open class DeckPicker :
         duration: Int = Snackbar.LENGTH_LONG,
     ) {
         binding.rootLayout.post { showSnackbar(text, duration) }
-    }
-
-    @VisibleForTesting
-    protected open fun displayAnalyticsOptInDialog() {
-        DeckPickerAnalyticsOptInDialog.show(this)
     }
 
     private fun undo() {
@@ -2381,7 +2369,7 @@ open class DeckPicker :
         if (study.isEmptyRegularDeck) {
             showEmptyDeckSnackbar()
             updateUi()
-        } else {
+        } else if (!StudyCompletionUi.showWaitingReviews(this, study)) {
             StudyCompletionUi.openCongratsPage(this)
         }
     }

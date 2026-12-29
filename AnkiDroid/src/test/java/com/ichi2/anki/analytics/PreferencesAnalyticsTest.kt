@@ -7,9 +7,9 @@ import com.ichi2.anki.CommonPreferenceKey
 import com.ichi2.anki.EmptyApplicationCategory
 import com.ichi2.anki.R
 import com.ichi2.anki.RobolectricTest
-import com.ichi2.anki.ankiquest.AnkiquestAnalyticsExclusions
 import com.ichi2.anki.preferences.PreferenceTestUtils
 import com.ichi2.testutils.EmptyApplication
+import org.ankiquest.AnkiquestAnalyticsExclusions
 import org.hamcrest.MatcherAssert.assertThat
 import org.junit.Test
 import org.junit.experimental.categories.Category
@@ -33,8 +33,6 @@ class PreferencesAnalyticsTest : RobolectricTest() {
     /** Keys of preferences that shouldn't be reported */
     private val excludedPrefs: Set<String> =
         setOf(
-            // Share feature usage: analytics are only reported if this is enabled :)
-            R.string.analytics_opt_in_key, // analytics_opt_in_v2
             // Screens: don't have a value
             R.string.pref_general_screen_key, // generalScreen
             R.string.pref_reviewing_screen_key, // reviewingScreen

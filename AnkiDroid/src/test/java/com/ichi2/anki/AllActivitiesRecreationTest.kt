@@ -8,10 +8,6 @@ import androidx.core.content.edit
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider
 import com.ichi2.anki.account.AccountActivity
-import com.ichi2.anki.ankiquest.AnkiquestApkHandoffActivity
-import com.ichi2.anki.ankiquest.AnkiquestGalleryActivity
-import com.ichi2.anki.ankiquest.AnkiquestShareActivity
-import com.ichi2.anki.ankiquest.AnkiquestWidgetConfig
 import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.multimedia.MultimediaActivity
 import com.ichi2.anki.preferences.PreferencesActivity
@@ -24,6 +20,11 @@ import com.ichi2.testutils.grantWritePermissions
 import com.ichi2.testutils.skipTest
 import com.ichi2.widget.cardanalysis.CardAnalysisWidgetConfig
 import com.ichi2.widget.deckpicker.DeckPickerWidgetConfig
+import org.ankiquest.AnkiquestApkHandoffActivity
+import org.ankiquest.AnkiquestGalleryActivity
+import org.ankiquest.AnkiquestProviderReturnActivity
+import org.ankiquest.AnkiquestShareActivity
+import org.ankiquest.AnkiquestWidgetConfig
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.equalTo
 import org.junit.Before
@@ -164,6 +165,8 @@ class AllActivitiesRecreationTest : RobolectricTest() {
             listOf(
                 // Notification handoff is a no-display trampoline and always finishes in onCreate.
                 AnkiquestApkHandoffActivity::class.java,
+                // A provider sign-in return without a pending sign-in opens settings and finishes.
+                AnkiquestProviderReturnActivity::class.java,
                 AnkiquestShareActivity::class.java,
                 AnkiquestGalleryActivity::class.java,
                 AnkiquestWidgetConfig::class.java,

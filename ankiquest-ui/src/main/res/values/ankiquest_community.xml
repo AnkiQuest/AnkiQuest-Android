@@ -16,6 +16,11 @@
     <string name="aq_reminder_weekly_closing_summary">An optional nudge before the weekly competition ends.</string>
     <string name="aq_reminder_weekly_recap" maxLength="41">Weekly recap</string>
     <string name="aq_reminder_weekly_recap_summary">Your study days, XP, daily wins, weekly position, and improvement.</string>
+    <!-- The header of a reminder notification that holds several reminders: how many follow the first one. -->
+    <plurals name="aq_reminders_more">
+        <item quantity="one">+%d more reminder</item>
+        <item quantity="other">+%d more reminders</item>
+    </plurals>
     <string name="aq_reminders_hour" maxLength="41">Daily reminder at</string>
 
     <!-- Privacy notice (settings › AnkiQuest › App & data) -->

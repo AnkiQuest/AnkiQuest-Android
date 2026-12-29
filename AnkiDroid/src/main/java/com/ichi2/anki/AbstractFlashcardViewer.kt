@@ -520,10 +520,11 @@ abstract class AbstractFlashcardViewer :
         updateCurrentCard()
 
         if (currentCard == null) {
-            closeReviewer(RESULT_NO_MORE_CARDS)
-            // When launched with a shortcut, we want to display a message when finishing
-            if (intent.getBooleanExtra(EXTRA_STARTED_WITH_SHORTCUT, false)) {
-                StudyCompletionUi.displayFromShortcut(this)
+            // Finish only after the shortcut has handed off its completion UI.
+            try {
+                StudyCompletionUi.completeShortcut(this)
+            } finally {
+                closeReviewer(RESULT_NO_MORE_CARDS)
             }
             return
         }

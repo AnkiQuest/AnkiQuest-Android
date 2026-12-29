@@ -3,6 +3,7 @@
 
 import com.android.build.api.variant.FilterConfiguration.FilterType
 import com.ichi2.anki.gradle.AnkiquestBrandingTask
+import com.ichi2.anki.gradle.AnkiquestLocales
 import com.ichi2.anki.gradle.UpstreamCommit
 import com.ichi2.anki.gradle.VersionCodeTasks
 import com.ichi2.anki.gradle.WriteReleaseMetadata
@@ -30,18 +31,9 @@ plugins {
     id("idea")
 }
 
-repositories {
-    // Robolectric from Google's mirror of Maven Central: see settings.gradle.kts
-    maven {
-        url = uri("https://maven-central.storage-download.googleapis.com/maven2")
-        content { includeGroup("org.robolectric") }
-    }
-    google()
-    mavenCentral()
-    maven { url = uri("https://jitpack.io") }
-}
-
 keeper {
+    // Its own repository would hide the ones in settings.gradle.kts, which lists it instead
+    automaticR8RepoManagement.set(false)
     traceReferences {
         // Silence missing definitions
         arguments.set(listOf("--map-diagnostics:MissingDefinitionsDiagnostic", "error", "none"))
@@ -191,6 +183,8 @@ android {
         buildConfigField("int", "ANKIQUEST_RELEASE", (project.findProperty("ankiquestRelease") ?: "0").toString())
         buildConfigField("int", "ANKIQUEST_NIGHTLY", (project.findProperty("ankiquestNightly") ?: "0").toString())
         buildConfigField("String", "ANKIQUEST_UPDATES", "\"${ankiquestUpdates.get()}\"")
+        // Where donations to the RWKV campaign go; empty sends it nothing. Test builds name a local stand-in.
+        buildConfigField("String", "ANKIQUEST_DONATION_CAMPAIGN", "\"${project.findProperty("ankiquestDonationCampaign") ?: ""}\"")
         resValue("string", "app_name", "AnkiDroid")
 
         // The version number is of the form:
@@ -214,9 +208,9 @@ android {
         //
         // This ensures the correct ordering between the various types of releases (dev < alpha < beta < release) which is
         // needed for upgrades to be offered correctly.
-        versionCode = 22600118
+        versionCode = 22600119
         // If you change this to a new version, you probably also want to update .gradle/workflows/milestone.yml for the new version...
-        versionName = "2.26.0alpha18"
+        versionName = "2.26.0alpha19"
         testApplicationId = "com.ichi2.anki.tests"
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner = "com.ichi2.testutils.NewCollectionPathTestRunner"
@@ -239,33 +233,6 @@ android {
                 this.versionCode = 50000000 + questRelease.toInt() * 1000 + questNightly.toInt()
             }
         }
-
-        // GA4 Measurement Protocol api_secret. Sourced from `local.properties`
-        // (ANALYTICS_API_KEY) or the ANALYTICS_API_KEY env var; falls back to
-        // a dummy value so contributor builds still compile.
-        //
-        // The dummy key is rejected by GA's ingest, so analytics requests from
-        // unsigned/local builds go nowhere this means `setDevMode()` (100%
-        // sampling) has no observable effect on a build without the real key.
-        //
-        // Google documents the api_secret as private, and the Measurement Protocol
-        // as intended for trusted/server-side use:
-        // https://developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events#api_secret
-        // Shipping it in the APK means anyone can extract it and post junk events to
-        // the property, which would corrupt our reporting. We accept that: there is no
-        // server-side path for an offline-first app, the property holds no user data,
-        // and a polluted property can be rotated by issuing a new secret.
-        val properties = Properties()
-        val localPropsFile = project.rootProject.file("local.properties")
-        if (localPropsFile.exists()) {
-            properties.load(localPropsFile.inputStream())
-        }
-
-        val apiKey =
-            properties.getProperty("ANALYTICS_API_KEY")?.takeIf { it.isNotEmpty() }
-                ?: System.getenv("ANALYTICS_API_KEY")?.takeIf { it.isNotEmpty() } ?: "DUMMY_API_XXX"
-        // Keep credentials out of BuildConfig: ACRA collects its fields through reflection.
-        resValue("string", "ga_api_secret", apiKey)
     }
     signingConfigs {
         create("release") {
@@ -426,6 +393,8 @@ android {
                         test.systemProperty("screenshot.accessibilityScan", project.hasProperty("accessibilityScan"))
                         // Screens for the README banner: see docs/graphics/banner.toml
                         test.systemProperty("screenshot.banner", project.hasProperty("readmeBanner"))
+                        // Store listing screenshots: see AnkiquestStoreScreenshots
+                        test.systemProperty("screenshot.store", project.hasProperty("storeListing"))
                     }
                     // Ensures that no EmptyApplication test relies on AnkiDroidApp
                     //  by only running EmptyApplication tests
@@ -501,6 +470,14 @@ androidComponents.onVariants { variant ->
     variant.sources.res?.addGeneratedSourceDirectory(ankiquestBranding, AnkiquestBrandingTask::output)
 }
 
+// AnkiQuest: Google Play rejects an app bundle with upstream's values-heb, values-ind and values-tgl.
+// Release builds keep every locale the modules translate, with those under the codes Android and
+// Play use, which common/android copies them to (buildSrc AnkiquestLocales.kt).
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    val resourceDirectories = rootProject.subprojects.map { it.file("src/main/res") }
+    variant.androidResources.localeFilters.addAll(AnkiquestLocales.filters(resourceDirectories))
+}
+
 // AnkiQuest: the shared rules come from :ankiquest-rules; the unit tests load this machine's desktop
 // library from the same release (buildSrc AnkiquestRules.kt).
 useRulesHostLibrary()
@@ -508,7 +485,19 @@ useRulesHostLibrary()
 androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
     // We want the same version stream for all ABIs in debug but for release we can split them
     val versionCodes = mapOf("armeabi-v7a" to 1, "x86" to 2, "arm64-v8a" to 3, "x86_64" to 4)
+    // AnkiQuest: Google Play gets the play flavor as an app bundle. The bundle takes the version
+    // code of the variant's main output, which without a universal APK is the first ABI split,
+    // armeabi-v7a (1 * 10^8 + base). Play builds each device's APK from the bundle with that code.
+    // Every play output gets digit 9 instead, above the ABI digits 0 to 4 of the APKs on GitHub
+    // and F-Droid, so a phone that installed one of those gets the Play build as an update.
+    // The largest code, 9 * 10^8 + 99999999, stays under Play's maximum of 2100000000.
+    val playDigit = 9
     variant.outputs.forEach { output ->
+        if (variant.flavorName == "play") {
+            output.versionCode.set(playDigit * 100000000 + output.versionCode.get())
+            return@forEach
+        }
+
         // Universal APKs keep their base version code; return early
         val abi = output.filters.find { it.filterType == FilterType.ABI }?.identifier ?: return@forEach
 
@@ -893,8 +882,6 @@ dependencies {
     implementation(project(":vbpd"))
     "baselineProfile"(project(":baselineprofile"))
     implementation(project(":widgets"))
-
-    implementation(libs.google.analytics.kt)
 
     implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- %1$d reviews held back by RWKV spacing -->
+    <string name="ankiquest_rwkv_spacing_title">Reviews waiting (%1$d)</string>
+    <string name="ankiquest_rwkv_spacing_explanation">RWKV spaces these reviews apart. No cards are ready right now. Try again later.</string>
+    <string name="ankiquest_rwkv_spacing_options">More options</string>
+</resources>

@@ -7,4 +7,5 @@
     <string name="aq_board_streak_count">Série de %1$s jours</string>
     <string name="aq_board_group_missing">Ce groupe n’est plus disponible. Tes amis sont affichés.</string>
     <string name="aq_board_group_unavailable">Ce groupe n’est plus disponible pour toi.</string>
+    <string name="aq_board_known">Toutes tes connaissances</string>
 </resources>
