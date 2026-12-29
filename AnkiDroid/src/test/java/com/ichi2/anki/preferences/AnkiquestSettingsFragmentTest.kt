@@ -648,16 +648,15 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
     }
 
     @Test
-    fun `both donation switches are disabled until verified collection status exists`() {
+    fun `donation switches are hidden without export and disabled until verified`() {
         AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.MISSING
         val fragment = open()
         val group = fragment.preference<PreferenceCategory>(AnkiDroidR.string.ankiquest_donation_group_key)
-        assertTrue(group.isVisible)
         assertEquals(targetContext.getString(AnkiDroidR.string.aq_donation_setting), group.title)
         val keys = listOf(AnkiDroidR.string.ankiquest_donation_key, AnkiDroidR.string.ankiquest_donation_campaign_key)
         for (key in keys) {
             val donation = fragment.switch(key)
-            assertTrue(donation.isVisible)
+            assertFalse(donation.isVisible)
             assertFalse(donation.isEnabled)
             assertFalse(donation.isChecked)
             assertEquals(
@@ -769,6 +768,33 @@ class AnkiquestSettingsFragmentTest : RobolectricTest() {
                 }
                 assertEquals(offered, fragment.preference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible)
                 assertEquals(offered, fragment.preference<PreferenceCategory>(AnkiDroidR.string.ankiquest_donation_group_key).isVisible)
+            }
+        }
+
+    @Test
+    fun `without export an existing donation can still be withdrawn`() =
+        withDonation(AnkiquestDonationRule.Consent(donating, withdrawn)) {
+            AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.MISSING
+            val fragment = open()
+            val active = fragment.switch(AnkiDroidR.string.ankiquest_donation_key)
+            assertTrue(active.isVisible)
+            assertTrue(active.isEnabled)
+            assertTrue(active.isChecked)
+            assertFalse(fragment.switch(AnkiDroidR.string.ankiquest_donation_campaign_key).isVisible)
+        }
+
+    @Test
+    fun `without export the campaign ID and saved code remain accessible`() =
+        withDonation(AnkiquestDonationRule.Consent(withdrawn, withdrawn), DONATION_ID) {
+            AnkiquestDonationPrompt.exported = AnkiquestDonationRule.Export.MISSING
+            val fragment = open()
+            assertTrue(fragment.preference<PreferenceCategory>(AnkiDroidR.string.ankiquest_donation_group_key).isVisible)
+            assertTrue(fragment.preference<Preference>(AnkiDroidR.string.ankiquest_donation_saved_code_key).isVisible)
+            val id = fragment.preference<Preference>(AnkiDroidR.string.ankiquest_donation_id_key)
+            assertTrue(id.isVisible)
+            assertEquals(DONATION_ID, id.summary)
+            for (key in donationKeys) {
+                assertFalse(fragment.switch(key).isVisible)
             }
         }
 

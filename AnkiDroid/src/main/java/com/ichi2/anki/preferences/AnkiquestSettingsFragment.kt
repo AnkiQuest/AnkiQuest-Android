@@ -975,10 +975,12 @@ class AnkiquestSettingsFragment : SettingsFragment() {
         val consent = decision?.current()
         val available = AnkiquestDonationPrompt.export() == AnkiquestDonationRule.Export.AVAILABLE
         val campaign = AnkiquestDonation.campaign != null
-        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible = offered && campaign
+        // Export is needed to enroll, but never to withdraw or recover an earlier donation.
+        val canEnroll = available && offered
+        requirePreference<Preference>(AnkiDroidR.string.ankiquest_donation_page_key).isVisible = canEnroll && campaign
         for ((key, recipient) in DONATION_SWITCHES) {
             val donation = requirePreference<SwitchPreferenceCompat>(key)
-            donation.isVisible = offered && (campaign || recipient == Recipient.SERVER)
+            donation.isVisible = canEnroll && (campaign || recipient == Recipient.SERVER)
             if (decision == null || consent == null) {
                 donation.isEnabled = false
                 donation.isChecked = false
