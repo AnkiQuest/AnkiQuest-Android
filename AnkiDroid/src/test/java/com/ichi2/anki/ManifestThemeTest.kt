@@ -44,6 +44,8 @@ class ManifestThemeTest : AndroidTest {
             "com.ichi2.anki.IntentHandler" to android.R.style.Theme_Translucent_NoTitleBar,
             // private notification trampoline: hands off only on tap, then finishes without a window
             "org.ankiquest.AnkiquestApkHandoffActivity" to android.R.style.Theme_NoDisplay,
+            // browser return from a provider sign-in: trades the code, then opens settings and finishes
+            "org.ankiquest.AnkiquestProviderReturnActivity" to android.R.style.Theme_Translucent_NoTitleBar,
             // ACRA crash report dialog
             "com.ichi2.anki.analytics.AnkiDroidCrashReportDialog" to android.R.style.Theme_DeviceDefault_Dialog,
             // transparent window: the editor is displayed as a dialog over the caller

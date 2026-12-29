@@ -667,6 +667,30 @@ class AnkiquestSettingsSyncTest : RobolectricTest() {
     }
 
     @Test
+    fun `private settings stay while the player has to sign in again`() {
+        AnkiquestSettingsSync.switchOwner(prefs())
+        save(SPANISH)
+
+        AnkiquestTestSignIn.end(assertNotNull(HomeAccount.current(prefs())))
+        AnkiquestSettingsSync.switchOwner(prefs())
+        assertEquals(SPANISH, AnkiquestCountdowns.read(prefs()))
+
+        // The player signs in again, with a password or a provider.
+        val current = prefs()
+        val session =
+            AnkiquestSession.of(
+                current.getString(AnkiquestPreferences.PREF_URL, null),
+                current.getString(AnkiquestPreferences.PREF_USER, null),
+                "new-token",
+            )
+        AnkiquestSessions.replace(current, session) {
+            HomeAccount.current(current)?.let { AnkiquestEndedSession.resume(this, current, it) }
+        }
+        AnkiquestSettingsSync.switchOwner(prefs())
+        assertEquals(SPANISH, AnkiquestCountdowns.read(prefs()))
+    }
+
+    @Test
     fun `countdowns made while signed out stay on this phone`() {
         AnkiquestSettingsSync.switchOwner(prefs())
         save(SPANISH)

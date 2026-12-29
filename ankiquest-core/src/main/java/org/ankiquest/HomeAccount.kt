@@ -26,7 +26,7 @@ data class HomeAccount(
     private data class Stored(
         val server: String?,
         val user: String?,
-        val token: String?,
+        val session: AnkiquestSession?,
         val fallbackUser: String?,
         val language: String?,
     )
@@ -56,29 +56,25 @@ data class HomeAccount(
             Stored(
                 preferences.text(AnkiquestPreferences.PREF_URL),
                 preferences.text(AnkiquestPreferences.PREF_USER),
-                preferences.text(AnkiquestPreferences.PREF_TOKEN),
+                AnkiquestSessions.read(preferences),
                 preferences.text("username"),
                 preferences.text("language"),
             )
-
-        private fun SharedPreferences.text(key: String): String? =
-            try {
-                getString(key, null)
-            } catch (_: ClassCastException) {
-                null
-            }
 
         private fun resolve(stored: Stored): HomeAccount? {
             resolved?.let { (key, account) ->
                 if (key == stored && account?.language == AnkiquestLanguage.tag(stored.language)) return account
             }
-            return from(stored.server, stored.user, stored.token, stored.fallbackUser.orEmpty(), stored.language).also {
+            return from(stored.server, stored.user, stored.session, stored.fallbackUser.orEmpty(), stored.language).also {
                 resolved = stored to it
             }
         }
 
         /** A credential change invalidates private presentation state, including a same-user token change. */
-        fun fingerprint(settings: Map<String, *> = AnkiquestStore.preferences().all): String {
+        fun fingerprint(
+            settings: Map<String, *> = AnkiquestStore.preferences().all,
+            session: AnkiquestSession? = AnkiquestSessions.read(settings),
+        ): String {
             val player =
                 (settings[AnkiquestPreferences.PREF_USER] as? String).orEmpty().trim().ifEmpty {
                     (settings["username"] as? String).orEmpty().trim()
@@ -87,7 +83,7 @@ data class HomeAccount(
                 settings[AnkiquestPreferences.PREF_URL].toString(),
                 settings[AnkiquestPreferences.PREF_USER].toString(),
                 player,
-                settings[AnkiquestPreferences.PREF_TOKEN].toString(),
+                session?.token.toString(),
             )
         }
 
@@ -98,21 +94,22 @@ data class HomeAccount(
             from(
                 settings[AnkiquestPreferences.PREF_URL] as? String,
                 settings[AnkiquestPreferences.PREF_USER] as? String,
-                settings[AnkiquestPreferences.PREF_TOKEN] as? String,
+                AnkiquestSessions.read(settings),
                 fallbackUser,
                 settings["language"] as? String,
             )
 
-        private fun from(
+        internal fun from(
             url: String?,
             player: String?,
-            credential: String?,
+            session: AnkiquestSession?,
             fallbackUser: String,
             language: String?,
         ): HomeAccount? {
             val server = url.orEmpty().trim().trimEnd('/')
             val user = player.orEmpty().trim().ifEmpty { fallbackUser.trim() }
-            val token = credential.orEmpty().trim()
+            // A session made for another server or player must never be sent for this one.
+            val token = session?.takeIf { it.covers(url, player) }?.token.orEmpty()
             val parsed = server.toHttpUrlOrNull() ?: return null
             if (user.isEmpty() || parsed.username.isNotEmpty() || parsed.password.isNotEmpty() || parsed.query != null ||
                 parsed.fragment != null || !AnkiquestHosts.secure(parsed)

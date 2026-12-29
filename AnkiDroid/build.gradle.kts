@@ -3,6 +3,7 @@
 
 import com.android.build.api.variant.FilterConfiguration.FilterType
 import com.ichi2.anki.gradle.AnkiquestBrandingTask
+import com.ichi2.anki.gradle.AnkiquestLocales
 import com.ichi2.anki.gradle.UpstreamCommit
 import com.ichi2.anki.gradle.VersionCodeTasks
 import com.ichi2.anki.gradle.WriteReleaseMetadata
@@ -182,6 +183,8 @@ android {
         buildConfigField("int", "ANKIQUEST_RELEASE", (project.findProperty("ankiquestRelease") ?: "0").toString())
         buildConfigField("int", "ANKIQUEST_NIGHTLY", (project.findProperty("ankiquestNightly") ?: "0").toString())
         buildConfigField("String", "ANKIQUEST_UPDATES", "\"${ankiquestUpdates.get()}\"")
+        // Where donations to the RWKV campaign go; empty sends it nothing. Test builds name a local stand-in.
+        buildConfigField("String", "ANKIQUEST_DONATION_CAMPAIGN", "\"${project.findProperty("ankiquestDonationCampaign") ?: ""}\"")
         resValue("string", "app_name", "AnkiDroid")
 
         // The version number is of the form:
@@ -390,6 +393,8 @@ android {
                         test.systemProperty("screenshot.accessibilityScan", project.hasProperty("accessibilityScan"))
                         // Screens for the README banner: see docs/graphics/banner.toml
                         test.systemProperty("screenshot.banner", project.hasProperty("readmeBanner"))
+                        // Store listing screenshots: see AnkiquestStoreScreenshots
+                        test.systemProperty("screenshot.store", project.hasProperty("storeListing"))
                     }
                     // Ensures that no EmptyApplication test relies on AnkiDroidApp
                     //  by only running EmptyApplication tests
@@ -465,6 +470,14 @@ androidComponents.onVariants { variant ->
     variant.sources.res?.addGeneratedSourceDirectory(ankiquestBranding, AnkiquestBrandingTask::output)
 }
 
+// AnkiQuest: Google Play rejects an app bundle with upstream's values-heb, values-ind and values-tgl.
+// Release builds keep every locale the modules translate, with those under the codes Android and
+// Play use, which common/android copies them to (buildSrc AnkiquestLocales.kt).
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    val resourceDirectories = rootProject.subprojects.map { it.file("src/main/res") }
+    variant.androidResources.localeFilters.addAll(AnkiquestLocales.filters(resourceDirectories))
+}
+
 // AnkiQuest: the shared rules come from :ankiquest-rules; the unit tests load this machine's desktop
 // library from the same release (buildSrc AnkiquestRules.kt).
 useRulesHostLibrary()
@@ -472,7 +485,19 @@ useRulesHostLibrary()
 androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
     // We want the same version stream for all ABIs in debug but for release we can split them
     val versionCodes = mapOf("armeabi-v7a" to 1, "x86" to 2, "arm64-v8a" to 3, "x86_64" to 4)
+    // AnkiQuest: Google Play gets the play flavor as an app bundle. The bundle takes the version
+    // code of the variant's main output, which without a universal APK is the first ABI split,
+    // armeabi-v7a (1 * 10^8 + base). Play builds each device's APK from the bundle with that code.
+    // Every play output gets digit 9 instead, above the ABI digits 0 to 4 of the APKs on GitHub
+    // and F-Droid, so a phone that installed one of those gets the Play build as an update.
+    // The largest code, 9 * 10^8 + 99999999, stays under Play's maximum of 2100000000.
+    val playDigit = 9
     variant.outputs.forEach { output ->
+        if (variant.flavorName == "play") {
+            output.versionCode.set(playDigit * 100000000 + output.versionCode.get())
+            return@forEach
+        }
+
         // Universal APKs keep their base version code; return early
         val abi = output.filters.find { it.filterType == FilterType.ABI }?.identifier ?: return@forEach
 

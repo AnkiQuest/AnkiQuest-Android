@@ -33,10 +33,10 @@
     <string name="aq_home_quests">Daily quests</string>
     <string name="aq_home_progress_fraction">%1$d / %2$d</string>
     <string name="aq_home_quest_done">Complete · %1$d XP</string>
-    <string name="aq_home_connected">Connect once for shared goals and progress. Your local decks are ready to study.</string>
+    <string name="aq_home_connected">Connect once for shared goals and progress.</string>
     <string name="aq_home_connect">Connect AnkiQuest</string>
     <string name="aq_home_offline">Could not connect. Local studying still works.</string>
-    <string name="aq_home_auth">Your member access needs attention. Check the server, player, and token in preferences.</string>
+    <string name="aq_home_auth">Your member access needs attention. Sign in again in preferences.</string>
     <string name="aq_home_server_error">Shared progress could not be loaded. Try refreshing.</string>
     <string name="aq_home_retry">Refresh shared progress</string>
     <string name="aq_home_account_route_changed">This notification belongs to a different account. Showing this account’s Activity instead.</string>

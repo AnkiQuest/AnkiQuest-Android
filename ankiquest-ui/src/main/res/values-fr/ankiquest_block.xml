@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_block">Bloquer</string>
+    <string name="aq_block_confirm">Bloquer %s ? Vous ne pourrez plus vous voir ni vous contacter. Si vous êtes amis, cela prend fin aussi. Cette personne n’en est pas informée.</string>
+    <string name="aq_block_done">%s est dans ta liste de blocage. Tu peux débloquer cette personne dans Amis.</string>
+    <string name="aq_block_title">Bloqués</string>
+    <string name="aq_block_hint">Toi et ces personnes ne pouvez pas vous voir ni vous contacter. Elles n’en sont pas informées.</string>
+    <string name="aq_block_undo">Débloquer</string>
+    <string name="aq_block_undone">%s n’est plus dans ta liste de blocage.</string>
+</resources>

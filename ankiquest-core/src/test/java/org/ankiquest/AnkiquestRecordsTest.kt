@@ -47,6 +47,7 @@ class AnkiquestRecordsTest {
     @Before
     fun prepare() {
         SharedPreferencesTestHook.override = targetContext.sharedPrefs()
+        AnkiquestSessions.override = PreferenceSessions
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             val seen = Seen(exchange.requestURI.rawPath, exchange.requestURI.rawQuery, exchange.requestHeaders.getFirst("Authorization"))
@@ -70,6 +71,7 @@ class AnkiquestRecordsTest {
     fun stop() {
         server.stop(0)
         SharedPreferencesTestHook.override = null
+        AnkiquestSessions.override = null
     }
 
     @Test

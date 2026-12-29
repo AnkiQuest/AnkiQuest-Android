@@ -2,7 +2,6 @@
 
 package org.ankiquest
 
-import androidx.core.content.edit
 import com.ichi2.anki.AnkiDroidApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -303,9 +302,14 @@ internal object AnkiquestAccountSettings {
 
     /**
      * Ends this device's session on the server when it can, and then forgets the account here either
-     * way: signing out must work offline too.
+     * way: signing out must work offline too. A withdrawn donation the server hasn't heard of yet
+     * keeps the session until it has, without the app being signed in.
      */
     suspend fun signOutHere(account: HomeAccount) {
+        if (AnkiquestDonation.leave(AnkiDroidApp.instance, account)) {
+            signOut(account)
+            return
+        }
         try {
             devices(account).firstOrNull { it.current }?.let { signOutDevice(account, it.id) }
         } catch (e: CancellationException) {
@@ -336,10 +340,9 @@ internal object AnkiquestAccountSettings {
         rememberUsername: Boolean,
     ) {
         if (HomeAccount.current()?.scope != account.scope) return
-        AnkiDroidApp.sharedPrefs().edit {
+        AnkiquestSessions.replace(AnkiDroidApp.sharedPrefs(), session = null) {
             if (rememberUsername) putString(usernameKey(account.server), account.user) else remove(usernameKey(account.server))
             AnkiquestProfileChoice.clear(this, account)
-            remove(AnkiquestPreferences.PREF_TOKEN)
             remove(AnkiquestPreferences.PREF_USER)
         }
     }

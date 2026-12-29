@@ -825,6 +825,18 @@ class ProfileManagerTest {
     }
 
     @Test
+    fun `deleteProfile removes a profile with a damaged ID`() {
+        val damaged = ProfileId("p_damaged_id")
+        val manager = ProfileManager.create(context)
+        val metadata = ProfileManager.ProfileMetadata(ProfileName.fromTrustedSource("Damaged"))
+        prefs.edit(commit = true) { putString(damaged.value, metadata.toJson()) }
+
+        manager.deleteProfile(damaged)
+
+        assertFalse(manager.getAllProfiles().containsKey(damaged))
+    }
+
+    @Test
     fun `deleteProfile does not remove other profiles`() {
         val manager = ProfileManager.create(context)
         val keep = manager.createNewProfile(ProfileName.fromTrustedSource("Keep"))

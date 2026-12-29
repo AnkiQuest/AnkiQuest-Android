@@ -39,6 +39,11 @@ runs the API contract test against them.
 `ankiquest_labels.yml` runs AnkiQuest/Infra's shared labelling workflows; the
 label set is `labels.json` there.
 
+`ankiquest_store_screenshots.yml` records the store listing's screenshots
+(`AnkiquestStoreScreenshots`, dark) for phones, 7-inch and 10-inch tablets and
+foldables, and uploads them as the `store-screenshots` artifact, one folder per
+screen. It fails when a screenshot has the wrong size or an alpha channel.
+
 ### Merge queue cancellation
 
 GitHub can leave jobs running after their merge group has been removed.

@@ -2,6 +2,10 @@ AnkiDroid with [AnkiQuest](https://github.com/AnkiQuest/AnkiQuest-Desktop): stud
 
 **Sign in once more.** AnkiQuest now keeps your sign-in on this phone only, so phone backups no longer contain it. After this update, sign in again in each profile. Your settings stay, and reviews you do before that upload afterwards.
 
+**Sign in with Google, GitHub or GitLab.** On a server that offers it, Settings → AnkiQuest → Sign in has a button for each provider. It signs you in, or creates your account, in the browser, without a token to copy.
+
+**Download companions.** Companion packs now come from [AnkiQuest.github.io](https://github.com/AnkiQuest/ankiquest.github.io/releases). quest-25 and older can no longer download them; this release can.
+
 **Rest days.** Pick up to two weekdays off on your own profile. Missing one keeps your streak and uses no freeze.
 
 **Streaks and goals.** The day after a streak ends, your companion is hurt until you study again. Today's goal leaves out cards that are buried until tomorrow. Turning streak protection off removes freezes from your whole history; turning it on brings them back.

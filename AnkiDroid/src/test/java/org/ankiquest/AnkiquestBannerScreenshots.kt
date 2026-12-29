@@ -57,16 +57,33 @@ import com.ichi2.anki.R as AnkiDroidR
  * ignore it. `docs/graphics/banner.toml` holds the command that records these and the banner's
  * other inputs for AnkiQuest/Infra's `ankiquest-banner`; `.github/workflows/ankiquest_banner.yml`
  * records and checks them for pull requests and each release.
+ *
+ * [AnkiquestStoreScreenshots] records the same screens for the store listing.
  */
-class AnkiquestBannerScreenshots : ScreenshotTest() {
+open class AnkiquestBannerScreenshots : ScreenshotTest() {
     // The reviewer renders a card, which requires a media folder.
     override fun getCollectionStorageMode() = CollectionStorageMode.IN_MEMORY_WITH_MEDIA
 
-    private val identity = HomeAccount("https://anki.example.test", "mira", "banner-sample-token")
+    protected val identity = HomeAccount("https://anki.example.test", "mira", "banner-sample-token")
+
+    /** The screens, named by their file in the banner and in the store listing. */
+    protected enum class Scene(
+        val banner: String,
+        val store: String,
+    ) {
+        REVIEWER("1_reviewer", "7_reviewer"),
+        DECKS("2_decks", "6_decks"),
+        TODAY("3_today", "1_today"),
+        LEADERBOARD("4_leaderboard", "2_leaderboard"),
+        PROFILE("5_profile", "5_profile"),
+    }
+
+    /** Whether this run records these screens: only for the README banner (-PreadmeBanner), once. */
+    protected open fun wanted(): Boolean =
+        java.lang.Boolean.getBoolean("screenshot.banner") && theme == ThemeConfig.LIGHT && device == DeviceConfig.PHONE
 
     override fun applyGlobalConfig() {
-        assumeTrue("Only recorded for the README banner (-PreadmeBanner)", java.lang.Boolean.getBoolean("screenshot.banner"))
-        assumeTrue(theme == ThemeConfig.LIGHT && device == DeviceConfig.PHONE)
+        assumeTrue("Not recorded in this run", wanted())
         super.applyGlobalConfig()
     }
 
@@ -74,6 +91,17 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         // A 360x780dp phone at twice the density, so it scales down crisply into the mockups.
         RuntimeEnvironment.setQualifiers("w360dp-h780dp-port-xhdpi")
     }
+
+    protected open fun capture(scene: Scene) = captureScreen(scene.banner)
+
+    /** Whether the deck list selects Spanish, which a tablet shows beside the list. */
+    protected open val selectsDeck = false
+
+    /** How far Today scrolls: [needed] shows the whole goal card; [header] is the streak line's bottom. */
+    protected open fun todayScroll(
+        needed: Int,
+        header: Int,
+    ) = needed
 
     @Before
     fun prepareSamples() {
@@ -91,7 +119,8 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
     /**
      * A Spanish card with its answer shown. Robolectric draws the card's WebView blank, so the card
      * is drawn natively over it from the HTML the collection rendered for it, in the default note
-     * type's style (centred 20px sans-serif, black on white, a rule between question and answer).
+     * type's style (centred 20px sans-serif, a rule between question and answer), black on white
+     * or, in a night theme, light on the reviewer's dark background.
      */
     @Test
     fun reviewer() {
@@ -103,7 +132,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         advanceRobolectricLooper()
         reviewer.drawCardNatively()
         advanceRobolectricLooper()
-        captureScreen("1_reviewer")
+        capture(Scene.REVIEWER)
     }
 
     /** The deck list with each deck's daily status and the review heatmap below it. */
@@ -114,14 +143,14 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         setIntroductionSlidesShown(true)
         BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
         targetContext.sharedPrefs().edit { putBoolean("backupPromptDisabled", true) }
-        sampleCollection(addDeck("Spanish"))
+        sampleCollection(addDeck("Spanish", setAsSelected = selectsDeck))
         val picker = startActivityNormallyOpenCollectionWithIntent(DeckPicker::class.java, Intent())
         runTest { picker.viewModel.flowOfDeckList.first { it.data.isNotEmpty() } }
         advanceRobolectricLooper()
         // Release builds are named AnkiQuest (-PcustomName); the debug build under test keeps AnkiDroid.
         picker.supportActionBar?.title = "AnkiQuest"
         advanceRobolectricLooper()
-        captureScreen("2_decks")
+        capture(Scene.DECKS)
     }
 
     @Test
@@ -162,26 +191,24 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         val bounds = Rect().also { goalCard.getDrawingRect(it) }
         scroll.offsetDescendantRectToMyCoords(goalCard, bounds)
         val margin = (16 * home.resources.displayMetrics.density).toInt()
-        scroll.scrollTo(0, maxOf(0, bounds.bottom + scroll.paddingBottom + margin - scroll.height))
+        val needed = maxOf(0, bounds.bottom + scroll.paddingBottom + margin - scroll.height)
+        val streakLine = home.getString(R.string.aq_home_streak_level, 23, 7)
+        val streak = scroll.allViews.filterIsInstance<TextView>().firstOrNull { it.text.toString() == streakLine }
+        val header = Rect()
+        if (streak != null) {
+            streak.getDrawingRect(header)
+            scroll.offsetDescendantRectToMyCoords(streak, header)
+        }
+        scroll.scrollTo(0, todayScroll(needed, header.bottom))
         advanceRobolectricLooper()
-        captureScreen("3_today")
+        capture(Scene.TODAY)
     }
 
     @Test
     fun leaderboard() {
         social()
-        val rows = JSONArray()
-        listOf(
-            Player("lucia", "Lucía", level = 9, week = 1840, today = 62, streak = 41),
-            Player("mira", "Mira", level = 7, week = 1515, today = 92, streak = 23),
-            Player("kenji", "Kenji", level = 8, week = 1290, today = 40, streak = 12),
-            Player("priya", "Priya", level = 5, week = 960, today = 35, streak = 8),
-            Player("tomas", "Tomás", level = 6, week = 715, today = 0, streak = 0),
-            Player("amara", "Amara", level = 4, week = 530, today = 21, streak = 5),
-            Player("jonas", "Jonas", level = 3, week = 260, today = 12, streak = 2),
-        ).forEach { rows.put(it.row()) }
         coEvery { AnkiquestBoards.leaderboard(identity, any()) } returns
-            AnkiquestBoards.Leaderboard(AnkiquestBoards.parseLeaderboard(rows, AnkiquestBoards.Period.WEEK))
+            AnkiquestBoards.Leaderboard(AnkiquestBoards.parseLeaderboard(board(), AnkiquestBoards.Period.WEEK))
         coEvery { AnkiquestBoards.weekEnds(identity) } returns NOW + 2 * DAY
         // Open the board from Friends so the banner always shows the top of the screen.
         val board = startRegularActivity<AnkiquestFriendsActivity>(AnkiquestFriendsActivity.intent(targetContext))
@@ -192,7 +219,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
             .first { it.text == heading && it.isClickable }
             .performClick()
         advanceRobolectricLooperUntil { !board.findViewById<View>(R.id.aq_friends_board_loading).isVisible }
-        captureScreen("4_leaderboard")
+        capture(Scene.LEADERBOARD)
     }
 
     @Test
@@ -211,7 +238,22 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         coEvery { AnkiquestBoards.player(identity, "mira") } returns page
         val screen = startRegularActivity<AnkiquestProfileActivity>(AnkiquestProfileActivity.intent(targetContext, null))
         advanceRobolectricLooperUntil { !screen.findViewById<View>(AnkiDroidR.id.aq_board_loading).isVisible }
-        captureScreen("5_profile")
+        capture(Scene.PROFILE)
+    }
+
+    /** The sample friends' board, Mira second this week. */
+    protected fun board(): JSONArray {
+        val rows = JSONArray()
+        listOf(
+            Player("lucia", "Lucía", level = 9, week = 1840, today = 62, streak = 41),
+            Player("mira", "Mira", level = 7, week = 1515, today = 92, streak = 23),
+            Player("kenji", "Kenji", level = 8, week = 1290, today = 40, streak = 12),
+            Player("priya", "Priya", level = 5, week = 960, today = 35, streak = 8),
+            Player("tomas", "Tomás", level = 6, week = 715, today = 0, streak = 0),
+            Player("amara", "Amara", level = 4, week = 530, today = 21, streak = 5),
+            Player("jonas", "Jonas", level = 3, week = 260, today = 12, streak = 2),
+        ).forEach { rows.put(it.row()) }
+        return rows
     }
 
     /**
@@ -233,7 +275,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
     }
 
     /** The server screens: a signed-in sample player at a fixed time, with the API mocked. */
-    private fun social() {
+    protected fun social() {
         TimeManager.resetWith(MockTime(NOW))
         mockkObject(AnkiquestHomeData, AnkiquestCompanions, AnkiquestBoards, AnkiquestSocial, HomeAccount.Companion)
         coEvery { AnkiquestSocial.overview(any()) } throws IOException("overview unavailable")
@@ -321,6 +363,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
         val parts = html.split(Regex("<hr id=answer>", RegexOption.IGNORE_CASE), limit = 2)
         val question = parts[0]
         val answer = parts.getOrElse(1) { "" }
+        val colors = if (this@AnkiquestBannerScreenshots.theme.isNight) CardColors.NIGHT else CardColors.DAY
 
         fun part(source: String) =
             TextView(this).apply {
@@ -328,18 +371,18 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
                 textSize = 20f
                 typeface = Typeface.SANS_SERIF
                 gravity = Gravity.CENTER_HORIZONTAL
-                setTextColor(Color.BLACK)
+                setTextColor(colors.text)
             }
         val density = resources.displayMetrics.density
         val page =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.WHITE)
+                setBackgroundColor(colors.background)
                 val pad = (16 * density).toInt()
                 setPadding(pad, pad, pad, pad)
                 addView(part(question))
                 addView(
-                    View(context).apply { setBackgroundColor(Color.rgb(0xCC, 0xCC, 0xCC)) },
+                    View(context).apply { setBackgroundColor(colors.rule) },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, maxOf(1, density.toInt())).apply {
                         topMargin = (20 * density).toInt()
                         bottomMargin = (20 * density).toInt()
@@ -349,11 +392,21 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
             }
         findViewById<FrameLayout>(AnkiDroidR.id.flashcard).addView(
             ScrollView(this).apply {
-                setBackgroundColor(Color.WHITE)
+                setBackgroundColor(colors.background)
                 addView(page)
             },
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
         )
+    }
+
+    /** The natively drawn card's colours. */
+    private enum class CardColors(
+        val text: Int,
+        val background: Int,
+        val rule: Int,
+    ) {
+        DAY(Color.BLACK, Color.WHITE, Color.rgb(0xCC, 0xCC, 0xCC)),
+        NIGHT(Color.rgb(0xE7, 0xE9, 0xF1), Color.rgb(0x18, 0x1A, 0x23), Color.rgb(0x4A, 0x4E, 0x5E)),
     }
 
     private data class Player(
@@ -376,7 +429,7 @@ class AnkiquestBannerScreenshots : ScreenshotTest() {
                 .put("streak_state", if (today > 0) "studied" else "pending")
     }
 
-    private companion object {
+    protected companion object {
         /** Wednesday 28 October 2026, mid-afternoon, as in the API examples. */
         const val NOW = 1_793_183_460_000L
 

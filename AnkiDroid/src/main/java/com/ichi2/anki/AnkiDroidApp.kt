@@ -59,6 +59,7 @@ import com.ichi2.anki.logging.logActivityCreation
 import com.ichi2.anki.model.FieldFilters.NoSuggestFilter
 import com.ichi2.anki.multimedia.MultimediaArgsStorage
 import com.ichi2.anki.multiprofile.ProfileContextWrapper
+import com.ichi2.anki.multiprofile.ProfileId
 import com.ichi2.anki.multiprofile.ProfileManager
 import com.ichi2.anki.multiprofile.isPhoenixProcess
 import com.ichi2.anki.navigation.initializeNavigator
@@ -92,6 +93,7 @@ import com.ichi2.widget.restoreRecurringAlarms
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.ankiquest.Ankiquest
+import org.ankiquest.AnkiquestDeviceSessions
 import timber.log.Timber
 import timber.log.Timber.DebugTree
 import java.io.File
@@ -151,6 +153,7 @@ open class AnkiDroidApp :
         super.attachBaseContext(base)
         if (isAcraSenderProcess() || isPhoenixProcess()) return
         profileManager = ProfileManager.createOrNull(base)
+        AnkiquestDeviceSessions.start(base, profileContext?.profileId?.value ?: ProfileId.DEFAULT.value)
     }
 
     override fun getSharedPreferences(

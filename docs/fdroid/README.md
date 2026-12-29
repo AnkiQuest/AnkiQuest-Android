@@ -3,7 +3,7 @@
 How AnkiQuest gets into F-Droid's main repository. Nothing is submitted yet. The first build in `recipe.yml` is disabled until a matching release is tagged and reproduced. Do not submit the draft as it stands.
 
 - [`recipe.yml`](recipe.yml): draft recipe for [fdroiddata](https://gitlab.com/fdroid/fdroiddata), stored there as `metadata/<applicationId>.yml`.
-- F-Droid reads the title, descriptions, changelog and dark phone screenshots from [`fastlane/metadata/android/en-US/`](../../fastlane/metadata/android/en-US). The screenshots show Today, the leaderboard, home-screen widgets, the profile, Decks and the reviewer. F-Droid uses the APK's launcher icon.
+- F-Droid reads the title, descriptions, changelog and dark phone screenshots from [`fastlane/metadata/android/en-US/`](../../fastlane/metadata/android/en-US). The screenshots show Today, the leaderboard, home-screen widgets, the profile, Decks and the reviewer. `AnkiquestStoreScreenshots` records them from sample data, in sizes Google Play takes: phones 1080x1920, `sevenInchScreenshots/` 1260x2240 and `tenInchScreenshots/` 2560x1440. It also records foldable screenshots, which fastlane has no folder for. Run the `ankiquest store screenshots` workflow and copy the folders of its `store-screenshots` artifact. F-Droid uses the APK's launcher icon.
 
 ## What F-Droid checks
 
@@ -29,6 +29,8 @@ The recipe declares the anti-features upstream AnkiDroid's `metadata/com.ichi2.a
 - `NonFreeAssets`: companion poses are under AnkiQuest-Art's licence, Anki-tan's under CC BY-SA 4.0.
 - `NonFreeDep`, `NonFreeAdd`: no Google Play Services, Firebase or proprietary libraries in the `full` flavour.
 
+Decide before submitting: a player can agree to donate review history to the RWKV campaign, which receives it through Cloudflare and Dropbox. It is optional and off by default, but `NonFreeNet` may apply.
+
 Revisit this list when a feature sends data to a new service or makes something public by default.
 
 ## Signing
@@ -37,7 +39,7 @@ F-Droid either signs its own build, or publishes ours when its rebuild matches o
 
 How a release reaches F-Droid:
 
-1. A `quest-*` tag runs `publish.yml`. Its "F-Droid APK" step builds the universal APK with the recipe's Gradle inputs (`-Pankiquest`, `customName`, `-PankiquestUpdates=none`, the release number, the upstream commit, `SOURCE_DATE_EPOCH` from the commit). The Package and Sign steps check and sign it together with the GitHub APKs, with the AnkiQuest key alone, and "Publish F-Droid APK" uploads it to the `fdroid` release as `AnkiQuest-<versionCode>.apk`. `Binaries` may only use `%v` (versionName, upstream's) and `%c` (versionCode), not the tag number, hence one release holding every version.
+1. A `quest-*` tag runs `publish.yml`. Its "F-Droid APK" step builds the universal APK with the recipe's Gradle inputs (`-Pankiquest`, `customName`, `-PankiquestUpdates=none`, `ankiquestDonationCampaign`, the release number, the upstream commit, `SOURCE_DATE_EPOCH` from the commit). The Package and Sign steps check and sign it together with the GitHub APKs, with the AnkiQuest key alone, and "Publish F-Droid APK" uploads it to the `fdroid` release as `AnkiQuest-<versionCode>.apk`. `Binaries` may only use `%v` (versionName, upstream's) and `%c` (versionCode), not the tag number, hence one release holding every version.
 2. F-Droid builds the same commit from the recipe, copies our signature onto its build (`apksigcopier`) and publishes our APK only if that verifies against `AllowedAPKSigningKeys` (SHA-256 of the AnkiQuest certificate, `CN=AnkiQuest`, as in the repository README).
 
 The F-Droid APK differs from `AnkiQuest.apk` on the release only in having no self-updater. Every APK of `org.ankiquest.ankidroid`, on GitHub and for F-Droid, is signed with the AnkiQuest key alone, with no test key and no rotation lineage, so fdroidserver accepts it (it rejects an APK whose signers differ) and F-Droid and GitHub installs update each other on every supported Android version.

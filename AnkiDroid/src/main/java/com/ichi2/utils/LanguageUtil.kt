@@ -87,7 +87,7 @@ object LanguageUtil {
             // Gujarati (India)
             "ગુજરાતી (ભારત)" to "gu-IN",
             // Hebrew
-            "עברית" to "heb",
+            "עברית" to "he",
             // Hindi
             "हिन्दी" to "hi",
             // Croatian
@@ -97,7 +97,7 @@ object LanguageUtil {
             // Armenian (Armenia)
             "Հայերեն (Հայաստան)" to "hy-AM",
             // Indonesian
-            "Indonesia" to "ind",
+            "Indonesia" to "id",
             // Italian
             "Italiano" to "it",
             // Japanese
@@ -170,12 +170,12 @@ object LanguageUtil {
             "தமிழ்" to "ta",
             // Telugu
             "తెలుగు" to "te",
-            // Tagalog
-            "Tagalog" to "tgl",
             // Thai
             "ไทย" to "th",
             // Tigrinya
             "ትግርኛ" to "ti",
+            // Tagalog
+            "Tagalog" to "tl",
             // Tswana
             "Türkçe" to "tr",
             // Tatar (Russia)

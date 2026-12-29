@@ -167,12 +167,12 @@ class LanguageUtilsTest {
                 "gl",
                 "got",
                 "gu-IN",
-                "heb",
+                "he",
                 "hi",
                 "hr",
                 "hu",
                 "hy-AM",
-                "ind",
+                "id",
                 "it",
                 "ja",
                 "ka",
@@ -209,9 +209,9 @@ class LanguageUtilsTest {
                 "sv-SE",
                 "ta",
                 "te",
-                "tgl",
                 "th",
                 "ti",
+                "tl",
                 "tr",
                 "tt-RU",
                 "ug",
@@ -236,6 +236,10 @@ class LanguageUtilsTest {
                 "zh_CN",
                 // zh-TW
                 "zh_TW",
+                // he, id and tl: Google Play rejects the three-letter codes
+                "heb",
+                "ind",
+                "tgl",
             )
     }
 }

@@ -88,6 +88,14 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
                     keys(
                         AnkiDroidR.string.ankiquest_donation_key,
                         AnkiDroidR.string.ankiquest_donation_campaign_key,
+                        AnkiDroidR.string.ankiquest_donation_public_key,
+                        AnkiDroidR.string.ankiquest_donation_id_key,
+                        AnkiDroidR.string.ankiquest_donation_earlier_key,
+                        AnkiDroidR.string.ankiquest_donation_page_key,
+                        AnkiDroidR.string.ankiquest_donation_lost_key,
+                        AnkiDroidR.string.ankiquest_donation_code_key,
+                        AnkiDroidR.string.ankiquest_donation_move_key,
+                        AnkiDroidR.string.ankiquest_donation_saved_code_key,
                     ),
             ),
             layout(AnkiDroidR.xml.preferences_ankiquest),
@@ -111,7 +119,6 @@ class AnkiquestSettingsMenuTest : RobolectricTest() {
             keys(
                 R.string.ankiquest_url_key,
                 R.string.ankiquest_user_key,
-                R.string.ankiquest_token_key,
                 R.string.ankiquest_test_key,
                 AnkiDroidR.string.ankiquest_debug_info_key,
             ),

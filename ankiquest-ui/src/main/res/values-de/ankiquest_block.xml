@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="aq_block">Blockieren</string>
+    <string name="aq_block_confirm">%s blockieren? Ihr könnt einander nicht mehr sehen oder kontaktieren. Eine Freundschaft endet damit auch. Die Person erfährt es nicht.</string>
+    <string name="aq_block_done">%s ist blockiert. Unter „Freunde“ kannst du das aufheben.</string>
+    <string name="aq_block_title">Blockiert</string>
+    <string name="aq_block_hint">Du und diese Personen könnt einander nicht sehen oder kontaktieren. Sie erfahren es nicht.</string>
+    <string name="aq_block_undo">Blockierung aufheben</string>
+    <string name="aq_block_undone">%s ist nicht mehr blockiert.</string>
+</resources>

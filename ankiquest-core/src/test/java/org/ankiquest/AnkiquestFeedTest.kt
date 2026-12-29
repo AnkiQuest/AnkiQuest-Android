@@ -53,6 +53,7 @@ class AnkiquestFeedTest {
     @Before
     fun prepare() {
         SharedPreferencesTestHook.override = targetContext.sharedPrefs()
+        AnkiquestSessions.override = PreferenceSessions
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/") { exchange ->
             val seen =
@@ -83,6 +84,7 @@ class AnkiquestFeedTest {
     fun stop() {
         server.stop(0)
         SharedPreferencesTestHook.override = null
+        AnkiquestSessions.override = null
     }
 
     @Test
@@ -237,6 +239,26 @@ class AnkiquestFeedTest {
             assertEquals(AnkiquestMessages.Outcome.DAILY_LIMIT, AnkiquestMessages.send(account, "cerro", "Hi"))
             answer = { Answer(403, """{"error":"Only friends."}""") }
             assertEquals(403, assertFailsWith<AnkiquestHttpException> { AnkiquestMessages.send(account, "ana", "Hi") }.code)
+        }
+
+    @Test
+    fun `a post refused for the terms asks the player to accept them`() =
+        runBlocking {
+            var asked = 0
+            AnkiquestApi.termsRefused = { asked++ }
+            try {
+                answer = { Answer(403, """{"error":"Only friends."}""") }
+                assertFalse(assertFailsWith<AnkiquestHttpException> { AnkiquestMessages.send(account, "ana", "Hi") }.terms)
+                assertEquals(0, asked)
+
+                answer = { Answer(403, """{"error":"Update the app.","terms":1}""") }
+                val refusal = assertFailsWith<AnkiquestHttpException> { AnkiquestMessages.send(account, "ana", "Hi") }
+                assertTrue(refusal.terms)
+                assertNull(refusal.explanation, "the app has its own question")
+                assertEquals(1, asked)
+            } finally {
+                AnkiquestApi.termsRefused = {}
+            }
         }
 
     @Test

@@ -19,6 +19,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_FORBIDDEN
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
@@ -34,6 +35,8 @@ class AnkiquestHttpException(
     val reauth: Boolean = false,
     /** The password was right and the account wants its two-factor code (`"second_factor": true`). */
     val secondFactor: Boolean = false,
+    /** The player has to accept the server's terms before they post (`"terms": 1`). */
+    val terms: Boolean = false,
 ) : IOException(explanation ?: "HTTP $code") {
     /**
      * The status only. Logged exceptions print this and reach crash reports through logcat; the
@@ -87,6 +90,13 @@ object AnkiquestApi {
      */
     @Volatile
     var drawnCompanions: () -> List<String> = { emptyList() }
+
+    /**
+     * Called on the request's thread when the server refused a post until the player accepts its terms.
+     * The app sets this when it starts, to ask them.
+     */
+    @Volatile
+    var termsRefused: () -> Unit = {}
 
     private val base =
         AnkiquestHttp.client
@@ -173,11 +183,17 @@ object AnkiquestApi {
             if (!response.isSuccessful) {
                 val text = runCatching { response.peekBody(ERROR_BYTES).string() }.getOrNull()
                 check()
+                val terms = response.code == HTTP_FORBIDDEN && text?.let(::wantsTerms) == true
+                if (terms) {
+                    termsRefused()
+                }
                 throw AnkiquestHttpException(
                     response.code,
-                    text?.let(::explanation),
+                    // The app asks the player itself; the server's words are for apps that can't.
+                    text?.takeIf { !terms }?.let(::explanation),
                     reauth = text?.let { flag(it, "reauth") } == true,
                     secondFactor = text?.let { flag(it, "second_factor") } == true,
+                    terms = terms,
                 )
             }
             // A parse failure quotes the answer it could not read; keep it out of logs.
@@ -270,6 +286,14 @@ object AnkiquestApi {
     ): Boolean =
         try {
             JSONObject(body).optBoolean(name)
+        } catch (_: JSONException) {
+            false
+        }
+
+    /** Whether a refusal names the version of the terms to accept first. */
+    private fun wantsTerms(body: String): Boolean =
+        try {
+            JSONObject(body).optInt("terms") > 0
         } catch (_: JSONException) {
             false
         }

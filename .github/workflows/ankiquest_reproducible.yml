@@ -106,7 +106,8 @@ jobs:
           export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
           echo "fatal_warnings=false" >> local.properties
           quest=(--no-build-cache -Pankiquest -PcustomName="AnkiQuest"
-            -PupstreamCommit="$UPSTREAM_SHA")
+            -PupstreamCommit="$UPSTREAM_SHA"
+            -PankiquestDonationCampaign=https://anki-rwkv-donations.jonathan-schoreels.workers.dev)
           ./gradlew :AnkiDroid:assembleFullRelease -Duniversal-apk=true --stacktrace -PankiquestUpdates=github "${quest[@]}"
           ./gradlew :AnkiDroid:bundlePlayRelease --stacktrace -PankiquestUpdates=none "${quest[@]}"
           out="$GITHUB_WORKSPACE/out"
