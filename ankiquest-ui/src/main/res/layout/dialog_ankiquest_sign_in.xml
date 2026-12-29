@@ -46,6 +46,15 @@
             android:maxLength="64"
             android:visibility="gone" />
 
+        <!-- A button per provider, shown once the server says it signs the app in with one. -->
+        <LinearLayout
+            android:id="@+id/ankiquest_sign_in_providers"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingVertical="8dp"
+            android:visibility="gone" />
+
         <CheckBox
             android:id="@+id/ankiquest_sign_in_create"
             android:layout_width="match_parent"

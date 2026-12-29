@@ -101,15 +101,16 @@ object AnkiquestBranding {
         fun xmlFiles(directory: File) = directory.listFiles { file -> file.extension == "xml" }.orEmpty().sortedBy { it.name }
         val names = names(xmlFiles(File(upstream, "values")).map { it.readText() }, keep)
 
-        // Every locale upstream ships, and the default.
+        // Every locale upstream ships, and the default, under the directory the app uses for it.
         val directories = upstream.listFiles { file -> file.isDirectory && file.name.startsWith("values") }.orEmpty()
         for (directory in directories.sortedBy { it.name }) {
+            val name = AnkiquestLocales.directory(directory.name) ?: continue
             val elements = xmlFiles(directory).flatMap { rebrand(it.readText(), names) }.map { it.second }
             if (elements.isEmpty()) {
                 continue
             }
 
-            val target = File(output, "${directory.name}/$FILE")
+            val target = File(output, "$name/$FILE")
             target.parentFile.mkdirs()
             target.writeText(file(elements))
         }

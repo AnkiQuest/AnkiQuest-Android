@@ -4,7 +4,7 @@ How AnkiQuest gets into F-Droid's main repository. Nothing is submitted yet. The
 
 - [`recipe.yml`](recipe.yml): draft recipe for [fdroiddata](https://gitlab.com/fdroid/fdroiddata), stored there as `metadata/<applicationId>.yml`.
 - [`srclibs/AnkiQuestServer.yml`](srclibs/AnkiQuestServer.yml): the source library the recipe builds the shared rules from, stored there as `srclibs/AnkiQuestServer.yml`.
-- F-Droid reads the title, descriptions, changelog and dark phone screenshots from [`fastlane/metadata/android/en-US/`](../../fastlane/metadata/android/en-US). The screenshots show Today, the leaderboard, home-screen widgets, the profile, Decks and the reviewer. They are 1080x1920, which Google Play also takes. `AnkiquestStoreScreenshots` records them from sample data: run the `ankiquest store screenshots` workflow, or `./gradlew :AnkiDroid:recordRoborazziPlayDebug -Pscreenshot -PstoreListing -Ptheme=dark --tests '*AnkiquestStoreScreenshots*'`, and copy the PNGs from `AnkiDroid/build/outputs/roborazzi/AnkiquestStoreScreenshots/`. F-Droid uses the APK's launcher icon.
+- F-Droid reads the title, descriptions, changelog and dark phone screenshots from [`fastlane/metadata/android/en-US/`](../../fastlane/metadata/android/en-US). The screenshots show Today, the leaderboard, home-screen widgets, the profile, Decks and the reviewer. `AnkiquestStoreScreenshots` records them from sample data, in sizes Google Play takes: phones 1080x1920, `sevenInchScreenshots/` 1260x2240 and `tenInchScreenshots/` 2560x1440. It also records foldable screenshots, which fastlane has no folder for. Run the `ankiquest store screenshots` workflow and copy the folders of its `store-screenshots` artifact. F-Droid uses the APK's launcher icon.
 
 ## What F-Droid checks
 

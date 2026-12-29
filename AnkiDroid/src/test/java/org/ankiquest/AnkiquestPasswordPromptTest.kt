@@ -45,8 +45,10 @@ class AnkiquestPasswordPromptTest : RobolectricTest() {
 
         val now = 1_800_000_000_000L
         val before = example("sign_in_methods_token_only")
+        // The server turns every configured player into an account, so a token-only player has
+        // one, without a password yet.
         assertEquals(SignIn.TOKEN_ONLY, before.signIn)
-        assertFalse(before.account)
+        assertTrue(before.account)
         assertFalse(before.password)
         assertTrue(AnkiquestPasswordPrompt.offered(before, snoozedAt = null, now = now))
 

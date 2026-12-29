@@ -13,6 +13,7 @@ import com.ichi2.testutils.savedStateHandlePaths
 import com.ichi2.testutils.savedStateHandlePathsToKey
 import com.ichi2.testutils.withLaunchPayload
 import org.ankiquest.AnkiquestGalleryActivity
+import org.ankiquest.AnkiquestProviderReturnActivity
 import org.ankiquest.AnkiquestShareActivity
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.empty
@@ -62,6 +63,8 @@ class ActivitySavedStateTest(
                 .filterNot { it.activity == InstantNoteEditorActivity::class.java }
                 // Finishes on the way up without an account, see AllActivitiesRecreationTest.finishesDuringStartup.
                 .filterNot { it.activity == AnkiquestShareActivity::class.java || it.activity == AnkiquestGalleryActivity::class.java }
+                // Has no screen: it finishes once the browser's answer is handled.
+                .filterNot { it.activity == AnkiquestProviderReturnActivity::class.java }
                 .map { arrayOf(it.simpleName, it) }
     }
 }

@@ -52,7 +52,7 @@
     <string name="ankiquest_delete_button">Eliminar para siempre</string>
     <string name="ankiquest_delete_type_username">Escribe %s para confirmar.</string>
     <string name="ankiquest_delete_done">Se eliminó tu cuenta y se cerró la sesión en este dispositivo.</string>
-    <string name="ankiquest_password_prompt_body">Solo inicias sesión con un token. Crea una contraseña para poder iniciar sesión en un dispositivo nuevo o si el token deja de funcionar.</string>
+    <string name="ankiquest_password_prompt_body">Tu cuenta aún no tiene contraseña. Crea una para poder iniciar sesión en un dispositivo nuevo.</string>
     <string name="ankiquest_change_username_title">Cambiar el nombre de usuario</string>
     <string name="ankiquest_change_username_hint">Puedes cambiar tu nombre de usuario cada 30 días. El nombre anterior queda reservado y los enlaces anteriores dejan de funcionar.</string>
     <string name="ankiquest_display_name_title">Nombre visible</string>

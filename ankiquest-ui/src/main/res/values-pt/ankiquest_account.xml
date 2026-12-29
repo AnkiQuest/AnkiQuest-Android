@@ -52,7 +52,7 @@
     <string name="ankiquest_delete_button">Eliminar para sempre</string>
     <string name="ankiquest_delete_type_username">Escreve %s para confirmar.</string>
     <string name="ankiquest_delete_done">A tua conta foi eliminada e este dispositivo terminou a sessão.</string>
-    <string name="ankiquest_password_prompt_body">Só inicias sessão com um token. Define uma palavra-passe para poderes iniciar sessão num dispositivo novo ou se o token deixar de funcionar.</string>
+    <string name="ankiquest_password_prompt_body">A tua conta ainda não tem palavra-passe. Define uma para poderes iniciar sessão num dispositivo novo.</string>
     <string name="ankiquest_change_username_title">Alterar o nome de utilizador</string>
     <string name="ankiquest_change_username_hint">Podes alterar o teu nome de utilizador a cada 30 dias. O nome anterior fica reservado e as ligações antigas deixam de funcionar.</string>
     <string name="ankiquest_display_name_title">Nome a mostrar</string>

@@ -94,6 +94,15 @@ open class AnkiquestBannerScreenshots : ScreenshotTest() {
 
     protected open fun capture(scene: Scene) = captureScreen(scene.banner)
 
+    /** Whether the deck list selects Spanish, which a tablet shows beside the list. */
+    protected open val selectsDeck = false
+
+    /** How far Today scrolls: [needed] shows the whole goal card; [header] is the streak line's bottom. */
+    protected open fun todayScroll(
+        needed: Int,
+        header: Int,
+    ) = needed
+
     @Before
     fun prepareSamples() {
         // The banner shows the real companions, from the latest Art release.
@@ -134,7 +143,7 @@ open class AnkiquestBannerScreenshots : ScreenshotTest() {
         setIntroductionSlidesShown(true)
         BackupManagerTestUtilities.setupSpaceForBackup(targetContext)
         targetContext.sharedPrefs().edit { putBoolean("backupPromptDisabled", true) }
-        sampleCollection(addDeck("Spanish"))
+        sampleCollection(addDeck("Spanish", setAsSelected = selectsDeck))
         val picker = startActivityNormallyOpenCollectionWithIntent(DeckPicker::class.java, Intent())
         runTest { picker.viewModel.flowOfDeckList.first { it.data.isNotEmpty() } }
         advanceRobolectricLooper()
@@ -182,7 +191,15 @@ open class AnkiquestBannerScreenshots : ScreenshotTest() {
         val bounds = Rect().also { goalCard.getDrawingRect(it) }
         scroll.offsetDescendantRectToMyCoords(goalCard, bounds)
         val margin = (16 * home.resources.displayMetrics.density).toInt()
-        scroll.scrollTo(0, maxOf(0, bounds.bottom + scroll.paddingBottom + margin - scroll.height))
+        val needed = maxOf(0, bounds.bottom + scroll.paddingBottom + margin - scroll.height)
+        val streakLine = home.getString(R.string.aq_home_streak_level, 23, 7)
+        val streak = scroll.allViews.filterIsInstance<TextView>().firstOrNull { it.text.toString() == streakLine }
+        val header = Rect()
+        if (streak != null) {
+            streak.getDrawingRect(header)
+            scroll.offsetDescendantRectToMyCoords(streak, header)
+        }
+        scroll.scrollTo(0, todayScroll(needed, header.bottom))
         advanceRobolectricLooper()
         capture(Scene.TODAY)
     }
@@ -346,7 +363,7 @@ open class AnkiquestBannerScreenshots : ScreenshotTest() {
         val parts = html.split(Regex("<hr id=answer>", RegexOption.IGNORE_CASE), limit = 2)
         val question = parts[0]
         val answer = parts.getOrElse(1) { "" }
-        val colors = if (theme.isNight) CardColors.NIGHT else CardColors.DAY
+        val colors = if (this@AnkiquestBannerScreenshots.theme.isNight) CardColors.NIGHT else CardColors.DAY
 
         fun part(source: String) =
             TextView(this).apply {
